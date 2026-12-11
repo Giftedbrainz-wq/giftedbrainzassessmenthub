@@ -1822,7 +1822,22 @@ async function handler(context) {
   }
 
   try {
-    
+    // Learner-only APIs require a valid persisted student session. The UI gate is
+    // backed by this server-side check so direct API calls cannot bypass sign-in.
+    const learnerOnlyActions = new Set([
+      'public-quiz','public-library','public-pool','attempt-start','attempt',
+      'attempt-ai-review','attempt-study-ai','attempt-study-feedback',
+      'result-access','leaderboard',
+      'pool-session-start','pool-study-ai','pool-study-answer','pool-study-position','pool-study-reset','pool-practice-submit',
+      'biltz-public','biltz-register','biltz-leaderboard',
+      'boost-public','boost-register','boost-start','boost-submit',
+      'challenge-public','challenge-submit','challenge-result'
+    ]);
+    if (learnerOnlyActions.has(action)) {
+      const signedInStudent = await studentSessionForRequest(context, request);
+      if (!signedInStudent) return bad('Sign in to your Gifted Brainz account before accessing this resource.', 401);
+    }
+
     // Public Daily Challenge endpoints enforce release times and private result tokens.
     if(action.startsWith('challenge-') && ['challenge-public','challenge-submit','challenge-result','challenge-grade-result','challenge-grade-submitted'].includes(action)) {
       return await handleDailyChallengePublic(context, request, url, action, body);
@@ -3194,8 +3209,6 @@ async function handler(context) {
     }
 
     if (action === 'public-library' && request.method === 'GET') {
-      const signedInStudent = await studentSessionForRequest(context, request);
-      if (!signedInStudent) return bad('Sign in to your Gifted Brainz account before opening this library.', 401);
       const identifier=cleanText(url.searchParams.get('id'));
       if(!identifier)return bad('CBT Library link is required.');
       const deviceId=deviceIdForRequest(request);
@@ -3218,8 +3231,6 @@ async function handler(context) {
 
     
     if (action === 'public-pool' && request.method === 'GET') {
-      const signedInStudent = await studentSessionForRequest(context, request);
-      if (!signedInStudent) return bad('Sign in to your Gifted Brainz account before opening this question pool.', 401);
       const identifier=cleanText(url.searchParams.get('id'));
       if(!identifier)return bad('Question Pool link is required.');
       const deviceId=deviceIdForRequest(request);
@@ -3488,8 +3499,6 @@ async function handler(context) {
     }
 
     if (action === 'public-quiz' && request.method === 'GET') {
-      const signedInStudent = await studentSessionForRequest(context, request);
-      if (!signedInStudent) return bad('Sign in to your Gifted Brainz account before opening this assessment.', 401);
       const identifier = url.searchParams.get('id') || '';
       if (!identifier) return bad('Quiz link is required.');
       const identifierIsUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(identifier);

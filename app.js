@@ -118,7 +118,12 @@ function advanceStudentIntro(){
  const fields=state.studentQuiz?.student_fields?.length?state.studentQuiz.student_fields:DEFAULT_STUDENT_FIELDS;
  const email=candidateSavedEmail(),idField=candidateNameField(fields);
  const isEmailField=idField&&idField.type==='email';
- state.student={...(state.student||{}),...(email&&idField?{[idField.key]:email,...(isEmailField?{full_name:emailDisplayName(email)}:{})}:{})};
+ const accountName=String(window.GBAcademyPortal?.getDisplayName?.()||'').trim();
+ const identity={};
+ if(email&&idField)identity[idField.key]=email;
+ if(accountName&&accountName!=='Student')identity.full_name=accountName;
+ else if(isEmailField&&email)identity.full_name=emailDisplayName(email);
+ state.student={...(state.student||{}),...identity};
  // Only the candidate's identity is reused; administrator-added fields are
  // never auto-filled from unrelated CBTs.
  const additional=fields.some(f=>!idField||f.key!==idField.key);
@@ -1273,7 +1278,9 @@ function continueStudentDetails(){
  const saved=candidateSavedEmail(),idField=candidateNameField(fields),isEmailField=idField&&idField.type==='email',data={};
  for(const f of fields){const el=$(`#sf_${f.key}`);data[f.key]=el?.value?.trim()||((saved&&f.key===idField?.key)?saved:'');if(f.required&&!data[f.key])return toast(`${f.label} is required.`);}
  if(isEmailField&&!isLikelyEmail(data[idField.key]))return toast('Enter a valid email address.');
- if(isEmailField)data.full_name=emailDisplayName(data[idField.key]);
+ const accountName=String(window.GBAcademyPortal?.getDisplayName?.()||'').trim();
+ if(accountName&&accountName!=='Student')data.full_name=accountName;
+ else if(isEmailField)data.full_name=emailDisplayName(data[idField.key]);
  if(isEmailField&&data[idField.key]&&(saved||$('#rememberCandidateName')?.checked)){storage.set(CANDIDATE_EMAIL_KEY,data[idField.key]);}
  state.student=data;state.studentSkippedDetails=false;state.studentStage='instructions';renderStudent();
 }

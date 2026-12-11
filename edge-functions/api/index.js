@@ -1831,7 +1831,7 @@ async function handler(context) {
       'pool-session-start','pool-study-ai','pool-study-answer','pool-study-position','pool-study-reset','pool-practice-submit',
       'biltz-public','biltz-register','biltz-leaderboard',
       'boost-public','boost-register','boost-start','boost-submit',
-      'challenge-public','challenge-submit','challenge-result'
+      'challenge-public','challenge-submit','challenge-result','challenge-grade-submitted'
     ]);
     if (learnerOnlyActions.has(action)) {
       const signedInStudent = await studentSessionForRequest(context, request);

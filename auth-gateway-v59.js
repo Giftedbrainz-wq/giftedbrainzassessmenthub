@@ -136,18 +136,24 @@ function gbHasPendingProtectedRoute() {
   var params = new URLSearchParams(location.search);
   return ['quiz','result','resultToken','library','pool','launch','challenge','challengeResult','biltz','biltzQuiz','boost'].some(function (key) { return params.has(key); });
 }
+function gb59RecentAssessmentsKey() {
+  var student = state.studentAccount || state.studentAccountData && state.studentAccountData.student || {};
+  var identity = String(student.id || student.email || 'signed-out').toLowerCase();
+  return 'gb_recent_assessments:' + identity;
+}
 function gb59RecordRecentAssessment(slug) {
   var quiz = (state.portalQuizzes || []).find(function (item) { return String(item.slug) === String(slug); });
+  var key = gb59RecentAssessmentsKey();
   var previous = [];
-  try { previous = JSON.parse(storage.get('gb_recent_assessments') || '[]'); } catch (error) { previous = []; }
+  try { previous = JSON.parse(storage.get(key) || '[]'); } catch (error) { previous = []; }
   var record = { slug: String(slug || ''), title: String(quiz && quiz.title || 'Assessment'), accessedAt: new Date().toISOString() };
   var next = [record].concat(Array.isArray(previous) ? previous.filter(function (item) { return item && item.slug !== record.slug; }) : []).slice(0, 8);
-  storage.set('gb_recent_assessments', JSON.stringify(next));
+  storage.set(key, JSON.stringify(next));
 }
 function gb59StudentDashboardDiscoveryBlocks() {
   var published = (state.portalQuizzes || []).filter(function (item) { return item.status === 'published'; });
   var records = [];
-  try { records = JSON.parse(storage.get('gb_recent_assessments') || '[]'); } catch (error) { records = []; }
+  try { records = JSON.parse(storage.get(gb59RecentAssessmentsKey()) || '[]'); } catch (error) { records = []; }
   var bySlug = new Map(published.map(function (item) { return [String(item.slug), item]; }));
   var recent = (Array.isArray(records) ? records : []).map(function (item) { return bySlug.get(String(item && item.slug || '')); }).filter(Boolean).slice(0, 4);
   var card = function (quiz, label) {

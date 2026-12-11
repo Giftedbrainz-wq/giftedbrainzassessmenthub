@@ -90,3 +90,10 @@ A challenge with submissions cannot have its question, marking guide, official a
 ## QA
 
 Static syntax, markup asset references, CSS parsing, Roman rendering/extraction detection, mock API security/release/grading, and admin media-upload guard tests passed. Live payment integrations are intentionally absent. See `QA_v51_11.md` for the verification scope and remaining production checks.
+
+
+## v51.16.0 — Assessment Examination Academy entry
+
+The default site entry now opens the Gifted Brainz Assessment Examination Academy sign-in screen. Students can authenticate with Google or email, then access a personalised dashboard with recent and newly published assessments and a searchable Explore Examinations area. The Admin Console remains separate at \`/?admin=1\`.
+
+Before deployment, configure \`SUPABASE_ANON_KEY\` in EdgeOne, enable Email and Google providers in Supabase Auth, and add the deployed root URL to Supabase Auth redirect allow-lists. See \`RELEASE_NOTES_v51.16.0_ACADEMY_ENTRY.md\`. Keep \`SUPABASE_SECRET_KEY\` server-side.

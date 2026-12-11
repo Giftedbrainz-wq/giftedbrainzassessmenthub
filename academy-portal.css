@@ -1,0 +1,109 @@
+/* Gifted Brainz Assessment Examination Academy student entry and dashboard. */
+.academy-page{min-height:100vh;background:#f4f7fb;color:#142642;padding:0 clamp(14px,3vw,36px);font-family:"Plus Jakarta Sans",Arial,sans-serif}
+.academy-brand{display:flex;align-items:center;gap:11px;min-width:0;color:#0a2f66;text-decoration:none}
+.academy-brand img{width:43px;height:43px;object-fit:contain;flex:none}
+.academy-brand span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.academy-brand strong{font-size:13px;letter-spacing:.12em;font-weight:900}
+.academy-brand small{font-size:9px;letter-spacing:.095em;color:#64748b;font-weight:800}
+.academy-brandbar,.academy-homebar{width:min(1160px,100%);margin:0 auto;min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #e3eaf3}
+.academy-admin-link{font-size:12px;color:#536982;text-decoration:none}
+.academy-admin-link:hover{color:#0a4e97;text-decoration:underline}
+.academy-auth-layout{width:min(1160px,100%);min-height:calc(100vh - 140px);margin:0 auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(340px,.82fr);gap:clamp(26px,6vw,90px);align-items:center;padding:38px 0 54px}
+.academy-auth-intro{max-width:610px;padding:10px 0}
+.academy-kicker{color:#9a6e17;font-size:10px;font-weight:900;letter-spacing:.15em;text-transform:uppercase}
+.academy-auth-intro h1{font:700 clamp(36px,5.5vw,64px)/1.08 Georgia,"Times New Roman",serif;letter-spacing:-.045em;color:#0a2f66;margin:16px 0}
+.academy-auth-intro p{max-width:560px;color:#526982;font-size:15px;line-height:1.8;margin:0}
+.academy-benefits{display:grid;gap:13px;margin-top:30px;color:#294763;font-size:13px;font-weight:650}
+.academy-benefits span{display:flex;align-items:center;gap:11px}
+.academy-benefits i{display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:#e7f2ec;color:#19744e;font-style:normal;font-size:12px}
+.academy-auth-card{width:100%;max-width:460px;justify-self:end;background:#fff;border:1px solid #e2e9f2;border-radius:23px;padding:clamp(24px,3.5vw,38px);box-shadow:0 20px 60px rgba(11,44,86,.09)}
+.academy-auth-emblem{display:grid;place-items:center;margin:0 auto 12px;width:61px;height:61px;border-radius:17px;background:#f3f7fc}
+.academy-auth-emblem img{width:47px;height:47px;object-fit:contain}
+.academy-centre{text-align:center}
+.academy-auth-card h2{text-align:center;color:#0b2f62;font:700 29px/1.2 Georgia,"Times New Roman",serif;margin:10px 0 7px}
+.academy-auth-sub{text-align:center;color:#687a90;font-size:12px;line-height:1.6;margin:0 0 21px}
+.academy-google-button{width:100%;min-height:48px;border:1px solid #d9e2ed;border-radius:10px;background:#fff;color:#1f3550;display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;font-weight:750;cursor:pointer}
+.academy-google-button:hover{background:#f8fafe;border-color:#aebfd2}
+.academy-google-mark{display:grid;place-items:center;width:21px;height:21px;border:1px solid #e2e7ee;border-radius:50%;font-size:14px;font-weight:900;color:#4285f4}
+.academy-divider{display:flex;align-items:center;gap:12px;margin:20px 0;color:#8b9aae;font-size:9px;letter-spacing:.13em;font-weight:800}
+.academy-divider:before,.academy-divider:after{content:"";height:1px;background:#e7edf4;flex:1}
+.academy-auth-form{display:grid;gap:14px}
+.academy-auth-form label{display:grid;gap:7px;color:#304967;font-size:11px;font-weight:800}
+.academy-auth-form input{height:45px;width:100%;border:1px solid #dce5ef;border-radius:9px;background:#fff;padding:0 12px;color:#152c49;font:500 13px "Plus Jakarta Sans",Arial,sans-serif;outline:none}
+.academy-auth-form input:focus{border-color:#4e82b7;box-shadow:0 0 0 3px rgba(41,105,167,.1)}
+.academy-primary-button{min-height:47px;border:1px solid #0a2f66;background:#0a2f66;color:#fff;border-radius:10px;padding:0 18px;font-size:13px;font-weight:850;cursor:pointer;margin-top:3px}
+.academy-primary-button:hover{background:#114b88}
+.academy-primary-button:disabled,.academy-google-button:disabled{opacity:.6;cursor:wait}
+.academy-text-button{border:0;background:transparent;color:#14599c;font:750 12px "Plus Jakarta Sans",Arial,sans-serif;cursor:pointer;padding:0}
+.academy-text-button:hover{text-decoration:underline}
+.academy-forgot{display:block;margin:14px 0 0 auto}
+.academy-auth-switch{text-align:center;color:#65788e;font-size:11px;margin-top:21px}
+.academy-privacy-note{text-align:center;color:#94a1b2;font-size:9px;line-height:1.5;margin:17px 0 0}
+.academy-message{border-radius:9px;padding:10px 12px;font-size:11px;line-height:1.6;margin:0 0 15px}
+.academy-message.error{background:#fff3f0;color:#a13c2e;border:1px solid #f3d7d1}
+.academy-message.success{background:#edf8f1;color:#1b704a;border:1px solid #cdebd8}
+.academy-message[hidden]{display:none}
+.academy-footer{width:min(1160px,100%);margin:0 auto;padding:20px 0 26px;text-align:center;color:#8392a5;font-size:10px;border-top:1px solid #e3eaf3}
+.academy-footer span{padding:0 7px;color:#c09334}
+.academy-homebar{min-height:72px}
+.academy-account{display:flex;align-items:center;gap:10px}
+.academy-avatar{width:34px;height:34px;object-fit:cover;border-radius:50%;background:#eaf0f7;border:1px solid #dce5ef}
+.academy-avatar-fallback{display:grid;place-items:center;color:#0b376d;font-size:14px;font-weight:850}
+.academy-account-name{font-size:12px;color:#284763;font-weight:750}
+.academy-signout{border:1px solid #dce5ef;border-radius:8px;background:#fff;color:#465f79;font-size:11px;font-weight:750;padding:8px 11px;cursor:pointer}
+.academy-signout:hover{border-color:#9db2ca;color:#0a2f66}
+.academy-welcome{width:min(1160px,100%);margin:28px auto 24px;border-radius:19px;background:linear-gradient(115deg,#092f66,#185c98);color:#fff;padding:clamp(24px,4vw,40px);display:flex;align-items:center;justify-content:space-between;gap:20px;position:relative;overflow:hidden}
+.academy-welcome:after{content:"";position:absolute;inset:0;background:url("assets/superbiz-doodle-bg.png") center/cover;opacity:.09;pointer-events:none}
+.academy-welcome>*{position:relative;z-index:1}
+.academy-welcome .academy-kicker{color:#f5d58b}
+.academy-welcome h1{font:700 clamp(28px,4vw,42px)/1.15 Georgia,"Times New Roman",serif;letter-spacing:-.03em;margin:9px 0}
+.academy-welcome p{font-size:13px;line-height:1.65;color:#e0eaf5;margin:0;max-width:660px}
+.academy-welcome-mark img{width:84px;height:84px;object-fit:contain}
+.academy-section{width:min(1160px,100%);margin:28px auto 0}
+.academy-section-heading{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:13px}
+.academy-section-heading h2{color:#0c2f61;font:700 clamp(20px,2.5vw,25px)/1.2 Georgia,"Times New Roman",serif;margin:5px 0}
+.academy-section-heading p{color:#718196;font-size:11px;margin:0}
+.academy-count{white-space:nowrap;color:#65778e;font-size:10px}
+.academy-empty{display:grid;gap:6px;padding:20px;border:1px dashed #cfdbe8;border-radius:12px;background:#fbfcfe;color:#718196}
+.academy-empty strong{font-size:12px;color:#294866}
+.academy-empty span{font-size:11px;line-height:1.55}
+.academy-empty-wide{grid-column:1/-1}
+.academy-recent-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.academy-recent-item{min-width:0;display:flex;align-items:center;gap:11px;padding:13px 14px;background:#fff;border:1px solid #e1e8f1;border-radius:11px;text-align:left;cursor:pointer}
+.academy-recent-item:hover{border-color:#b5c8dd;box-shadow:0 5px 14px rgba(10,47,102,.05)}
+.academy-recent-icon{display:grid;place-items:center;width:35px;height:35px;border-radius:9px;flex:none;background:#fff3d9;color:#9a6e17;font:800 17px Georgia,serif}
+.academy-recent-copy{display:grid;gap:4px;min-width:0;flex:1}
+.academy-recent-copy strong{font-size:11px;color:#193b60;overflow-wrap:anywhere}
+.academy-recent-copy small{font-size:9px;color:#7b8a9d}
+.academy-recent-arrow{color:#9a6e17;font-size:17px}
+.academy-explore-controls{display:grid;grid-template-columns:minmax(190px,.55fr) minmax(220px,1fr);gap:12px;margin:15px 0}
+.academy-explore-controls label{display:grid;gap:6px}
+.academy-explore-controls label>span{font-size:10px;color:#687b91;font-weight:800}
+.academy-subject-select select,.academy-search input{height:41px;width:100%;border:1px solid #dce5ef;background:#fff;border-radius:9px;padding:0 11px;color:#274562;font:600 12px "Plus Jakarta Sans",Arial,sans-serif;outline:none}
+.academy-subject-select select{font-size:12px;font-weight:650;color:#536b84}
+.academy-search input{font-weight:500}
+.academy-subject-select select:focus,.academy-search input:focus{border-color:#7098be;box-shadow:0 0 0 3px rgba(41,105,167,.09)}
+.academy-exam-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.academy-exam-card{min-width:0;background:#fff;border:1px solid #e1e8f1;border-radius:13px;padding:16px;display:flex;flex-direction:column;gap:9px;box-shadow:0 3px 12px rgba(9,38,76,.025)}
+.academy-exam-card.compact{padding:14px}
+.academy-exam-card-top,.academy-exam-card-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.academy-status{background:#edf7f0;color:#28754d;border-radius:20px;padding:5px 8px;font-size:8px;font-weight:900;letter-spacing:.08em}
+.academy-exam-duration{color:#697c91;font-size:9px}
+.academy-exam-card h3{color:#15395f;font:700 16px/1.3 Georgia,"Times New Roman",serif;margin:0;overflow-wrap:anywhere}
+.academy-exam-card p{color:#718196;font-size:10px;line-height:1.6;margin:0;min-height:30px}
+.academy-subject-tags{display:flex;gap:5px;flex-wrap:wrap}
+.academy-subject-tags span{background:#f2f6fb;color:#536e89;border-radius:5px;padding:4px 7px;font-size:8px;font-weight:750}
+.academy-exam-card-bottom{margin-top:auto;padding-top:7px;border-top:1px solid #edf1f6}
+.academy-exam-card-bottom>span{font-size:9px;color:#7a899b}
+.academy-open-button{border:1px solid #0a2f66;background:#0a2f66;color:#fff;border-radius:7px;padding:8px 10px;font-size:9px;font-weight:850;cursor:pointer}
+.academy-open-button:hover{background:#174f87}
+.academy-loading{min-height:100vh;display:grid;place-content:center;justify-items:center;gap:10px;background:#f4f7fb;color:#294764;text-align:center;padding:25px}
+.academy-loading img{width:64px;height:64px;object-fit:contain}
+.academy-loading h1{font:700 25px Georgia,serif;color:#0a2f66;margin:0}
+.academy-loading p{font-size:12px;color:#73849a;margin:0}
+.academy-spinner{width:26px;height:26px;border:3px solid #dce6f1;border-top-color:#c19029;border-radius:50%;animation:academySpin .8s linear infinite}
+.academy-catalog-warning{width:min(1160px,100%);margin:14px auto}
+@keyframes academySpin{to{transform:rotate(360deg)}}
+@media(max-width:900px){.academy-auth-layout{grid-template-columns:minmax(0,1fr) minmax(320px,.85fr);gap:25px}.academy-auth-intro h1{font-size:46px}.academy-exam-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.academy-page{padding:0 14px}.academy-brandbar,.academy-homebar{min-height:66px}.academy-brand img{width:37px;height:37px}.academy-brand strong{font-size:11px}.academy-brand small{font-size:8px}.academy-auth-layout{grid-template-columns:minmax(0,1fr);gap:20px;padding:25px 0 32px;min-height:0}.academy-auth-intro{text-align:center;padding:5px 2px}.academy-auth-intro h1{font-size:38px;margin:10px 0}.academy-auth-intro p{font-size:12px;line-height:1.65}.academy-benefits{display:none}.academy-auth-card{justify-self:center;max-width:470px;padding:23px 19px}.academy-homebar{flex-wrap:wrap;padding:10px 0}.academy-account{gap:7px}.academy-account-name{max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}.academy-signout{padding:7px 8px;font-size:10px}.academy-welcome{margin:18px auto 22px;padding:22px 18px}.academy-welcome-mark img{width:55px;height:55px}.academy-welcome h1{font-size:29px}.academy-welcome p{font-size:11px}.academy-section{margin-top:22px}.academy-recent-list{grid-template-columns:minmax(0,1fr)}.academy-explore-controls{grid-template-columns:minmax(0,1fr);gap:9px}.academy-exam-grid{grid-template-columns:minmax(0,1fr)}.academy-exam-card{padding:14px}.academy-exam-card h3{font-size:15px}.academy-exam-card p{min-height:0}.academy-auth-card h2{font-size:26px}}
+@media(prefers-reduced-motion:reduce){.academy-spinner{animation:none}.academy-page *{scroll-behavior:auto!important}}

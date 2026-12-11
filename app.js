@@ -102,6 +102,8 @@ function isLikelyEmail(value){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(va
 // "ada.lovelace99@gmail.com" -> "Ada Lovelace". Falls back to the raw local
 // part (title-cased) if nothing sensible can be split out.
 function emailDisplayName(email){
+  const profileName=String(window.GBAcademyPortal?.getDisplayName?.()||'').trim();
+  if(profileName)return profileName;
   const local=String(email||'').split('@')[0]||'';
   const parts=local.replace(/[0-9]+$/,'').split(/[._\-+]+/).filter(Boolean);
   const words=(parts.length?parts:[local]).map(w=>w.slice(0,1).toUpperCase()+w.slice(1).toLowerCase());
@@ -239,7 +241,7 @@ async function bulkDeleteQuestions(){
 }
 const api=async(action,{method='GET',query={},body,timeoutMs=0}={})=>{
   const u=new URL(API,location.origin);u.searchParams.set('action',action);Object.entries(query||{}).forEach(([k,v])=>u.searchParams.set(k,v));
-  const h={'content-type':'application/json','accept':'application/json'};if(auth.token)h.authorization=`Bearer ${auth.token}`;if(['result-access','public-library','public-quiz','attempt-start','attempt','question-media','library-device-activate','quiz-device-activate','resource-access-status','leaderboard','public-pool','pool-device-activate','pool-session-start','pool-study-answer','pool-study-ai','pool-study-position','pool-study-reset','pool-practice-submit','challenge-submit','biltz-public','biltz-register','biltz-leaderboard','boost-public','boost-register','boost-start','boost-submit'].includes(action))h['x-device-id']=getDeviceId();
+  const h={'content-type':'application/json','accept':'application/json'};const studentToken=window.GBAcademyPortal?.getAccessToken?.()||'';if(studentToken&&new URLSearchParams(location.search).get('admin')!=='1')h.authorization=`Bearer ${studentToken}`;else if(auth.token)h.authorization=`Bearer ${auth.token}`;if(['result-access','public-library','public-quiz','attempt-start','attempt','question-media','library-device-activate','quiz-device-activate','resource-access-status','leaderboard','public-pool','pool-device-activate','pool-session-start','pool-study-answer','pool-study-ai','pool-study-position','pool-study-reset','pool-practice-submit','challenge-submit','biltz-public','biltz-register','biltz-leaderboard','boost-public','boost-register','boost-start','boost-submit'].includes(action))h['x-device-id']=getDeviceId();
   const safeToRetry=['GET','HEAD'].includes(String(method).toUpperCase()) || action==='attempt';
   const maxAttempts=safeToRetry?(action==='attempt'?2:action==='challenge-result'?2:3):1;
   let lastError=null;
@@ -2163,7 +2165,30 @@ async function poolBackToTopics(){poolSavePosition(true);poolSavePracticeDraft()
 // list so they can pick another topic or mode.
 function poolExit(){poolBackToTopics();}
 
-const _qs2=new URLSearchParams(location.search);const dailyChallengeSlug=_qs2.get('challenge');const dailyResultId=_qs2.get('challengeResult');const dailyResultToken=_qs2.get('token');const boostSlug=_qs2.get('biltzQuiz')||_qs2.get('boost');const quizSlug=_qs2.get('quiz');const resultSlug=_qs2.get('result');const resultToken=_qs2.get('resultToken');const librarySlug=_qs2.get('library');const poolSlug=_qs2.get('pool');const launchSlug=_qs2.get('launch');const biltzSlug=_qs2.get('biltz');if(dailyResultId){dailyLoadResult(dailyResultId,dailyResultToken||'');}else if(dailyChallengeSlug){dailyLoadChallenge(dailyChallengeSlug);}else if(boostSlug||biltzSlug){applyStudentTheme();app.innerHTML='<main class="student-landing"><section class="student-card"><img src="assets/icon.png" class="student-logo" alt="Gifted Brainz"><h1>This link is no longer available</h1><p class="sub">Please ask your administrator for a current Assessment Hub CBT or Study Mode link.</p></section></main>';}else if(launchSlug){loadStudent(launchSlug);}else if(quizSlug){loadStudent(quizSlug);}else if(resultToken){loadResultToken(resultToken);}else if(resultSlug){loadResult(resultSlug);}else if(librarySlug){loadLibrary(librarySlug);}else if(poolSlug){loadPool(poolSlug);}else{render();if(auth.token)loadAdmin(true);else checkHealth();}
+const _qs2=new URLSearchParams(location.search);
+const dailyChallengeSlug=_qs2.get('challenge'),dailyResultId=_qs2.get('challengeResult'),dailyResultToken=_qs2.get('token');
+const boostSlug=_qs2.get('biltzQuiz')||_qs2.get('boost'),quizSlug=_qs2.get('quiz'),resultSlug=_qs2.get('result'),resultToken=_qs2.get('resultToken');
+const librarySlug=_qs2.get('library'),poolSlug=_qs2.get('pool'),launchSlug=_qs2.get('launch'),biltzSlug=_qs2.get('biltz');
+const adminView=_qs2.get('admin')==='1';
+function openRequestedStudentResource(){
+  if(dailyResultId){dailyLoadResult(dailyResultId,dailyResultToken||'');}
+  else if(dailyChallengeSlug){dailyLoadChallenge(dailyChallengeSlug);}
+  else if(boostSlug||biltzSlug){applyStudentTheme();app.innerHTML='<main class="student-landing"><section class="student-card"><img src="assets/icon.png" class="student-logo" alt="Gifted Brainz"><h1>This link is no longer available</h1><p class="sub">Please ask your administrator for a current academy assessment link.</p></section></main>';}
+  else if(launchSlug){const item=window.GBAcademyPortal.getCatalogItem(launchSlug);if(item)window.GBAcademyPortal.recordRecent(item);loadStudent(launchSlug);}
+  else if(quizSlug){const item=window.GBAcademyPortal.getCatalogItem(quizSlug);if(item)window.GBAcademyPortal.recordRecent(item);loadStudent(quizSlug);}
+  else if(resultToken){loadResultToken(resultToken);}
+  else if(resultSlug){loadResult(resultSlug);}
+  else if(librarySlug){loadLibrary(librarySlug);}
+  else if(poolSlug){loadPool(poolSlug);}
+}
+if(adminView){
+  if(dailyResultId||dailyChallengeSlug||boostSlug||biltzSlug||launchSlug||quizSlug||resultToken||resultSlug||librarySlug||poolSlug){openRequestedStudentResource();}
+  else{render();if(auth.token)loadAdmin(true);else checkHealth();}
+}else if(dailyResultId||dailyChallengeSlug||boostSlug||biltzSlug||launchSlug||quizSlug||resultToken||resultSlug||librarySlug||poolSlug){
+  window.GBAcademyPortal.requireSignedIn().then(function(allowed){if(allowed)openRequestedStudentResource();});
+}else{
+  window.GBAcademyPortal.startHome();
+}
 window.__gbBooted=true;
 
 

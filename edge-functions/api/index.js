@@ -206,6 +206,34 @@ async function sbAll(context, table, query = '', pageSize = 100, maxRecords = 50
   }
 }
 
+
+async function verifyAcademyUser(context, request) {
+  const base = sbBase(context);
+  const key = env(context, 'SUPABASE_ANON_KEY') || env(context, 'SUPABASE_PUBLISHABLE_KEY');
+  if (!base || !key) return { ok: false, status: 503, error: 'Student sign-in is not configured. Add SUPABASE_ANON_KEY to the EdgeOne environment.' };
+  const header = String(request && request.headers ? request.headers.get('authorization') || '' : '');
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  const token = String(match && match[1] ? match[1] : '').trim();
+  if (!token || token.length > 5000) return { ok: false, status: 401, error: 'Please sign in to access the academy.' };
+  try {
+    const result = await supabaseFetch(base + '/auth/v1/user', {
+      method: 'GET',
+      headers: { apikey: key, authorization: 'Bearer ' + token, accept: 'application/json' }
+    }, context);
+    const user = result.data;
+    if (!user || !user.id || !user.email) return { ok: false, status: 401, error: 'Your student session is invalid. Please sign in again.' };
+    if (user.email_confirmed_at === null && user.confirmed_at === null) {
+      return { ok: false, status: 403, error: 'Please verify your email address before accessing examinations.' };
+    }
+    return { ok: true, user: user };
+  } catch (error) {
+    const status = Number(error && (error.status || error.supabaseStatus) || 0);
+    if (status === 401 || status === 403) return { ok: false, status: 401, error: 'Your student session has expired. Please sign in again.' };
+    console.error('Academy authentication verification failed:', error && error.message ? error.message : error);
+    return { ok: false, status: 503, error: 'The student sign-in service is temporarily unavailable.' };
+  }
+}
+
 async function withConcurrency(items, worker, limit = 3) {
   const out = new Array(items.length);
   let next = 0;
@@ -1613,6 +1641,73 @@ async function handler(context) {
   }
 
   try {
+
+
+    if (action === 'academy-config' && request.method === 'GET') {
+      const supabaseUrl = sbBase(context);
+      const supabaseAnonKey = env(context, 'SUPABASE_ANON_KEY') || env(context, 'SUPABASE_PUBLISHABLE_KEY');
+      if (!supabaseUrl || !supabaseAnonKey) {
+        return json({ configured: false, error: 'Student sign-in is not configured. Add SUPABASE_ANON_KEY to the EdgeOne environment.' }, 503);
+      }
+      return json({ configured: true, supabaseUrl: supabaseUrl, supabaseAnonKey: supabaseAnonKey });
+    }
+
+    if (action === 'academy-catalog' && request.method === 'GET') {
+      const academyAuth = await verifyAcademyUser(context, request);
+      if (!academyAuth.ok) return bad(academyAuth.error, academyAuth.status);
+      const quizzes = await sbAll(context, 'quizzes',
+        'select=id,slug,title,description,duration,settings,access_mode,created_at,status&status=eq.published&order=created_at.desc',
+        300, 10000);
+      if (!quizzes.length) return json({ assessments: [], subjects: [] });
+      const ids = quizzes.map(function (quiz) { return String(quiz.id); }).filter(Boolean);
+      const filter = 'in.(' + ids.map(enc).join(',') + ')';
+      const results = await Promise.all([
+        sbAll(context, 'questions', 'select=quiz_id,subject&quiz_id=' + filter, 500, 50000),
+        sbAll(context, 'quiz_sections', 'select=quiz_id,title,position&quiz_id=' + filter + '&order=position.asc', 500, 20000)
+      ]);
+      const questions = results[0] || [], sections = results[1] || [];
+      const subjectMap = new Map(), countMap = new Map();
+      const addSubject = function (quizId, value) {
+        const subject = cleanText(value).slice(0, 100), id = String(quizId);
+        if (!subject) return;
+        if (!subjectMap.has(id)) subjectMap.set(id, new Set());
+        subjectMap.get(id).add(subject);
+      };
+      questions.forEach(function (row) {
+        const id = String(row.quiz_id);
+        countMap.set(id, (countMap.get(id) || 0) + 1);
+        addSubject(id, row.subject);
+      });
+      sections.forEach(function (row) { addSubject(row.quiz_id, row.title); });
+      const subjectNames = new Set();
+      const assessments = quizzes.map(function (quiz) {
+        const subjects = Array.from(subjectMap.get(String(quiz.id)) || []);
+        const configured = cleanText(quiz.settings && (quiz.settings.subject || quiz.settings.subjectName));
+        if (!subjects.length && configured) subjects.push(configured);
+        subjects.forEach(function (subject) { subjectNames.add(subject); });
+        return {
+          id: quiz.id, slug: quiz.slug, title: quiz.title, description: quiz.description || '',
+          duration: Number(quiz.duration) || 0, questionCount: countMap.get(String(quiz.id)) || 0,
+          subjects: subjects, accessMode: quiz.access_mode || 'public', createdAt: quiz.created_at || null
+        };
+      });
+      return json({ assessments: assessments, subjects: Array.from(subjectNames).sort(function (a, b) { return a.localeCompare(b); }) });
+    }
+
+    const academyProtectedActions = new Set([
+      'public-quiz', 'attempt-start', 'attempt', 'result-access', 'attempt-ai-review',
+      'public-library', 'library-device-activate', 'public-pool', 'pool-device-activate',
+      'pool-session-start', 'pool-topic-questions', 'pool-study-answer', 'pool-study-ai',
+      'pool-study-position', 'pool-study-reset', 'pool-practice-submit', 'question-media',
+      'attempt-study-feedback', 'attempt-study-ai', 'attempt-study-answer', 'feedback-submit',
+      'quiz-device-activate', 'resource-access-status', 'leaderboard', 'challenge-public',
+      'challenge-submit', 'challenge-result', 'biltz-public', 'biltz-register',
+      'biltz-leaderboard', 'boost-public', 'boost-register', 'boost-start', 'boost-submit'
+    ]);
+    if (academyProtectedActions.has(action)) {
+      const academyAuth = await verifyAcademyUser(context, request);
+      if (!academyAuth.ok) return bad(academyAuth.error, academyAuth.status);
+    }
 
     // Public Daily Challenge endpoints enforce release times and private result tokens.
     if(action.startsWith('challenge-') && ['challenge-public','challenge-submit','challenge-result','challenge-grade-result','challenge-grade-submitted'].includes(action)) {

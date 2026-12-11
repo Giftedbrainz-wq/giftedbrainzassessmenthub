@@ -1,0 +1,84 @@
+/* Gifted Brainz Assessment Hub v51.15.6 — full titles, open passages, corrections */
+/* Quiz titles must never be shortened to an ellipsis, even on mobile. */
+.gb-mock-singleline,
+.gb-mock-singleline.gb-library-title,
+.student-card.library-public .library-public-item .gb-library-title {
+  display:block!important;
+  box-sizing:border-box!important;
+  min-width:0!important;
+  width:100%!important;
+  max-width:100%!important;
+  white-space:nowrap!important;
+  text-overflow:clip!important;
+  overflow:visible!important;
+  overflow-wrap:normal!important;
+  word-break:normal!important;
+  -webkit-line-clamp:unset!important;
+  line-clamp:unset!important;
+  line-height:1.35!important;
+}
+.gb-fit-title-text {
+  display:inline-block!important;
+  width:max-content;
+  max-width:none;
+  white-space:nowrap!important;
+  text-overflow:clip!important;
+  overflow:visible!important;
+  transform-origin:0 50%;
+  vertical-align:middle;
+}
+.gb-assessment-copy, .quiz-card-main, .quiz-card-main>div:first-child,
+.quiz-row>div:first-child, .gb-library-card-body {min-width:0!important;}
+/* Full reading passage alongside every linked question on desktop,
+   and automatically expanded directly above every question on mobile. */
+.gb-exam-workspace .gb-exam-passage-desktop {display:block;}
+.gb-exam-workspace .gb-exam-passage-mobile {display:none;}
+.gb-exam-workspace .gb-exam-passage-desktop .reading-passage {margin:0!important;}
+.gb-exam-workspace .reading-passage-content p {margin:.75rem 0;}
+@media(max-width:1100px){
+  .gb-exam-workspace .gb-exam-passage-desktop {display:none!important;}
+  .gb-exam-workspace .gb-exam-passage-mobile {
+    display:block!important;
+    border:1px solid #dbe7f5;
+    background:#fff;
+    border-radius:12px;
+    margin:12px 0 19px;
+    overflow:visible;
+  }
+  .gb-exam-workspace .gb-exam-passage-mobile .passage-box {
+    display:block!important;
+    border:0!important;
+    border-radius:12px!important;
+    background:#fff!important;
+    margin:0!important;
+    padding:15px!important;
+  }
+}
+/* Keep exactly the organized screenshot-style correction cards and option colours. */
+#studentOverlay .gb-review-modal .review-item,
+.shared-result-panel#sharedCorrections .review-item {background:#fff!important;}
+#studentOverlay .gb-review-modal .review-answer.correct,
+.shared-result-panel#sharedCorrections .review-answer.correct {
+  background:#e9f7ef!important;border:1px solid #b1dac5!important;color:#195a3c!important;
+}
+#studentOverlay .gb-review-modal .review-answer.wrong,
+.shared-result-panel#sharedCorrections .review-answer.wrong {
+  background:#fff0f0!important;border:1px solid #efc0c4!important;color:#96333d!important;
+}
+#studentOverlay .gb-review-modal .gb-result-explanation,
+.shared-result-panel#sharedCorrections .gb-result-explanation {
+  background:#f8fbff!important;
+  border-left:3px solid #d5a323!important;
+  border-radius:6px!important;
+  padding:11px 12px!important;
+  margin-top:10px!important;
+  font-size:.86rem;
+  line-height:1.65;
+  overflow-wrap:anywhere;
+}
+#studentOverlay .gb-review-modal .gb-result-explanation>b,
+.shared-result-panel#sharedCorrections .gb-result-explanation>b {color:#163452;}
+@media(max-width:500px){
+  #studentOverlay .gb-review-modal .review-answer {padding:9px 10px;}
+  #studentOverlay .gb-review-modal .gb-result-explanation {font-size:.81rem!important;}
+}

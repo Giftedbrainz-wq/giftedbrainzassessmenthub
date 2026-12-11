@@ -290,7 +290,7 @@ const api=async(action,{method='GET',query={},body,timeoutMs=0}={})=>{
     let d={};
     try{d=text?JSON.parse(text):{};}catch{d={error:text?.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim()||`Request failed (${r.status})`};}
     if(r.status===401&&auth.token&&action!=='login'&&!action.startsWith('admin-')){storage.remove('gb_admin_token');auth.token='';state.authRecovery=false;render();}
-    if(r.status===401&&studentAuth.token&&['student-dashboard','student-logout'].includes(action)){storage.remove('gb_student_token');studentAuth.token='';state.studentAccount=null;state.studentAccountData=null;}
+    if(r.status===401&&studentAuth.token&&(['student-dashboard','student-logout'].includes(action)||/^(sign in to your gifted brainz account|your student session has expired)/i.test(String(d.error||'')))){storage.remove('gb_student_token');studentAuth.token='';state.studentAccount=null;state.studentAccountData=null;state.studentPortalError='Your sign-in session has expired. Please sign in again.';state.studentPortalPage='login';render();}
     if(r.ok)return d;
     lastError=new Error(d.error||`Request failed (${r.status})`);lastError.status=r.status;lastError.payload=d;
     if(safeToRetry&&[408,429,500,502,503,504,520,521,522,524].includes(r.status)&&attempt<maxAttempts){

@@ -316,6 +316,61 @@ function constantTimeTextEqual(a, b) {
 async function verifyStudentPassword(password, salt, expected) {
   try { const derived = await deriveStudentPassword(password, salt); return constantTimeTextEqual(derived.hash, expected); } catch { return false; }
 }
+let googleJwksCache = [];
+let googleJwksExpiresAt = 0;
+
+async function googleSigningKey(kid, forceRefresh = false) {
+  const now = Date.now();
+  if (forceRefresh || !googleJwksCache.length || googleJwksExpiresAt <= now) {
+    const response = await fetch('https://www.googleapis.com/oauth2/v3/certs', { headers: { accept: 'application/json' } });
+    if (!response.ok) throw new Error('Google sign-in verification is temporarily unavailable.');
+    const payload = await response.json();
+    googleJwksCache = Array.isArray(payload.keys) ? payload.keys : [];
+    const cacheControl = response.headers.get('cache-control') || '';
+    const maxAge = Number(cacheControl.match(/max-age=(\\d+)/i)?.[1] || 3600);
+    googleJwksExpiresAt = now + Math.max(60, Math.min(maxAge, 86400)) * 1000;
+  }
+  const key = googleJwksCache.find(item => item.kid === kid && item.kty === 'RSA' && item.use === 'sig');
+  if (!key && !forceRefresh) return googleSigningKey(kid, true);
+  return key || null;
+}
+
+async function verifyGoogleIdToken(token, expectedClientId, expectedNonce) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3 || parts.some(part => !part)) throw new Error('Google returned an invalid sign-in credential.');
+  let header, claims;
+  try {
+    header = JSON.parse(td.decode(ub64u(parts[0])));
+    claims = JSON.parse(td.decode(ub64u(parts[1])));
+  } catch { throw new Error('Google returned an unreadable sign-in credential.'); }
+  if (header.alg !== 'RS256' || !header.kid) throw new Error('Google sign-in credential uses an unsupported signature.');
+  const jwk = await googleSigningKey(header.kid);
+  if (!jwk) throw new Error('Google sign-in credential could not be verified.');
+  const publicKey = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const signatureOk = await crypto.subtle.verify({ name: 'RSASSA-PKCS1-v1_5' }, publicKey, ub64u(parts[2]), te.encode(parts[0] + '.' + parts[1]));
+  if (!signatureOk) throw new Error('Google sign-in credential failed signature verification.');
+  const now = Math.floor(Date.now() / 1000);
+  const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  const issuerOk = claims.iss === 'https://accounts.google.com' || claims.iss === 'accounts.google.com';
+  const email = cleanText(claims.email).toLowerCase();
+  const verifiedEmail = claims.email_verified === true || claims.email_verified === 'true';
+  if (!issuerOk || !audiences.includes(expectedClientId) || (claims.azp && claims.azp !== expectedClientId)) throw new Error('Google sign-in credential was issued for a different application.');
+  if (!Number.isFinite(Number(claims.exp)) || Number(claims.exp) <= now || Number(claims.iat) > now + 120) throw new Error('Google sign-in credential has expired. Please try again.');
+  if (!expectedNonce || claims.nonce !== expectedNonce) throw new Error('Google sign-in could not be matched to this login attempt. Please try again.');
+  if (!claims.sub || !/^\\S+@\\S+\\.\\S+$/.test(email) || !verifiedEmail) throw new Error('Google must confirm your email address before you can sign in.');
+  const googleManagedEmail = /@(gmail|googlemail)\\.com$/i.test(email) || Boolean(cleanText(claims.hd));
+  if (!googleManagedEmail) throw new Error('Use a Gmail or Google Workspace account for automatic Google sign-in.');
+  return { subject: String(claims.sub), email, fullName: cleanText(claims.name || [claims.given_name, claims.family_name].filter(Boolean).join(' ')).slice(0, 160) };
+}
+
+async function createStudentSession(context, student, now = Date.now()) {
+  const token = randomToken(54);
+  const tokenHash = await sha256Hex(token);
+  const expiresAt = new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString();
+  await sb(context, 'gb_student_sessions', { method: 'POST', query: 'select=id', body: { student_id: student.id, token_hash: tokenHash, expires_at: expiresAt }, headers: { prefer: 'return=representation' } });
+  await sb(context, 'gb_students', { method: 'PATCH', query: `id=eq.${enc(student.id)}`, body: { last_login_at: new Date(now).toISOString(), updated_at: new Date(now).toISOString() }, headers: { prefer: 'return=minimal' } });
+  return { token, expiresAt, student: { id: student.id, studentCode: student.student_code, fullName: student.full_name, email: student.email, phone: student.phone } };
+}
 async function studentSessionForRequest(context, request) {
   const token = String(request.headers.get('x-student-session') || '').trim();
   if (token.length < 24 || token.length > 200) return null;
@@ -1895,7 +1950,11 @@ async function handler(context) {
       } else {
         databaseError = 'SUPABASE_URL or SUPABASE_SECRET_KEY is missing in EdgeOne.';
       }
-      return json({ ok: databaseOk && aiConfigured, service: 'Gifted Brainz CBT API', build: 'v58.0.1-health-check-fix-20261211', databaseConfigured, databaseOk, transactionalAdminFunctionsOk, databaseError, aiConfigured, time: new Date().toISOString() });
+      return json({ ok: databaseOk && aiConfigured, service: 'Gifted Brainz CBT API', build: 'v59.0.0-auth-gateway-google-email-20261211', databaseConfigured, databaseOk, transactionalAdminFunctionsOk, databaseError, aiConfigured, time: new Date().toISOString() });
+    }
+
+    if (action === 'public-auth-config' && request.method === 'GET') {
+      return json({ googleClientId: cleanText(env(context, 'GOOGLE_CLIENT_ID')) });
     }
 
     if (action === 'portal-public' && request.method === 'GET') {
@@ -2684,6 +2743,45 @@ async function handler(context) {
       return bad('Unsupported Academy management action.', 404);
     }
 
+    // Verify Google ID tokens on the server before creating a student session.
+    if (action === 'student-google-login' && request.method === 'POST') {
+      const ip = `student-google:${clientIp(request)}`, now = Date.now();
+      if (loginBlocked(ip, now)) return bad('Too many sign-in attempts. Please try again later.', 429);
+      const clientId = cleanText(env(context, 'GOOGLE_CLIENT_ID'));
+      const credential = String(body.credential || ''), nonce = String(body.nonce || '');
+      if (!clientId) return bad('Google sign-in is not configured yet. Use email sign-in or contact the administrator.', 503);
+      if (credential.length < 100 || credential.length > 12000 || nonce.length < 16 || nonce.length > 128) return bad('Google sign-in could not be completed. Please try again.');
+      let identity;
+      try { identity = await verifyGoogleIdToken(credential, clientId, nonce); }
+      catch (error) {
+        const rec = loginFailures.get(ip);
+        if (!rec || now - rec.windowStart > LOGIN_WINDOW_MS) loginFailures.set(ip, { count: 1, windowStart: now, lockedUntil: 0 });
+        else { rec.count += 1; if (rec.count >= LOGIN_MAX_ATTEMPTS) rec.lockedUntil = now + LOGIN_LOCK_MS; }
+        return bad(error?.message || 'Google sign-in verification failed.', 401);
+      }
+      loginFailures.delete(ip);
+      let rows = await sb(context, 'gb_students', { query: `select=id,student_code,full_name,email,phone,status&email=eq.${enc(identity.email)}&limit=1` });
+      let student = rows?.[0] || null;
+      if (!student) {
+        const derived = await deriveStudentPassword(randomToken(64));
+        const newStudent = { student_code: `GB-${randomToken(7).toUpperCase()}`, full_name: identity.fullName || identity.email.split('@')[0], email: identity.email, phone: '', password_salt: derived.salt, password_hash: derived.hash, status: 'active' };
+        try {
+          const inserted = await sb(context, 'gb_students', { method: 'POST', query: 'select=id,student_code,full_name,email,phone,status', body: newStudent, headers: { prefer: 'return=representation' } });
+          student = inserted?.[0] || null;
+        } catch (error) {
+          rows = await sb(context, 'gb_students', { query: `select=id,student_code,full_name,email,phone,status&email=eq.${enc(identity.email)}&limit=1` });
+          student = rows?.[0] || null;
+          if (!student) throw error;
+        }
+      }
+      if (!student || student.status !== 'active') return bad('This Gifted Brainz account is inactive. Contact the administrator.', 403);
+      const googleName = identity.fullName || student.full_name;
+      if (googleName && googleName !== student.full_name) {
+        const updated = await sb(context, 'gb_students', { method: 'PATCH', query: `id=eq.${enc(student.id)}&select=id,student_code,full_name,email,phone,status`, body: { full_name: googleName, updated_at: new Date(now).toISOString() }, headers: { prefer: 'return=representation' } });
+        student = updated?.[0] || { ...student, full_name: googleName };
+      }
+      return json(await createStudentSession(context, student, now));
+    }
     // Student sign-in and student-facing account dashboard.
     if (action === 'student-login' && request.method === 'POST') {
       const ip = `student:${clientIp(request)}`, now = Date.now();
@@ -3096,6 +3194,8 @@ async function handler(context) {
     }
 
     if (action === 'public-library' && request.method === 'GET') {
+      const signedInStudent = await studentSessionForRequest(context, request);
+      if (!signedInStudent) return bad('Sign in to your Gifted Brainz account before opening this library.', 401);
       const identifier=cleanText(url.searchParams.get('id'));
       if(!identifier)return bad('CBT Library link is required.');
       const deviceId=deviceIdForRequest(request);
@@ -3118,6 +3218,8 @@ async function handler(context) {
 
     
     if (action === 'public-pool' && request.method === 'GET') {
+      const signedInStudent = await studentSessionForRequest(context, request);
+      if (!signedInStudent) return bad('Sign in to your Gifted Brainz account before opening this question pool.', 401);
       const identifier=cleanText(url.searchParams.get('id'));
       if(!identifier)return bad('Question Pool link is required.');
       const deviceId=deviceIdForRequest(request);
@@ -3386,6 +3488,8 @@ async function handler(context) {
     }
 
     if (action === 'public-quiz' && request.method === 'GET') {
+      const signedInStudent = await studentSessionForRequest(context, request);
+      if (!signedInStudent) return bad('Sign in to your Gifted Brainz account before opening this assessment.', 401);
       const identifier = url.searchParams.get('id') || '';
       if (!identifier) return bad('Quiz link is required.');
       const identifierIsUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(identifier);

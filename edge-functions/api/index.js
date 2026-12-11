@@ -327,7 +327,7 @@ async function googleSigningKey(kid, forceRefresh = false) {
     const payload = await response.json();
     googleJwksCache = Array.isArray(payload.keys) ? payload.keys : [];
     const cacheControl = response.headers.get('cache-control') || '';
-    const maxAge = Number(cacheControl.match(/max-age=(\\d+)/i)?.[1] || 3600);
+    const maxAge = Number(cacheControl.match(/max-age=(\d+)/i)?.[1] || 3600);
     googleJwksExpiresAt = now + Math.max(60, Math.min(maxAge, 86400)) * 1000;
   }
   const key = googleJwksCache.find(item => item.kid === kid && item.kty === 'RSA' && item.use === 'sig');
@@ -357,8 +357,8 @@ async function verifyGoogleIdToken(token, expectedClientId, expectedNonce) {
   if (!issuerOk || !audiences.includes(expectedClientId) || (claims.azp && claims.azp !== expectedClientId)) throw new Error('Google sign-in credential was issued for a different application.');
   if (!Number.isFinite(Number(claims.exp)) || Number(claims.exp) <= now || Number(claims.iat) > now + 120) throw new Error('Google sign-in credential has expired. Please try again.');
   if (!expectedNonce || claims.nonce !== expectedNonce) throw new Error('Google sign-in could not be matched to this login attempt. Please try again.');
-  if (!claims.sub || !/^\\S+@\\S+\\.\\S+$/.test(email) || !verifiedEmail) throw new Error('Google must confirm your email address before you can sign in.');
-  const googleManagedEmail = /@(gmail|googlemail)\\.com$/i.test(email) || Boolean(cleanText(claims.hd));
+  if (!claims.sub || !/^\S+@\S+\.\S+$/.test(email) || !verifiedEmail) throw new Error('Google must confirm your email address before you can sign in.');
+  const googleManagedEmail = /@(gmail|googlemail)\.com$/i.test(email) || Boolean(cleanText(claims.hd));
   if (!googleManagedEmail) throw new Error('Use a Gmail or Google Workspace account for automatic Google sign-in.');
   return { subject: String(claims.sub), email, fullName: cleanText(claims.name || [claims.given_name, claims.family_name].filter(Boolean).join(' ')).slice(0, 160) };
 }

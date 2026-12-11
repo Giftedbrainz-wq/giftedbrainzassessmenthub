@@ -1,6 +1,6 @@
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'content-type, authorization, x-device-id',
+  'access-control-allow-headers': 'content-type, authorization, x-device-id, x-student-session, x-gb-activation-code, x-gb-activation-codes',
   'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS'
 };
 
@@ -18,6 +18,35 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 const bad = (message, status = 400) => json({ error: message }, status);
 const env = (context, name) => context?.env?.[name] ?? context?.env?.get?.(name) ?? '';
 const cleanText = value => String(value ?? '').trim();
+function defaultPortalConfig(){return {
+  brand:{name:'GIFTED BRAINZ',subtitle:'ASSESSMENT, EXAMINATION & ACADEMY',tagline:'No cramming, just understanding.'},
+  exams:[
+    {id:'jamb-utme',name:'JAMB UTME',description:'Practice examinations and structured UTME preparation.',logoUrl:'',accent:'#D7A944',status:'draft',subjects:[]},
+    {id:'waec',name:'WAEC',description:'Subject-based practice and revision assessments.',logoUrl:'',accent:'#1C6B57',status:'draft',subjects:[]},
+    {id:'neco',name:'NECO',description:'Practice tests and examination preparation.',logoUrl:'',accent:'#5C4B9B',status:'draft',subjects:[]},
+    {id:'post-utme',name:'POST-UTME',description:'University admission screening practice.',logoUrl:'',accent:'#1E6D9C',status:'draft',subjects:[]},
+    {id:'english-proficiency',name:'ENGLISH PROFICIENCY',description:'English language proficiency and aptitude assessments.',logoUrl:'',accent:'#A56C2A',status:'draft',subjects:[]}
+  ],
+  programmes:[
+    {id:'utme-premium',name:'UTME Premium Academic Programme',description:'Structured lessons, guided practice and mock examinations for UTME candidates.',details:'A guided preparation programme combining teaching, practice and assessment.',imageUrl:'',status:'draft',duration:'',ctaLabel:'Enrolment information',ctaUrl:'',outline:['Core subject lessons','Guided practice and assignments','Timed mock examinations','Progress review']},
+    {id:'english-mastery',name:'English Mastery Programme',description:'Develop accuracy, confidence and proficiency in English.',details:'A focused programme for grammar, vocabulary, comprehension and effective communication.',imageUrl:'',status:'draft',duration:'',ctaLabel:'Enrolment information',ctaUrl:'',outline:['Grammar and usage','Vocabulary development','Comprehension and summary','Practice assessments']}
+  ]
+};}
+function portalConfigImage(value){const v=String(value||'').trim();if(/^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(v)&&v.length<400000)return v;try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}}
+function portalConfigUrl(value){try{const u=new URL(String(value||''));return u.protocol==='https:'&&!u.username&&!u.password?u.href.slice(0,1000):'';}catch{return '';}}
+function normalizePortalConfig(raw){
+  let input=raw;
+  if(typeof input==='string'){try{input=JSON.parse(input);}catch{input=null;}}
+  if(!input||typeof input!=='object'||Array.isArray(input))input=defaultPortalConfig();
+  const brand=input.brand&&typeof input.brand==='object'?input.brand:{};
+  const exams=Array.isArray(input.exams)?input.exams:defaultPortalConfig().exams;
+  const programmes=Array.isArray(input.programmes)?input.programmes:defaultPortalConfig().programmes;
+  return {
+    brand:{name:cleanText(brand.name||'GIFTED BRAINZ').slice(0,60),subtitle:cleanText(brand.subtitle||'ASSESSMENT, EXAMINATION & ACADEMY').slice(0,100),tagline:cleanText(brand.tagline||'No cramming, just understanding.').slice(0,120)},
+    exams:exams.slice(0,60).map((x,i)=>({id:cleanText(x?.id||`exam-${i+1}`).slice(0,80),name:cleanText(x?.name||'Untitled examination').slice(0,80),description:cleanText(x?.description||'').slice(0,300),logoUrl:portalConfigImage(x?.logoUrl),accent:/^#[0-9a-f]{6}$/i.test(x?.accent||'')?x.accent:'#D7A944',status:x?.status==='published'?'published':'draft',subjects:(Array.isArray(x?.subjects)?x.subjects:[]).slice(0,40).map((y,j)=>({id:cleanText(y?.id||`subject-${i+1}-${j+1}`).slice(0,80),name:cleanText(y?.name||'Subject').slice(0,80),quizIds:Array.isArray(y?.quizIds)?y.quizIds.map(v=>String(v)).slice(0,100):[]}))})),
+    programmes:programmes.slice(0,60).map((x,i)=>({id:cleanText(x?.id||`programme-${i+1}`).slice(0,80),name:cleanText(x?.name||'Untitled programme').slice(0,100),description:cleanText(x?.description||'').slice(0,350),details:String(x?.details||'').slice(0,4000),imageUrl:portalConfigImage(x?.imageUrl),status:x?.status==='published'?'published':'draft',duration:cleanText(x?.duration||'').slice(0,80),ctaLabel:cleanText(x?.ctaLabel||'Enrolment information').slice(0,60),ctaUrl:portalConfigUrl(x?.ctaUrl),outline:(Array.isArray(x?.outline)?x.outline:String(x?.outline||'').split(/\r?\n/)).map(v=>cleanText(v).slice(0,180)).filter(Boolean).slice(0,30)}))
+  };
+}
 // Rich written challenges: retain intentional Enter, blank lines and spaces.
 const challengeText = value => String(value ?? '').replace(/\r\n?/g, '\n');
 const enc = value => encodeURIComponent(String(value));
@@ -193,7 +222,19 @@ async function sbAll(context, table, query = '', pageSize = 100, maxRecords = 50
   const cap = Math.max(size, Math.min(100000, Number(maxRecords) || 50000));
   while (true) {
     const remaining = cap - results.length;
-    if (remaining <= 0) throw new Error(`Too many records in ${table}; narrow the request before continuing.`);
+    if (remaining <= 0) {
+      // Probe one extra row so a table containing exactly `cap` records is
+      // accepted. Previously, an exact-cap result threw before checking whether
+      // another row actually existed.
+      const probeParams = new URLSearchParams(query);
+      probeParams.set('limit', '1');
+      probeParams.set('offset', String(offset));
+      const probe = await sb(context, table, { query: probeParams.toString() });
+      if (Array.isArray(probe) && probe.length > 0) {
+        throw new Error(`Too many records in ${table}; narrow the request before continuing.`);
+      }
+      return results;
+    }
     const currentSize = Math.min(size, remaining);
     const params = new URLSearchParams(query);
     params.set('limit', String(currentSize));
@@ -256,6 +297,168 @@ async function isAdmin(context, request) {
     const payload = JSON.parse(td.decode(ub64u(parts[0])));
     return payload.sub === 'admin' && Number(payload.exp) > Date.now();
   } catch { return false; }
+}
+
+// Student accounts use opaque random sessions stored only as SHA-256 hashes.
+// Passwords are derived server-side with PBKDF2; raw passwords are never stored.
+async function deriveStudentPassword(password, saltText) {
+  const salt = saltText ? ub64u(saltText) : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey('raw', te.encode(String(password)), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 210000, hash: 'SHA-256' }, key, 256);
+  return { salt: saltText || b64u(salt), hash: b64u(new Uint8Array(bits)) };
+}
+function constantTimeTextEqual(a, b) {
+  const left = te.encode(String(a || '')), right = te.encode(String(b || ''));
+  if (left.length !== right.length) return false;
+  let mismatch = 0; for (let i = 0; i < left.length; i++) mismatch |= left[i] ^ right[i];
+  return mismatch === 0;
+}
+async function verifyStudentPassword(password, salt, expected) {
+  try { const derived = await deriveStudentPassword(password, salt); return constantTimeTextEqual(derived.hash, expected); } catch { return false; }
+}
+async function studentSessionForRequest(context, request) {
+  const token = String(request.headers.get('x-student-session') || '').trim();
+  if (token.length < 24 || token.length > 200) return null;
+  const tokenHash = await sha256Hex(token);
+  const sessions = await sb(context, 'gb_student_sessions', { query: `select=id,student_id,expires_at&token_hash=eq.${enc(tokenHash)}&revoked_at=is.null&expires_at=gt.${enc(new Date().toISOString())}&limit=1` });
+  if (!sessions?.length) return null;
+  const rows = await sb(context, 'gb_students', { query: `select=id,student_code,full_name,email,phone,status&status=eq.active&id=eq.${enc(sessions[0].student_id)}&limit=1` });
+  if (!rows?.length) return null;
+  sb(context, 'gb_student_sessions', { method: 'PATCH', query: `id=eq.${enc(sessions[0].id)}`, body: { last_seen_at: new Date().toISOString() }, headers: { prefer: 'return=minimal' } }).catch(() => {});
+  return { ...rows[0], sessionId: sessions[0].id };
+}
+async function studentGroupsFor(context, studentId) {
+  if (!studentId) return [];
+  // A learner can belong to many cohorts. Page memberships rather than relying
+  // on the PostgREST default max_rows, then check active cohort IDs in bounded
+  // batches so a long ID list cannot exceed proxy URL limits.
+  const links = await sbAll(context, 'gb_student_group_members', `select=group_id&student_id=eq.${enc(studentId)}&order=group_id.asc`, 500, 50000);
+  const linkedIds = [...new Set((links || []).map(row => String(row.group_id)))];
+  if (!linkedIds.length) return [];
+  const activeIds = new Set();
+  for (let offset = 0; offset < linkedIds.length; offset += 100) {
+    const groupChunk = linkedIds.slice(offset, offset + 100);
+    const activeGroups = await sb(context, 'gb_student_groups', { query: `select=id&status=eq.active&id=in.(${groupChunk.map(enc).join(',')})&limit=100` });
+    for (const row of activeGroups || []) activeIds.add(String(row.id));
+  }
+  return linkedIds.filter(id => activeIds.has(id));
+}
+async function studentEntitledResourceIds(context, studentId, resourceType) {
+  if (!studentId || !['assessment','course'].includes(resourceType)) return [];
+  const now = Date.now();
+  // A learner may have many historical/overlapping plan records. Fetch active
+  // subscriptions and their entitlements in bounded pages rather than silently
+  // dropping records at PostgREST's default max_rows limit.
+  const subscriptions = await sbAll(context, 'gb_subscriptions', `select=id,plan_id,starts_at,ends_at&student_id=eq.${enc(studentId)}&status=eq.active&plan_id=not.is.null&order=created_at.desc,id.asc`, 200, 10000);
+  const planIds = [...new Set((subscriptions || []).filter(row => {
+    const starts = row.starts_at ? Date.parse(row.starts_at) : 0;
+    const ends = row.ends_at ? Date.parse(row.ends_at) : Infinity;
+    return String(row.plan_id || '') && (!starts || starts <= now) && ends > now;
+  }).map(row => String(row.plan_id)))];
+  if (!planIds.length) return [];
+  const resourceIds = new Set();
+  for (let offset = 0; offset < planIds.length; offset += 100) {
+    const planChunk = planIds.slice(offset, offset + 100);
+    const rows = await sbAll(context, 'gb_plan_entitlements', `select=resource_id&resource_type=eq.${enc(resourceType)}&plan_id=in.(${planChunk.map(enc).join(',')})`, 500, 50000);
+    for (const row of rows || []) resourceIds.add(String(row.resource_id));
+    if (resourceIds.size > 50000) throw new Error('Too many active plan entitlements; contact the administrator.');
+  }
+  return [...resourceIds];
+}
+async function studentHasEntitlement(context, studentId, resourceType, resourceId) {
+  if (!studentId || !resourceId) return false;
+  const ids = await studentEntitledResourceIds(context, studentId, resourceType);
+  return ids.includes(String(resourceId));
+}
+async function hmacSha512Hex(secret, message) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(secret)), { name: 'HMAC', hash: 'SHA-512' }, false, ['sign']);
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(String(message)));
+  return Array.from(new Uint8Array(signature), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+async function sendPortalEmail(context, to, subject, textBody, htmlBody = '') {
+  const apiKey = String(env(context, 'RESEND_API_KEY') || '').trim();
+  const from = String(env(context, 'RESEND_FROM_EMAIL') || '').trim();
+  if (!apiKey || !from || !to) return { sent: false, skipped: true };
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ from, to: [to], subject, text: textBody, ...(htmlBody ? { html: htmlBody } : {}) })
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) { console.warn('Gifted Brainz email delivery failed:', response.status, payload?.message || 'Resend error'); return { sent: false }; }
+    return { sent: true, id: payload?.id || '' };
+  } catch (error) {
+    console.warn('Gifted Brainz email delivery failed:', error?.message || error);
+    return { sent: false };
+  }
+}
+
+
+
+
+async function maybeIssueCourseCertificate(context, student, courseId, course) {
+  if (!course?.certificate_on_completion) return null;
+  const modules = await sbAll(context, 'gb_academy_modules', `select=id&course_id=eq.${enc(courseId)}&status=eq.published`, 200, 5000);
+  const moduleIds = (modules || []).map(row => String(row.id));
+  if (!moduleIds.length) return null;
+  const lessons = await sbAll(context, 'gb_academy_lessons', `select=id&module_id=in.(${moduleIds.map(enc).join(',')})&status=eq.published`, 300, 10000);
+  if (!lessons.length) return null;
+  const progress = await sb(context, 'gb_academy_lesson_progress', { query: `select=lesson_id,status&student_id=eq.${enc(student.id)}&lesson_id=in.(${lessons.map(row => enc(row.id)).join(',')})` });
+  const completed = new Set((progress || []).filter(row => row.status === 'completed').map(row => String(row.lesson_id)));
+  if (!lessons.every(row => completed.has(String(row.id)))) return null;
+  const enrollment = await sb(context, 'gb_academy_enrollments', { method: 'PATCH', query: `course_id=eq.${enc(courseId)}&student_id=eq.${enc(student.id)}&status=eq.active&select=id`, body: { status: 'completed', completed_at: new Date().toISOString(), updated_at: new Date().toISOString() }, headers: { prefer: 'return=representation' } });
+  const prior = await sb(context, 'gb_certificates', { query: `select=id,certificate_code&student_id=eq.${enc(student.id)}&course_id=eq.${enc(courseId)}&limit=1` });
+  if (prior?.length) return prior[0];
+  const code = `GB-COURSE-${randomToken(9).toUpperCase()}`;
+  let certificate = null;
+  try {
+    const rows = await sb(context, 'gb_certificates', { method: 'POST', query: 'select=*', body: { student_id: student.id, course_id: courseId, title: 'Certificate of Course Completion', programme_name: course.title || 'Gifted Brainz Academy', description: 'Awarded for completing all published lessons and learning activities in this course.', certificate_code: code, issued_at: new Date().toISOString(), issued_by: 'Gifted Brainz Academy', status: 'valid' }, headers: { prefer: 'return=representation' } });
+    certificate = rows?.[0] || null;
+  } catch (error) {
+    // The unique student/course index makes retries safe if two lesson completions race.
+    const winner = await sb(context, 'gb_certificates', { query: `select=id,certificate_code,title,programme_name,description,issued_at,status&student_id=eq.${enc(student.id)}&course_id=eq.${enc(courseId)}&limit=1` });
+    if (winner?.length) return winner[0];
+    throw error;
+  }
+  if (certificate && student.email) await sendPortalEmail(context, student.email, 'Your Gifted Brainz course certificate is ready', `Congratulations ${student.full_name || 'Student'}!\n\nYou have completed ${course.title}. Your certificate code is ${code}. Sign in to your Gifted Brainz dashboard to view and print it.`, `<p>Congratulations ${htmlEscape(student.full_name || 'Student')}!</p><p>You have completed <strong>${htmlEscape(course.title || 'your course')}</strong>. Your certificate code is <code>${htmlEscape(code)}</code>.</p><p>Sign in to your Gifted Brainz dashboard to view and print it.</p>`);
+  return certificate;
+}
+function htmlEscape(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+async function checkStudentQuizAccess(context, request, quizId) {
+  const [rows, planLinks] = await Promise.all([
+    sb(context, 'gb_assessment_access', { query: `select=id,quiz_id,access_mode,starts_at,ends_at,max_attempts&quiz_id=eq.${enc(quizId)}&limit=1` }),
+    sb(context, 'gb_plan_entitlements', { query: `select=id&resource_type=eq.assessment&resource_id=eq.${enc(quizId)}&limit=1` })
+  ]);
+  const access = rows?.[0] || { access_mode: 'public', max_attempts: null };
+  const planGated = Boolean(planLinks?.length) || access.access_mode === 'paid';
+  const now = Date.now();
+  if (access.starts_at && Date.parse(access.starts_at) > now) return { ok: false, status: 409, message: 'This assessment has not opened yet.' };
+  if (access.ends_at && Date.parse(access.ends_at) <= now) return { ok: false, status: 409, message: 'The assessment access window has closed.' };
+  const student = await studentSessionForRequest(context, request);
+  if (access.access_mode === 'public' && !planGated) return { ok: true, access, student };
+  if (!student) return { ok: false, status: 401, message: 'Sign in with your Gifted Brainz student account to access this assessment.', studentAccountRequired: true };
+  if (planGated) {
+    if (!(await studentHasEntitlement(context, student.id, 'assessment', quizId))) return { ok: false, status: 403, message: 'This assessment requires an active Gifted Brainz plan that includes it. View available plans in your student dashboard.', studentAccountRequired: true };
+    return { ok: true, access, student };
+  }
+  if (access.access_mode === 'login_required') return { ok: true, access, student };
+  // Query the candidate's direct assignment separately, then check only their
+  // active group IDs. The administrator can assign up to 1,000 individual
+  // learners plus 100 groups; fetching every assignment in one PostgREST query
+  // could hit the service's max_rows cap and deny learners near the end.
+  const directAssignments = await sb(context, 'gb_assessment_assignments', { query: `select=id&quiz_id=eq.${enc(quizId)}&student_id=eq.${enc(student.id)}&limit=1` });
+  if (directAssignments?.length) return { ok: true, access, student };
+  const groupIds = await studentGroupsFor(context, student.id);
+  for (let offset = 0; offset < groupIds.length; offset += 100) {
+    const groupChunk = groupIds.slice(offset, offset + 100);
+    const groupAssignments = await sb(context, 'gb_assessment_assignments', { query: `select=id&quiz_id=eq.${enc(quizId)}&group_id=in.(${groupChunk.map(enc).join(',')})&limit=100` });
+    if (groupAssignments?.length) return { ok: true, access, student };
+  }
+  return { ok: false, status: 403, message: 'This assessment is assigned to selected students or groups. Your account has not been assigned access.', studentAccountRequired: true };
 }
 
 const loginFailures = new Map();
@@ -392,88 +595,56 @@ async function syncEduSubmittedAttempt(context, deviceId, attemptId, quiz, quest
   await eduSignedEvent(context, origin, {eventId:'hub2:cbt.completed:'+String(attemptId).slice(0,72),type:'cbt.completed',externalUserId:link.external_user_id,attemptId:String(attemptId),quizId:String(quiz.id),quizTitle:String(quiz.title||''),subject:rows[0].subject,questions:rows});
 }
 
-// Paid CBTs are manually activated by administrators; no payment gateway is
-// connected. Keep stored NGN prices and require quiz-specific device approval.
-function quizPriceNgn(quiz){
-  const n=Number(quiz?.settings?.paidPriceNgn);
-  return quiz?.settings?.paidAccess===true && Number.isSafeInteger(n) && n>=100 && n<=1000000 ? n : 0;
+// Private resources use reusable resource-scoped activation codes. Codes are
+// stored as SHA-256 hashes and are not tied to a browser, device ID or account.
+function activationCodesFromRequest(request) {
+  const values=[];
+  const raw=request?.headers?.get('x-gb-activation-codes')||'';
+  if(raw){try{const parsed=JSON.parse(raw);if(Array.isArray(parsed))values.push(...parsed.slice(0,50));}catch{}}
+  const single=request?.headers?.get('x-gb-activation-code')||'';
+  if(single)values.push(single);
+  return [...new Set(values.map(v=>cleanText(v).toUpperCase().replace(/\s+/g,'').slice(0,40)).filter(v=>/^GB-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(v)))].slice(0,50);
 }
-async function isPaidQuizAuthorized(context,quiz,deviceId){
+async function isResourceActivationCodeValid(context, resourceType, resourceId, request) {
+  if(!['quiz','library','pool'].includes(resourceType)||!resourceId)return false;
+  const codes=activationCodesFromRequest(request);if(!codes.length)return false;
+  const hashes=await Promise.all(codes.map(code=>sha256Hex(code)));
+  const rows=await sb(context,'gb_resource_activation_codes',{query:`select=id,expires_at&resource_type=eq.${enc(resourceType)}&resource_id=eq.${enc(resourceId)}&code_hash=in.(${hashes.map(enc).join(',')})&is_active=eq.true&limit=20`});
+  return (rows||[]).some(row=>!row.expires_at||Date.parse(row.expires_at)>Date.now());
+}
+async function isPaidQuizAuthorized(context,quiz,request) {
   if(quiz?.settings?.paidAccess!==true)return true;
-  return Boolean(deviceId) && await isDeviceAuthorizedForQuiz(context,quiz.id,deviceId);
+  return isResourceActivationCodeValid(context,'quiz',quiz.id,request);
 }
-function paidQuizDenied(quiz,deviceId,adminWhatsAppNumber=''){
-  return privateQuizDenied(quiz,deviceId,adminWhatsAppNumber);
+function privateQuizDenied(quiz, adminWhatsAppNumber='') {
+  return json({error:'This is a private CBT. Enter the activation code supplied by Gifted Brainz.',accessRequired:true,accessKind:'quiz',quizAccessRequired:true,quizSlug:quiz?.slug||'',quizName:quiz?.title||'Private quiz',adminWhatsAppNumber:normalizeWhatsAppNumber(adminWhatsAppNumber)},403);
 }
-async function paidQuizGate(context,quiz,deviceId){
-  if(quiz?.settings?.paidAccess!==true)return null;
-  if(await isPaidQuizAuthorized(context,quiz,deviceId))return null;
-  return paidQuizDenied(quiz,deviceId,await getAdministratorWhatsAppNumber(context));
+function privateLibraryDenied(library, adminWhatsAppNumber='') {
+  return json({error:'This CBT Library is private. Enter the activation code supplied by Gifted Brainz.',accessRequired:true,accessKind:'library',librarySlug:library?.slug||'',libraryName:library?.name||'Private CBT Library',adminWhatsAppNumber:normalizeWhatsAppNumber(adminWhatsAppNumber)},403);
 }
-
+function privatePoolDenied(pool, adminWhatsAppNumber='') {
+  return json({error:'This Question Pool is private. Enter the activation code supplied by Gifted Brainz.',accessRequired:true,accessKind:'pool',poolSlug:pool?.slug||'',poolName:pool?.name||'Private Question Pool',adminWhatsAppNumber:normalizeWhatsAppNumber(adminWhatsAppNumber)},403);
+}
 function normalizeWhatsAppNumber(value) {
   let digits = String(value ?? '').replace(/\D/g, '');
   if (digits.length === 11 && digits.startsWith('0')) digits = `234${digits.slice(1)}`;
   return /^\d{8,15}$/.test(digits) ? digits : '';
 }
 async function getAdministratorWhatsAppNumber(context) {
-  try {
-    const rows = await sb(context, 'app_settings', { query: `select=value&key=eq.administrator_whatsapp&limit=1` });
-    return normalizeWhatsAppNumber(rows?.[0]?.value || '');
-  } catch {
-    return '';
-  }
+  try { const rows=await sb(context,'app_settings',{query:'select=value&key=eq.administrator_whatsapp&limit=1'}); return normalizeWhatsAppNumber(rows?.[0]?.value||''); }
+  catch { return ''; }
 }
-async function isDeviceAuthorizedForQuiz(context, quizId, deviceId) {
-  if (!deviceId) return false;
-  const rows = await sb(context, 'quiz_device_access', {
-    query: `select=id&quiz_id=eq.${enc(quizId)}&device_id=eq.${enc(deviceId)}&is_active=eq.true&limit=1`
-  });
-  return Array.isArray(rows) && rows.length > 0;
-}
-function privateQuizDenied(quiz, deviceId, adminWhatsAppNumber = '') {
-  return json({
-    error: 'This is a private quiz.',
-    accessRequired: true,
-    accessKind: 'quiz',
-    quizAccessRequired: true,
-    quizSlug: quiz?.slug || '',
-    quizName: quiz?.title || 'Private quiz',
-    deviceId: deviceId || '',
-    adminWhatsAppNumber: normalizeWhatsAppNumber(adminWhatsAppNumber)
-  }, 403);
-}
-async function isDeviceAuthorizedForLibrary(context, libraryId, deviceId) {
-  if (!deviceId) return false;
-  const rows = await sb(context, 'cbt_library_device_access', {
-    query: `select=id&library_id=eq.${enc(libraryId)}&device_id=eq.${enc(deviceId)}&is_active=eq.true&limit=1`
-  });
-  return Array.isArray(rows) && rows.length > 0;
-}
-async function privateLibraryForQuiz(context, quizId, deviceId) {
-  const memberships = await sbAll(context, 'cbt_library_items', `select=library_id&quiz_id=eq.${enc(quizId)}`, 100, 5000);
-  const libraryIds = [...new Set(memberships.map(row => String(row.library_id || '')).filter(Boolean))];
-  if (!libraryIds.length) return null;
-  const libraries = await sb(context, 'cbt_libraries', {
-    query: `select=id,slug,name,access_mode&id=in.(${libraryIds.map(enc).join(',')})`
-  });
-  for (const library of libraries || []) {
-    if (library.access_mode !== 'private') continue;
-    if (!(await isDeviceAuthorizedForLibrary(context, library.id, deviceId))) return library;
+async function privateLibraryForQuiz(context,quizId,request) {
+  const memberships=await sbAll(context,'cbt_library_items',`select=library_id&quiz_id=eq.${enc(quizId)}`,100,5000);
+  const ids=[...new Set((memberships||[]).map(row=>String(row.library_id||'')).filter(Boolean))];
+  if(!ids.length)return null;
+  const libraries=await sb(context,'cbt_libraries',{query:`select=id,slug,name,access_mode&id=in.(${ids.map(enc).join(',')})`});
+  for(const library of libraries||[]){
+    if(library.access_mode!=='private')continue;
+    if(!(await isResourceActivationCodeValid(context,'library',library.id,request)))return library;
   }
   return null;
 }
-function privateLibraryDenied(library, deviceId, adminWhatsAppNumber = '') {
-  return json({
-    error: 'You are not eligible to open this library. Contact the administrator for more details.',
-    accessRequired: true,
-    librarySlug: library?.slug || '',
-    libraryName: library?.name || 'Private CBT Library',
-    deviceId: deviceId || '',
-    adminWhatsAppNumber: normalizeWhatsAppNumber(adminWhatsAppNumber)
-  }, 403);
-}
-
 async function uniquePoolSlug(context) {
   for (let attempt = 0; attempt < 30; attempt++) {
     const slug = randomToken(10);
@@ -481,23 +652,6 @@ async function uniquePoolSlug(context) {
     if (!found.length) return slug;
   }
   return randomToken(11);
-}
-async function isDeviceAuthorizedForPool(context, poolId, deviceId) {
-  if (!deviceId) return false;
-  const rows = await sb(context, 'pool_device_access', {
-    query: `select=id&pool_id=eq.${enc(poolId)}&device_id=eq.${enc(deviceId)}&is_active=eq.true&limit=1`
-  });
-  return Array.isArray(rows) && rows.length > 0;
-}
-function privatePoolDenied(pool, deviceId, adminWhatsAppNumber = '') {
-  return json({
-    error: 'You are not eligible to open this Question Pool. Contact the administrator for more details.',
-    accessRequired: true,
-    poolSlug: pool?.slug || '',
-    poolName: pool?.name || 'Private Question Pool',
-    deviceId: deviceId || '',
-    adminWhatsAppNumber: normalizeWhatsAppNumber(adminWhatsAppNumber)
-  }, 403);
 }
 async function issuePoolAttemptToken(context, attemptId, poolId, expiresAt) {
   const payload = { sub: 'poolAttempt', attemptId, poolId, exp: expiresAt };
@@ -1613,7 +1767,7 @@ async function handler(context) {
   }
 
   try {
-
+    
     // Public Daily Challenge endpoints enforce release times and private result tokens.
     if(action.startsWith('challenge-') && ['challenge-public','challenge-submit','challenge-result','challenge-grade-result','challenge-grade-submitted'].includes(action)) {
       return await handleDailyChallengePublic(context, request, url, action, body);
@@ -1630,8 +1784,8 @@ async function handler(context) {
       const quiz=quizzes?.[0];if(!quiz||quiz.status!=='published'||!quiz.result_released)return bad('Results must be published before personalised revision.',403);
       const settings=normalizeSettings(quiz.settings);
       if(settings.resultEnabled===false||settings.reviewEnabled===false)return bad('Review is not enabled for this assessment.',403);
-      if(quiz.access_mode==='private'&&!(await isDeviceAuthorizedForQuiz(context,quiz.id,deviceId)))return bad('Approval is required for this private CBT.',403);
-      if(await privateLibraryForQuiz(context,quiz.id,deviceId))return bad('Library access is required.',403);
+      if(quiz.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quiz.id,request)))return bad('Approval is required for this private CBT.',403);
+      if(await privateLibraryForQuiz(context,quiz.id,request))return bad('Library access is required.',403);
       const biltz=await sb(context,'brainz_biltz_attempts',{query:`select=id&attempt_id=eq.${enc(attempt.id)}&limit=1`});
       if(biltz?.length)return bad('This review must be accessed through the challenge result centre.',403);
       if(attempt.ai_review&&!String(attempt.ai_review).startsWith('__processing__:'))return json({ok:true,review:attempt.ai_review,cached:true});
@@ -1671,28 +1825,6 @@ async function handler(context) {
     }
 
     // Lightweight access-status polling. This never returns private content or answers.
-    if(action==='resource-access-status' && request.method==='GET'){
-      const kind=cleanText(url.searchParams.get('kind')),slug=cleanText(url.searchParams.get('slug'));
-      const deviceId=deviceIdForRequest(request);
-      if(!['quiz','library','pool'].includes(kind)||!slug||!deviceId||deviceId.length<8)return bad('A valid resource and device are required.',400);
-      if(kind==='quiz'){
-        const rows=await sb(context,'quizzes',{query:`select=id,slug,access_mode,settings&slug=eq.${enc(slug)}&status=eq.published&limit=1`});
-        if(!rows.length)return bad('CBT not found.',404);
-        const q=rows[0];
-        const allowed=(q.access_mode!=='private'||await isDeviceAuthorizedForQuiz(context,q.id,deviceId)) &&
-          !(await privateLibraryForQuiz(context,q.id,deviceId)) && await isPaidQuizAuthorized(context,q,deviceId);
-        return json({ok:true,authorized:allowed});
-      }
-      if(kind==='library'){
-        const rows=await sb(context,'cbt_libraries',{query:`select=id,access_mode&slug=eq.${enc(slug)}&limit=1`});
-        if(!rows.length)return bad('Library not found.',404);
-        return json({ok:true,authorized:rows[0].access_mode!=='private'||await isDeviceAuthorizedForLibrary(context,rows[0].id,deviceId)});
-      }
-      const rows=await sb(context,'question_pools',{query:`select=id,access_mode&slug=eq.${enc(slug)}&limit=1`});
-      if(!rows.length)return bad('Question Pool not found.',404);
-      return json({ok:true,authorized:rows[0].access_mode!=='private'||await isDeviceAuthorizedForPool(context,rows[0].id,deviceId)});
-    }
-    if(['quiz-device-code','library-device-code','pool-device-code','quiz-device-activate','library-device-activate','pool-device-activate'].includes(action)) return bad('Activation codes have been retired. Please ask the administrator to approve your device ID directly.',410);
     if (/^(?:biltz-|boost-)/.test(action)) return bad('This feature has been retired. Please use a current CBT link.', 404);
     // Student-only one-time linking: records are per Assessment Hub browser/device.
     if (action === 'eduspace-status' && request.method === 'GET') {
@@ -1734,18 +1866,23 @@ async function handler(context) {
       const databaseConfigured = Boolean(sbBase(context) && sbKey(context));
       const aiConfigured = Boolean(env(context, 'GROQ_API_KEY'));
       let databaseOk = false;
+      let transactionalAdminFunctionsOk = false;
       let databaseError = '';
       if (databaseConfigured) {
         try {
-          const requiredTables = ['quizzes','quiz_sections','passages','questions','attempts','attempt_answers','cbt_libraries','cbt_library_items','cbt_library_device_access','quiz_device_access','app_settings','student_feedback','question_pools','pool_topics','pool_device_access','pool_practice_attempts','pool_practice_answers','pool_study_progress','pool_progress','pool_question_exposure','quiz_views','daily_challenges','daily_challenge_submissions'];
+          const requiredTables = ['quizzes','quiz_sections','passages','questions','attempts','attempt_answers','cbt_libraries','cbt_library_items','gb_resource_activation_codes','app_settings','student_feedback','question_pools','pool_topics','pool_practice_attempts','pool_practice_answers','pool_study_progress','pool_progress','pool_question_exposure','quiz_views','daily_challenges','daily_challenge_submissions','gb_students','gb_student_groups','gb_student_group_members','gb_student_sessions','gb_assessment_access','gb_assessment_assignments','gb_academy_courses','gb_academy_modules','gb_academy_lessons','gb_academy_enrollments','gb_academy_lesson_progress','gb_academy_assignments','gb_academy_submissions','gb_announcements','gb_certificates','gb_portal_threads','gb_portal_messages','gb_subscriptions','gb_payments','gb_plans','gb_plan_entitlements'];
           for (const table of requiredTables) {
             try {
-              await sb(context, table, { query: table === 'app_settings' ? 'select=key&limit=1' : 'select=id&limit=1' });
+              const query = table === 'app_settings' ? 'select=key&limit=1' : table === 'attempts' ? 'select=id,student_id&limit=1' : 'select=id&limit=1';
+              await sb(context, table, { query });
             } catch (error) {
               throw new Error(`${table}: ${error?.message || 'table check failed'}`);
             }
           }
           await sb(context,'quiz_engagement_stats',{query:'select=quiz_id&limit=1'});
+          const transactionalFunctions = await sbRpc(context, 'gb_admin_transactional_functions_health', {});
+          transactionalAdminFunctionsOk = transactionalFunctions?.ok === true;
+          if (!transactionalAdminFunctionsOk) throw new Error('Transactional administrator database functions are missing. Apply schema_transactional_admin_v57_06.sql.');
           databaseOk = true;
         } catch (error) {
           databaseError = String(error?.message || 'Database check failed.');
@@ -1753,7 +1890,20 @@ async function handler(context) {
       } else {
         databaseError = 'SUPABASE_URL or SUPABASE_SECRET_KEY is missing in EdgeOne.';
       }
-      return json({ ok: databaseOk && aiConfigured, service: 'Gifted Brainz CBT API', build: 'v51.14.0-responsive-subject-choice-weak-areas-20261126', databaseConfigured, databaseOk, databaseError, aiConfigured, time: new Date().toISOString() });
+      return json({ ok: databaseOk && aiConfigured, service: 'Gifted Brainz CBT API', build: 'v58.0.0-offline-activation-cross-device-20261211', databaseConfigured, databaseOk, transactionalAdminFunctionsOk, databaseError, aiConfigured, time: new Date().toISOString() });
+    }
+
+    if (action === 'portal-public' && request.method === 'GET') {
+      const settings = await sb(context, 'app_settings', { query: 'select=key,value&key=eq.portal_config&limit=1' });
+      const allConfig = normalizePortalConfig(settings?.[0]?.value);
+      const config = { ...allConfig, exams:allConfig.exams.filter(exam => exam.status==='published'), programmes:allConfig.programmes.filter(programme => programme.status==='published') };
+      const linkedIds = [...new Set(config.exams.flatMap(exam => exam.subjects.flatMap(subject => subject.quizIds)).filter(isUuid))];
+      let quizzes = [];
+      if (linkedIds.length) {
+        const filter = linkedIds.map(enc).join(',');
+        quizzes = await sb(context, 'quizzes', { query: `select=id,slug,title,description,duration,pass_mark,status,access_mode,settings&id=in.(${filter})&status=eq.published&order=created_at.desc&limit=500` });
+      }
+      return json({ config, quizzes: (quizzes || []).map(q => ({ id:q.id,slug:q.slug,title:q.title,description:q.description,duration:q.duration,pass_mark:q.pass_mark,status:q.status,access_mode:q.access_mode })) });
     }
 
     if (action === 'login' && request.method === 'POST') {
@@ -1769,6 +1919,962 @@ async function handler(context) {
       }
       loginFailures.delete(ip);
       return json({ token: await issueSession(context) });
+    }
+
+    // Student engagement: announcements, certificates, in-app support and account plans.
+    if (action === 'student-engagement' && request.method === 'GET') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return bad('Your student session has expired. Please sign in again.', 401);
+      const [announcements, certificates, subscriptions, threads, plans] = await Promise.all([
+        sbAll(context, 'gb_announcements', 'select=id,title,body,audience_type,audience_ids,status,publish_at,expires_at,created_at&status=eq.published&order=created_at.desc', 100, 5000),
+        sbAll(context, 'gb_certificates', `select=id,title,programme_name,description,certificate_code,issued_at,status,revoked_at,course_id&student_id=eq.${enc(student.id)}&order=issued_at.desc`, 100, 5000),
+        sbAll(context, 'gb_subscriptions', `select=id,plan_id,plan_name,amount_kobo,currency,status,starts_at,ends_at,notes,created_at&student_id=eq.${enc(student.id)}&order=created_at.desc`, 100, 5000),
+        sbAll(context, 'gb_portal_threads', `select=id,subject,status,created_at,updated_at,last_message_at&student_id=eq.${enc(student.id)}&order=last_message_at.desc`, 50, 1000),
+        sbAll(context, 'gb_plans', 'select=id,plan_code,name,description,amount_kobo,currency,duration_days,status&status=eq.published&order=created_at.desc', 100, 5000)
+      ]);
+      const groups = await studentGroupsFor(context, student.id);
+      const now = Date.now();
+      const visibleAnnouncements = (announcements || []).filter(item => {
+        if (item.publish_at && Date.parse(item.publish_at) > now) return false;
+        if (item.expires_at && Date.parse(item.expires_at) <= now) return false;
+        const ids = Array.isArray(item.audience_ids) ? item.audience_ids.map(String) : [];
+        if (item.audience_type === 'students') return ids.includes(String(student.id));
+        if (item.audience_type === 'groups') return ids.some(id => groups.includes(id));
+        return item.audience_type === 'all';
+      });
+      const threadIds = (threads || []).slice(0, 30).map(t => String(t.id));
+      const messages = threadIds.length ? await sbAll(context, 'gb_portal_messages', `select=id,thread_id,sender_type,body,read_at,created_at&thread_id=in.(${threadIds.map(enc).join(',')})&order=created_at.asc`, 200, 5000) : [];
+      const messageMap = new Map();
+      for (const message of messages || []) {
+        const key = String(message.thread_id);
+        if (!messageMap.has(key)) messageMap.set(key, []);
+        messageMap.get(key).push(message);
+      }
+      return json({
+        announcements: visibleAnnouncements,
+        certificates: certificates || [],
+        subscriptions: (subscriptions || []).map(x => ({ ...x, status: x.status === 'active' && x.ends_at && Date.parse(x.ends_at) <= now ? 'expired' : x.status })),
+        plans: (plans || []).map(plan => ({ ...plan, amount_ngn: Number(plan.amount_kobo || 0) / 100 })),
+        threads: (threads || []).slice(0, 30).map(thread => ({ ...thread, messages: messageMap.get(String(thread.id)) || [] }))
+      });
+    }
+
+        
+    if (action === 'student-message-create' && request.method === 'POST') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return bad('Your student session has expired. Please sign in again.', 401);
+      const subject = cleanText(body.subject).slice(0, 140), messageText = String(body.message || '').trim().slice(0, 8000);
+      if (!subject || messageText.length < 2) return bad('Enter a subject and a message for the administrator.');
+      const now = new Date().toISOString();
+      const threads = await sb(context, 'gb_portal_threads', { method: 'POST', query: 'select=id,subject,status,created_at,updated_at,last_message_at', body: { student_id: student.id, subject, status: 'open', created_at: now, updated_at: now, last_message_at: now }, headers: { prefer: 'return=representation' } });
+      const thread = threads?.[0];
+      if (!thread) return bad('Your message could not be opened.', 500);
+      const saved = await sb(context, 'gb_portal_messages', { method: 'POST', query: 'select=id,thread_id,sender_type,body,created_at', body: { thread_id: thread.id, sender_type: 'student', student_id: student.id, body: messageText, created_at: now }, headers: { prefer: 'return=representation' } });
+      if (!saved?.length) return bad('Your message could not be sent.', 500);
+      const adminEmail = String(env(context, 'GB_ADMIN_NOTIFICATION_EMAIL') || '').trim();
+      if (adminEmail) void sendPortalEmail(context, adminEmail, `New Gifted Brainz support message: ${subject}`, `${student.full_name || 'A student'} sent a support message:\n\n${messageText}`);
+      return json({ ok: true, thread: { ...thread, messages: saved } });
+    }
+
+    if (action === 'student-message-reply' && request.method === 'POST') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return bad('Your student session has expired. Please sign in again.', 401);
+      const threadId = cleanText(body.threadId), messageText = String(body.message || '').trim().slice(0, 8000);
+      if (!isUuid(threadId) || messageText.length < 2) return bad('Enter a message before sending.');
+      const rows = await sb(context, 'gb_portal_threads', { query: `select=id,status&student_id=eq.${enc(student.id)}&id=eq.${enc(threadId)}&limit=1` });
+      if (!rows?.length) return bad('Conversation not found.', 404);
+      if (rows[0].status !== 'open') return bad('This conversation is closed. Start a new message if you need further help.', 409);
+      const now = new Date().toISOString();
+      const saved = await sb(context, 'gb_portal_messages', { method: 'POST', query: 'select=id,thread_id,sender_type,body,created_at', body: { thread_id: threadId, sender_type: 'student', student_id: student.id, body: messageText, created_at: now }, headers: { prefer: 'return=representation' } });
+      await sb(context, 'gb_portal_threads', { method: 'PATCH', query: `id=eq.${enc(threadId)}`, body: { updated_at: now, last_message_at: now }, headers: { prefer: 'return=minimal' } });
+      return json({ ok: true, message: saved?.[0] || null });
+    }
+
+    if (action === 'certificate-verify' && request.method === 'GET') {
+      const code = cleanText(url.searchParams.get('code')).toUpperCase().slice(0, 80);
+      if (!code) return bad('Enter a certificate verification code.');
+      const rows = await sb(context, 'gb_certificates', { query: `select=title,programme_name,certificate_code,issued_at,status&certificate_code=eq.${enc(code)}&limit=1` });
+      const certificate = rows?.[0];
+      if (!certificate || certificate.status !== 'valid') return json({ valid: false, message: 'This certificate could not be verified as currently valid.' });
+      return json({ valid: true, certificate });
+    }
+
+    // Public Academy course catalogue. Full lesson content is available only to enrolled students.
+    if (action === 'academy-public' && request.method === 'GET') {
+      const courses = await sbAll(context, 'gb_academy_courses', 'select=id,portal_programme_id,title,description,duration,cover_image_url,enrollment_mode,status,created_at&status=eq.published&order=created_at.desc', 100, 5000);
+      const courseIds = (courses || []).map(c => String(c.id));
+      let modules = [], lessons = [];
+      if (courseIds.length) {
+        const filter = courseIds.map(enc).join(',');
+        modules = await sbAll(context, 'gb_academy_modules', `select=id,course_id,title,sort_order,status&course_id=in.(${filter})&status=eq.published`, 200, 20000);
+        const moduleIds = (modules || []).map(m => String(m.id));
+        if (moduleIds.length) lessons = await sbAll(context, 'gb_academy_lessons', `select=id,module_id,title,lesson_type,duration_minutes,sort_order,status&module_id=in.(${moduleIds.map(enc).join(',')})&status=eq.published`, 300, 50000);
+      }
+      const moduleCounts = new Map(), lessonCounts = new Map();
+      for (const module of modules || []) moduleCounts.set(String(module.course_id), (moduleCounts.get(String(module.course_id)) || 0) + 1);
+      for (const lesson of lessons || []) {
+        const module = (modules || []).find(m => String(m.id) === String(lesson.module_id));
+        if (module) lessonCounts.set(String(module.course_id), (lessonCounts.get(String(module.course_id)) || 0) + 1);
+      }
+      return json({ courses: (courses || []).map(course => ({ ...course, moduleCount: moduleCounts.get(String(course.id)) || 0, lessonCount: lessonCounts.get(String(course.id)) || 0 })) });
+    }
+
+    // Student Academy: course enrolment, lesson completion and written assignment submission.
+    if (action === 'student-academy' && request.method === 'GET') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return bad('Your student session has expired. Please sign in again.', 401);
+      const [allStudentEnrollments, paidCourseIds] = await Promise.all([
+        sb(context, 'gb_academy_enrollments', { query: `select=id,course_id,status,enrolled_by,enrolled_at,completed_at&student_id=eq.${enc(student.id)}&order=enrolled_at.desc` }),
+        studentEntitledResourceIds(context, student.id, 'course')
+      ]);
+      const enrollmentByCourse = new Map((allStudentEnrollments || []).map(row => [String(row.course_id), row]));
+      for (const courseId of paidCourseIds) {
+        if (enrollmentByCourse.has(courseId)) continue; // A revoked enrolment remains revoked until an administrator restores it.
+        const created = await sb(context, 'gb_academy_enrollments', { method: 'POST', query: 'on_conflict=course_id,student_id&select=id,course_id,status,enrolled_by,enrolled_at,completed_at', body: { course_id: courseId, student_id: student.id, status: 'active', enrolled_by: 'student', enrolled_at: new Date().toISOString(), updated_at: new Date().toISOString() }, headers: { prefer: 'resolution=ignore-duplicates,return=representation' } });
+        if (created?.[0]) enrollmentByCourse.set(courseId, created[0]);
+      }
+      const enrollments = [...enrollmentByCourse.values()].filter(row => ['active','completed'].includes(row.status));
+      const courseIds = [...new Set(enrollments.map(e => String(e.course_id)))];
+      if (!courseIds.length) return json({ courses: [] });
+      const gatedCourses = await sb(context, 'gb_plan_entitlements', { query: `select=resource_id&resource_type=eq.course&resource_id=in.(${courseIds.map(enc).join(',')})` });
+      const gatedCourseIds = new Set((gatedCourses || []).map(row => String(row.resource_id)));
+      const visibleEnrollments = [];
+      for (const enrollment of enrollments || []) {
+        const courseId = String(enrollment.course_id);
+        if (!gatedCourseIds.has(courseId) || enrollment.enrolled_by === 'admin' || await studentHasEntitlement(context, student.id, 'course', courseId)) visibleEnrollments.push(enrollment);
+      }
+      if (!visibleEnrollments.length) return json({ courses: [] });
+      const filter = courseIds.map(enc).join(',');
+      const [courses, progress, assignments] = await Promise.all([
+        sb(context, 'gb_academy_courses', { query: `select=id,portal_programme_id,title,description,duration,cover_image_url,enrollment_mode,status&id=in.(${filter})` }),
+        sb(context, 'gb_academy_lesson_progress', { query: `select=lesson_id,status,last_position_seconds,completed_at,updated_at&student_id=eq.${enc(student.id)}` }),
+        sbAll(context, 'gb_academy_assignments', `select=id,course_id,module_id,title,instructions,due_at,max_score,status&course_id=in.(${filter})&status=eq.published&order=created_at.asc`, 100, 20000)
+      ]);
+      const courseMap = new Map((courses || []).map(c => [String(c.id), c]));
+      const moduleRows = await sbAll(context, 'gb_academy_modules', `select=id,course_id,title,description,sort_order,status&course_id=in.(${filter})&status=eq.published&order=sort_order.asc`, 200, 30000);
+      const moduleIds = moduleRows.map(m => String(m.id));
+      const lessonRows = moduleIds.length ? await sbAll(context, 'gb_academy_lessons', `select=id,module_id,title,description,lesson_type,content,media_url,resource_url,duration_minutes,linked_quiz_id,sort_order,status&module_id=in.(${moduleIds.map(enc).join(',')})&status=eq.published&order=sort_order.asc`, 300, 50000) : [];
+      const quizIds = [...new Set(lessonRows.map(l => String(l.linked_quiz_id || '')).filter(Boolean))];
+      const quizRows = quizIds.length ? await sb(context, 'quizzes', { query: `select=id,slug,title,status&id=in.(${quizIds.map(enc).join(',')})&status=eq.published` }) : [];
+      const quizMap = new Map((quizRows || []).map(q => [String(q.id), q]));
+      const assignmentIds = (assignments || []).map(a => String(a.id));
+      const submissions = assignmentIds.length ? await sb(context, 'gb_academy_submissions', { query: `select=id,assignment_id,status,score,feedback,response_text,submitted_at,graded_at&student_id=eq.${enc(student.id)}&assignment_id=in.(${assignmentIds.map(enc).join(',')})` }) : [];
+      const progressMap = new Map((progress || []).map(p => [String(p.lesson_id), p]));
+      const submissionMap = new Map((submissions || []).map(s => [String(s.assignment_id), s]));
+      const result = visibleEnrollments.map(enrollment => {
+        const course = courseMap.get(String(enrollment.course_id));
+        if (!course || course.status !== 'published') return null;
+        const modules = moduleRows.filter(m => String(m.course_id) === String(course.id)).map(module => ({
+          ...module,
+          lessons: lessonRows.filter(l => String(l.module_id) === String(module.id)).map(lesson => ({
+            ...lesson,
+            progress: progressMap.get(String(lesson.id)) || null,
+            linkedQuiz: lesson.linked_quiz_id ? quizMap.get(String(lesson.linked_quiz_id)) || null : null
+          }))
+        }));
+        const courseAssignments = (assignments || []).filter(a => String(a.course_id) === String(course.id)).map(a => ({ ...a, submission: submissionMap.get(String(a.id)) || null }));
+        const totalLessons = modules.reduce((n, m) => n + m.lessons.length, 0);
+        const completedLessons = modules.reduce((n, m) => n + m.lessons.filter(l => l.progress?.status === 'completed').length, 0);
+        return { ...course, enrollment, modules, assignments: courseAssignments, totalLessons, completedLessons, progressPercent: totalLessons ? Math.round(completedLessons / totalLessons * 100) : 0 };
+      }).filter(Boolean);
+      return json({ courses: result });
+    }
+    if (action === 'student-academy-enrol' && request.method === 'POST') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return bad('Sign in to your student account before enrolling.', 401);
+      const courseId = cleanText(body.courseId);
+      if (!isUuid(courseId)) return bad('Choose a valid Academy course.');
+      const rows = await sb(context, 'gb_academy_courses', { query: `select=id,status,enrollment_mode&status=eq.published&id=eq.${enc(courseId)}&limit=1` });
+      const course = rows?.[0];
+      if (!course) return bad('This Academy course is not currently available.', 404);
+      const existing = await sb(context, 'gb_academy_enrollments', { query: `select=id,course_id,student_id,status,enrolled_by,enrolled_at&course_id=eq.${enc(courseId)}&student_id=eq.${enc(student.id)}&limit=1` });
+      if (existing?.[0]?.status === 'revoked') return bad('Your access to this course has been revoked. Contact the administrator if you need access restored.', 403);
+      if (existing?.[0]?.status === 'active' && existing[0].enrolled_by === 'admin') return json({ ok: true, enrollment: existing[0] });
+      const planLinks = await sb(context, 'gb_plan_entitlements', { query: `select=id&resource_type=eq.course&resource_id=eq.${enc(courseId)}&limit=1` });
+      const paidEntitled = planLinks?.length ? await studentHasEntitlement(context, student.id, 'course', courseId) : false;
+      if (planLinks?.length && !paidEntitled) return bad('This course requires an active plan that includes it. View available plans in your student dashboard.', 403);
+      if (course.enrollment_mode !== 'open' && !paidEntitled) return bad('This course is available to students assigned by the administrator or enrolled through an active plan.', 403);
+      if (existing?.[0]) return json({ ok: true, enrollment: existing[0] });
+      const saved = await sb(context, 'gb_academy_enrollments', { method: 'POST', query: 'on_conflict=course_id,student_id&select=id,course_id,student_id,status,enrolled_at', body: { course_id: courseId, student_id: student.id, status: 'active', enrolled_by: 'student', enrolled_at: new Date().toISOString(), updated_at: new Date().toISOString() }, headers: { prefer: 'resolution=merge-duplicates,return=representation' } });
+      if (!saved?.length) return bad('Your enrolment could not be saved.', 500);
+      if (saved[0].status === 'revoked') return bad('Your access to this course has been revoked. Contact the administrator if you need access restored.', 403);
+      return json({ ok: true, enrollment: saved[0] });
+    }
+    if (action === 'student-lesson-complete' && request.method === 'POST') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return bad('Sign in again to update your lesson progress.', 401);
+      const lessonId = cleanText(body.lessonId);
+      if (!isUuid(lessonId)) return bad('Choose a valid lesson.');
+      const lessonRows = await sb(context, 'gb_academy_lessons', { query: `select=id,module_id,status&status=eq.published&id=eq.${enc(lessonId)}&limit=1` });
+      if (!lessonRows?.length) return bad('Lesson not found or not published.', 404);
+      const moduleRows = await sb(context, 'gb_academy_modules', { query: `select=id,course_id&status=eq.published&id=eq.${enc(lessonRows[0].module_id)}&limit=1` });
+      if (!moduleRows?.length) return bad('This lesson is not currently available.', 404);
+      const courseRows = await sb(context, 'gb_academy_courses', { query: `select=id,title,certificate_on_completion&status=eq.published&id=eq.${enc(moduleRows[0].course_id)}&limit=1` });
+      if (!courseRows?.length) return bad('This course is no longer available.', 404);
+      const course = courseRows[0];
+      const enrollment = await sb(context, 'gb_academy_enrollments', { query: `select=id,enrolled_by&course_id=eq.${enc(moduleRows[0].course_id)}&student_id=eq.${enc(student.id)}&status=in.(active,completed)&limit=1` });
+      if (!enrollment?.length) return bad('You are not enrolled in this course.', 403);
+      const planLinks = await sb(context, 'gb_plan_entitlements', { query: `select=id&resource_type=eq.course&resource_id=eq.${enc(course.id)}&limit=1` });
+      if (planLinks?.length && enrollment[0].enrolled_by !== 'admin' && !(await studentHasEntitlement(context, student.id, 'course', course.id))) return bad('Your paid access to this course is not currently active.', 403);
+      const saved = await sb(context, 'gb_academy_lesson_progress', { method: 'POST', query: 'on_conflict=lesson_id,student_id&select=id,lesson_id,status,completed_at,updated_at', body: { lesson_id: lessonId, student_id: student.id, status: 'completed', completed_at: new Date().toISOString(), updated_at: new Date().toISOString() }, headers: { prefer: 'resolution=merge-duplicates,return=representation' } });
+      const certificate = await maybeIssueCourseCertificate(context, student, course.id, course);
+      return json({ ok: true, progress: saved?.[0] || null, certificate: certificate || null });
+    }
+    if (action === 'student-assignment-submit' && request.method === 'POST') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return bad('Sign in again before submitting your assignment.', 401);
+      const assignmentId = cleanText(body.assignmentId), responseText = String(body.responseText || '').replace(/\r\n?/g, '\n').slice(0, 20000);
+      if (!isUuid(assignmentId) || !responseText.trim()) return bad('Select an assignment and enter your response.');
+      const rows = await sb(context, 'gb_academy_assignments', { query: `select=id,course_id,due_at,status&status=eq.published&id=eq.${enc(assignmentId)}&limit=1` });
+      const assignment = rows?.[0];
+      if (!assignment) return bad('Assignment not found or no longer available.', 404);
+      if (assignment.due_at && Date.parse(assignment.due_at) < Date.now()) return bad('The submission deadline has passed.', 409);
+      const courseRows = await sb(context, 'gb_academy_courses', { query: `select=id&status=eq.published&id=eq.${enc(assignment.course_id)}&limit=1` });
+      if (!courseRows?.length) return bad('This course is no longer available for submissions.', 404);
+      const enrollment = await sb(context, 'gb_academy_enrollments', { query: `select=id,enrolled_by&course_id=eq.${enc(assignment.course_id)}&student_id=eq.${enc(student.id)}&status=in.(active,completed)&limit=1` });
+      if (!enrollment?.length) return bad('You are not enrolled in this course.', 403);
+      const planLinks = await sb(context, 'gb_plan_entitlements', { query: `select=id&resource_type=eq.course&resource_id=eq.${enc(assignment.course_id)}&limit=1` });
+      if (planLinks?.length && enrollment[0].enrolled_by !== 'admin' && !(await studentHasEntitlement(context, student.id, 'course', assignment.course_id))) return bad('Your paid access to this course is not currently active.', 403);
+      const priorSubmission = await sb(context, 'gb_academy_submissions', { query: `select=id,status&assignment_id=eq.${enc(assignmentId)}&student_id=eq.${enc(student.id)}&limit=1` });
+      if (priorSubmission?.length) return bad('You have already submitted this assignment. Contact your instructor if a resubmission is required.', 409);
+      const saved = await sb(context, 'gb_academy_submissions', { method: 'POST', query: 'on_conflict=assignment_id,student_id&select=id,assignment_id,status,submitted_at', body: { assignment_id: assignmentId, student_id: student.id, response_text: responseText, status: 'submitted', score: null, feedback: '', graded_at: null, submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }, headers: { prefer: 'resolution=ignore-duplicates,return=representation' } });
+      // The database unique key is the final concurrency guard. Do not upsert
+      // student work: a rapid second click or network retry must never replace
+      // the answer that was saved by the first request.
+      if (!saved?.length) return bad('An assignment response has already been submitted for this student.', 409);
+      return json({ ok: true, submission: saved[0] });
+    }
+
+    // Administrator-only reporting and intelligence workspace. Read-only: no new SQL migration.
+    if (action === 'admin-intelligence' && request.method === 'GET') {
+      if (!(await isAdmin(context, request))) return bad('Administrator authentication required.', 401);
+      const timezoneOffset = url.searchParams.has('tzOffset') ? Number(url.searchParams.get('tzOffset')) : 0;
+      if (!Number.isInteger(timezoneOffset) || timezoneOffset < -840 || timezoneOffset > 840) return bad('Invalid reporting time-zone offset.');
+      const dateParam = (name, fallback) => {
+        const raw = cleanText(url.searchParams.get(name));
+        if (!raw) return fallback;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+        const calendarDate = new Date(`${raw}T00:00:00.000Z`);
+        if (Number.isNaN(calendarDate.getTime()) || calendarDate.toISOString().slice(0, 10) !== raw) return null;
+        const wallClock = `${raw}T${name === 'to' ? '23:59:59.999' : '00:00:00.000'}Z`;
+        return new Date(Date.parse(wallClock) + timezoneOffset * 60000);
+      };
+      const now = new Date();
+      const toDate = dateParam('to', now);
+      const fromDate = dateParam('from', new Date(now.getTime() - 365 * 86400000));
+      if (!fromDate || !toDate || fromDate > toDate) return bad('Choose a valid reporting date range.');
+      if (toDate.getTime() - fromDate.getTime() > 730 * 86400000) return bad('Reporting date ranges cannot exceed 730 days.');
+      const fromIso = fromDate.toISOString(), toIso = toDate.toISOString();
+      const attemptsQuery = `select=id,student_id,quiz_id,student_name,score,total,percent,pass_mark,submitted_at,status,attempt_no&status=eq.submitted&submitted_at=gte.${enc(fromIso)}&submitted_at=lte.${enc(toIso)}&order=submitted_at.desc`;
+      const paymentQuery = 'select=id,student_id,subscription_id,amount_kobo,currency,payment_method,reference,status,paid_at,verified_at,created_at,updated_at&order=created_at.desc';
+      const [students, groups, memberships, quizzes, attempts, payments, subscriptions, courses, modules, lessons, enrollments, progress, assignments, submissions, certificates] = await Promise.all([
+        sbAll(context, 'gb_students', 'select=id,student_code,full_name,email,phone,status,created_at,last_login_at&order=full_name.asc', 250, 30000),
+        sbAll(context, 'gb_student_groups', 'select=id,name,status,created_at&order=name.asc', 200, 10000),
+        sbAll(context, 'gb_student_group_members', 'select=group_id,student_id', 500, 100000),
+        sbAll(context, 'quizzes', 'select=id,title,slug,status,pass_mark,duration&order=title.asc', 250, 30000),
+        sbAll(context, 'attempts', attemptsQuery, 250, 50000),
+        sbAll(context, 'gb_payments', paymentQuery, 250, 50000),
+        sbAll(context, 'gb_subscriptions', 'select=id,student_id,plan_id,plan_name,amount_kobo,currency,status,starts_at,ends_at,created_at,updated_at&order=created_at.desc', 250, 50000),
+        sbAll(context, 'gb_academy_courses', 'select=id,title,status,duration,created_at&order=title.asc', 200, 20000),
+        sbAll(context, 'gb_academy_modules', 'select=id,course_id,title,status,sort_order', 300, 50000),
+        sbAll(context, 'gb_academy_lessons', 'select=id,module_id,title,status,sort_order,duration_minutes', 300, 50000),
+        sbAll(context, 'gb_academy_enrollments', 'select=id,course_id,student_id,status,enrolled_at,completed_at,updated_at&order=enrolled_at.desc', 300, 100000),
+        sbAll(context, 'gb_academy_lesson_progress', 'select=id,lesson_id,student_id,status,completed_at,updated_at', 500, 100000),
+        sbAll(context, 'gb_academy_assignments', 'select=id,course_id,module_id,title,max_score,status,due_at,created_at', 250, 30000),
+        sbAll(context, 'gb_academy_submissions', 'select=id,assignment_id,student_id,status,score,submitted_at,graded_at,updated_at&order=submitted_at.desc', 300, 100000),
+        sbAll(context, 'gb_certificates', 'select=id,student_id,title,programme_name,certificate_code,issued_at,status,course_id&order=issued_at.desc', 250, 50000)
+      ]);
+      const studentById = new Map((students || []).map(x => [String(x.id), x]));
+      const quizById = new Map((quizzes || []).map(x => [String(x.id), x]));
+      const courseById = new Map((courses || []).map(x => [String(x.id), x]));
+      const groupsByStudent = new Map();
+      for (const membership of memberships || []) {
+        const key = String(membership.student_id);
+        if (!groupsByStudent.has(key)) groupsByStudent.set(key, []);
+        groupsByStudent.get(key).push(String(membership.group_id));
+      }
+      const groupById = new Map((groups || []).map(x => [String(x.id), x]));
+      const attemptRows = (attempts || []).map(row => ({
+        ...row,
+        studentName: row.student_name || studentById.get(String(row.student_id))?.full_name || 'Guest candidate',
+        studentCode: studentById.get(String(row.student_id))?.student_code || '',
+        quizTitle: quizById.get(String(row.quiz_id))?.title || 'Assessment',
+        groupNames: (groupsByStudent.get(String(row.student_id)) || []).map(id => groupById.get(id)?.name).filter(Boolean)
+      }));
+      const paymentRows = (payments || []).map(row => ({
+        ...row,
+        studentName: studentById.get(String(row.student_id))?.full_name || 'Student record unavailable',
+        studentCode: studentById.get(String(row.student_id))?.student_code || ''
+      }));
+      const enrollmentRows = (enrollments || []).map(row => ({
+        ...row,
+        studentName: studentById.get(String(row.student_id))?.full_name || 'Student record unavailable',
+        studentCode: studentById.get(String(row.student_id))?.student_code || '',
+        courseTitle: courseById.get(String(row.course_id))?.title || 'Course'
+      }));
+      const submissionRows = (submissions || []).map(row => ({
+        ...row,
+        studentName: studentById.get(String(row.student_id))?.full_name || 'Student record unavailable',
+        studentCode: studentById.get(String(row.student_id))?.student_code || ''
+      }));
+      const certificateRows = (certificates || []).map(row => ({
+        ...row,
+        studentName: studentById.get(String(row.student_id))?.full_name || 'Student record unavailable',
+        studentCode: studentById.get(String(row.student_id))?.student_code || ''
+      }));
+      const moduleCountByCourse = new Map(), lessonCountByCourse = new Map();
+      const moduleCourse = new Map((modules || []).map(m => [String(m.id), String(m.course_id)]));
+      for (const module of modules || []) if (module.status === 'published') moduleCountByCourse.set(String(module.course_id), (moduleCountByCourse.get(String(module.course_id)) || 0) + 1);
+      const publishedModuleIds = new Set((modules || []).filter(module => module.status === 'published').map(module => String(module.id)));
+      for (const lesson of lessons || []) {
+        if (lesson.status !== 'published' || !publishedModuleIds.has(String(lesson.module_id))) continue;
+        const courseId = moduleCourse.get(String(lesson.module_id));
+        if (courseId) lessonCountByCourse.set(courseId, (lessonCountByCourse.get(courseId) || 0) + 1);
+      }
+      const courseRows = (courses || []).map(course => ({
+        ...course,
+        moduleCount: moduleCountByCourse.get(String(course.id)) || 0,
+        lessonCount: lessonCountByCourse.get(String(course.id)) || 0
+      }));
+      return json({
+        range: { from: fromIso, to: toIso, cappedAtDays: 730 },
+        students: students || [], groups: groups || [], memberships: memberships || [], quizzes: quizzes || [],
+        attempts: attemptRows, payments: paymentRows, subscriptions: subscriptions || [], courses: courseRows,
+        modules: modules || [], lessons: lessons || [], enrollments: enrollmentRows, progress: progress || [],
+        assignments: assignments || [], submissions: submissionRows, certificates: certificateRows,
+        generatedAt: new Date().toISOString(), recordLimits: { attempts: 50000, payments: 50000, enrollments: 100000, progress: 100000 }
+      });
+    }
+
+    if (action === 'admin-intelligence-topics' && request.method === 'GET') {
+      if (!(await isAdmin(context, request))) return bad('Administrator authentication required.', 401);
+      const quizId = cleanText(url.searchParams.get('quizId'));
+      if (!isUuid(quizId)) return bad('Choose a valid assessment.');
+      const quizRows = await sb(context, 'quizzes', { query: `select=id,title&id=eq.${enc(quizId)}&limit=1` });
+      if (!quizRows?.length) return bad('Assessment not found.', 404);
+      const rawFrom = cleanText(url.searchParams.get('from'));
+      const rawTo = cleanText(url.searchParams.get('to'));
+      const timezoneOffset = url.searchParams.has('tzOffset') ? Number(url.searchParams.get('tzOffset')) : 0;
+      if (!Number.isInteger(timezoneOffset) || timezoneOffset < -840 || timezoneOffset > 840) return bad('Invalid reporting time-zone offset.');
+      const parseLocalDateBoundary = (raw, endOfDay) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+        const calendarDate = new Date(`${raw}T00:00:00.000Z`);
+        if (Number.isNaN(calendarDate.getTime()) || calendarDate.toISOString().slice(0, 10) !== raw) return null;
+        const boundary = `${raw}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`;
+        return new Date(Date.parse(boundary) + timezoneOffset * 60000);
+      };
+      let fromFilter = '', toFilter = '', parsedFrom = null, parsedTo = null;
+      if (rawFrom) {
+        parsedFrom = parseLocalDateBoundary(rawFrom, false);
+        if (!parsedFrom) return bad('Choose a valid start date.');
+        fromFilter = `&submitted_at=gte.${enc(parsedFrom.toISOString())}`;
+      }
+      if (rawTo) {
+        parsedTo = parseLocalDateBoundary(rawTo, true);
+        if (!parsedTo) return bad('Choose a valid end date.');
+        toFilter = `&submitted_at=lte.${enc(parsedTo.toISOString())}`;
+      }
+      if (parsedFrom && parsedTo && (parsedFrom > parsedTo || parsedTo.getTime() - parsedFrom.getTime() > 730 * 86400000)) return bad('Choose a valid reporting date range of 730 days or less.');
+      const groupId = cleanText(url.searchParams.get('groupId'));
+      let attemptsForQuiz = [];
+      const attemptsBaseQuery = `select=id,submitted_at,student_id&quiz_id=eq.${enc(quizId)}&status=eq.submitted${fromFilter}${toFilter}&order=submitted_at.desc`;
+      if (groupId) {
+        if (!isUuid(groupId)) return bad('Choose a valid learning group.');
+        const activeGroup = await sb(context, 'gb_student_groups', { query: `select=id&id=eq.${enc(groupId)}&status=eq.active&limit=1` });
+        if (!activeGroup?.length) return bad('The selected learning group is not available.', 404);
+        let memberRows = [];
+        try {
+          // Page below PostgREST's usual 1,000-row maximum. A single limit=2001
+          // request can be silently capped by Supabase and omit cohort members.
+          memberRows = await sbAll(context, 'gb_student_group_members', `select=student_id&group_id=eq.${enc(groupId)}`, 500, 2001);
+        } catch (error) {
+          if (/Too many records in gb_student_group_members/i.test(String(error?.message || error))) {
+            return bad('Topic analysis by group supports up to 2,000 members. Use a smaller learning group.', 413);
+          }
+          throw error;
+        }
+        const memberIds = [...new Set((memberRows || []).map(row => String(row.student_id || '')).filter(isUuid))];
+        if (memberIds.length > 2000) return bad('Topic analysis by group supports up to 2,000 members. Use a smaller learning group.', 413);
+        if (memberIds.length) {
+          const chunks = [];
+          for (let i = 0; i < memberIds.length; i += 100) chunks.push(memberIds.slice(i, i + 100));
+          const pages = await withConcurrency(chunks, ids => sb(context, 'attempts', { query: `${attemptsBaseQuery}&student_id=in.(${ids.map(enc).join(',')})&limit=1000` }), 4);
+          attemptsForQuiz = pages.flat().sort((a, b) => (Date.parse(b.submitted_at) || 0) - (Date.parse(a.submitted_at) || 0)).slice(0, 1000);
+        }
+      } else {
+        attemptsForQuiz = await sb(context, 'attempts', { query: `${attemptsBaseQuery}&limit=1000` });
+        if (!Array.isArray(attemptsForQuiz)) attemptsForQuiz = [];
+      }
+      const questionsForQuiz = await sbAll(context, 'questions', `select=id,text,topic,subject&quiz_id=eq.${enc(quizId)}&order=position.asc,created_at.asc`, 200, 10000);
+      const questionById = new Map((questionsForQuiz || []).map(q => [String(q.id), q]));
+      const topicStats = new Map();
+      for (const question of questionsForQuiz || []) {
+        const topicName = cleanText(question.topic) || 'General';
+        if (!topicStats.has(topicName)) topicStats.set(topicName, { topic: topicName, subject: cleanText(question.subject), questions: 0, answered: 0, correct: 0 });
+        topicStats.get(topicName).questions += 1;
+      }
+      for (let offset = 0; offset < attemptsForQuiz.length; offset += 100) {
+        const ids = attemptsForQuiz.slice(offset, offset + 100).map(row => row.id);
+        if (!ids.length) continue;
+        const answers = await sbAll(context, 'attempt_answers', `select=question_id,selected_answer,is_correct&attempt_id=in.(${ids.map(enc).join(',')})`, 500, 100000);
+        for (const answer of answers || []) {
+          if (answer.selected_answer === null || answer.selected_answer === undefined) continue;
+          const question = questionById.get(String(answer.question_id));
+          if (!question) continue;
+          const topicName = cleanText(question.topic) || 'General';
+          const record = topicStats.get(topicName);
+          if (!record) continue;
+          record.answered += 1;
+          if (answer.is_correct === true) record.correct += 1;
+        }
+      }
+      const topics = [...topicStats.values()].map(row => ({ ...row, accuracy: row.answered ? Math.round(row.correct * 100 / row.answered) : null }))
+        .sort((a, b) => (a.accuracy ?? 101) - (b.accuracy ?? 101) || a.topic.localeCompare(b.topic));
+      return json({ quiz: quizRows[0], attemptsAnalysed: attemptsForQuiz.length, topics, cappedAtAttempts: 1000 });
+    }
+
+    // Administrator engagement and operations workspace.
+    if (action.startsWith('admin-engagement')) {
+      if (!(await isAdmin(context, request))) return bad('Administrator authentication required.', 401);
+      if (action === 'admin-engagement' && request.method === 'GET') {
+        const [students, groups, memberships, announcements, certificates, subscriptions, payments, threads, quizzes, accessRules, attempts, courses, enrollments, plans, planEntitlements] = await Promise.all([
+          sbAll(context, 'gb_students', 'select=id,student_code,full_name,email,status&order=full_name.asc', 200, 20000),
+          sbAll(context, 'gb_student_groups', 'select=id,name,status&order=name.asc', 100, 5000),
+          sbAll(context, 'gb_student_group_members', 'select=group_id,student_id', 500, 50000),
+          sbAll(context, 'gb_announcements', 'select=*&order=created_at.desc', 100, 10000),
+          sbAll(context, 'gb_certificates', 'select=*&order=issued_at.desc', 200, 30000),
+          sbAll(context, 'gb_subscriptions', 'select=*&order=created_at.desc', 200, 30000),
+          sbAll(context, 'gb_payments', 'select=*&order=created_at.desc', 200, 30000),
+          sbAll(context, 'gb_portal_threads', 'select=*&order=last_message_at.desc', 150, 150),
+          sbAll(context, 'quizzes', 'select=id,title,slug,status,duration&order=created_at.desc', 200, 20000),
+          sbAll(context, 'gb_assessment_access', 'select=id,quiz_id,access_mode,starts_at,ends_at,max_attempts,updated_at&order=starts_at.asc', 200, 10000),
+          sbAll(context, 'attempts', `select=id,student_id,quiz_id,student_name,score,total,percent,pass_mark,submitted_at,status&status=eq.submitted&submitted_at=gte.${enc(new Date(Date.now() - 365 * 86400000).toISOString())}&order=submitted_at.desc`, 250, 20000),
+          sbAll(context, 'gb_academy_courses', 'select=id,title,status', 100, 10000),
+          sbAll(context, 'gb_academy_enrollments', 'select=id,course_id,student_id,status,enrolled_at', 250, 50000),
+          sbAll(context, 'gb_plans', 'select=*&order=created_at.desc', 100, 10000),
+          sbAll(context, 'gb_plan_entitlements', 'select=*', 300, 30000)
+        ]);
+        const threadIds = (threads || []).map(t => String(t.id));
+        const messages = threadIds.length ? await sbAll(context, 'gb_portal_messages', `select=id,thread_id,sender_type,student_id,body,read_at,created_at&thread_id=in.(${threadIds.map(enc).join(',')})&order=created_at.asc`, 250, 12000) : [];
+        const studentsById = new Map((students || []).map(s => [String(s.id), s]));
+        const quizById = new Map((quizzes || []).map(q => [String(q.id), q]));
+        const courseById = new Map((courses || []).map(c => [String(c.id), c]));
+        const messageMap = new Map();
+        for (const message of messages || []) {
+          const key = String(message.thread_id);
+          if (!messageMap.has(key)) messageMap.set(key, []);
+          messageMap.get(key).push(message);
+        }
+        return json({
+          students, groups, memberships, announcements,
+          certificates: (certificates || []).map(c => ({ ...c, studentName: studentsById.get(String(c.student_id))?.full_name || 'Former student', studentCode: studentsById.get(String(c.student_id))?.student_code || '' })),
+          subscriptions: (subscriptions || []).map(x => ({ ...x, status: x.status === 'active' && x.ends_at && Date.parse(x.ends_at) <= Date.now() ? 'expired' : x.status, studentName: studentsById.get(String(x.student_id))?.full_name || 'Student', studentCode: studentsById.get(String(x.student_id))?.student_code || '' })),
+          payments: (payments || []).map(x => ({ ...x, studentName: studentsById.get(String(x.student_id))?.full_name || 'Student', studentCode: studentsById.get(String(x.student_id))?.student_code || '' })),
+          threads: (threads || []).map(t => ({ ...t, studentName: studentsById.get(String(t.student_id))?.full_name || 'Student', studentEmail: studentsById.get(String(t.student_id))?.email || '', messages: messageMap.get(String(t.id)) || [] })),
+          quizzes, accessRules: (accessRules || []).map(r => ({ ...r, quizTitle: quizById.get(String(r.quiz_id))?.title || 'Assessment' })),
+          attempts: (attempts || []).map(a => ({ ...a, quizTitle: quizById.get(String(a.quiz_id))?.title || 'Assessment', studentName: a.student_name || studentsById.get(String(a.student_id))?.full_name || 'Candidate' })),
+          courses, enrollments: (enrollments || []).map(e => ({ ...e, courseTitle: courseById.get(String(e.course_id))?.title || 'Course', studentName: studentsById.get(String(e.student_id))?.full_name || 'Student' })),
+          plans, planEntitlements,
+          paymentConfig: { emailEnabled: Boolean(env(context, 'RESEND_API_KEY') && env(context, 'RESEND_FROM_EMAIL')) }
+        });
+      }
+      if (action === 'admin-engagement-plan-save' && request.method === 'POST') {
+        const id = cleanText(body.id), name = cleanText(body.name).slice(0, 120), description = String(body.description || '').trim().slice(0, 1200);
+        const amountNgn = Number(body.amountNgn), durationValue = body.durationDays === '' || body.durationDays === null || body.durationDays === undefined ? 0 : Number(body.durationDays);
+        const durationDays = Math.floor(durationValue);
+        const status = ['draft','published','archived'].includes(body.status) ? body.status : 'draft';
+        const rawAssessmentIds = (Array.isArray(body.assessmentIds) ? body.assessmentIds : []).map(value => String(value).trim()).filter(Boolean);
+        const rawCourseIds = (Array.isArray(body.courseIds) ? body.courseIds : []).map(value => String(value).trim()).filter(Boolean);
+        if (rawAssessmentIds.length > 250 || rawCourseIds.length > 250) return bad('A plan can include up to 250 assessments and 250 courses. Remove extra selections and try again.', 413);
+        if (rawAssessmentIds.some(value => !isUuid(value)) || rawCourseIds.some(value => !isUuid(value))) return bad('One or more selected assessments or courses are invalid. Refresh the list and try again.');
+        const assessmentIds = [...new Set(rawAssessmentIds)];
+        const courseIds = [...new Set(rawCourseIds)];
+        if (!name || !Number.isFinite(amountNgn) || amountNgn <= 0 || amountNgn > 100000000) return bad('Enter a plan name and a valid price greater than ₦0.');
+        if (id && !isUuid(id)) return bad('Choose a valid plan record.');
+        if (!Number.isInteger(durationValue) || durationDays < 0 || durationDays > 3650) return bad('Plan duration must be a whole number between 0 and 3,650 days.');
+        if (!assessmentIds.length && !courseIds.length) return bad('Include at least one published assessment or Academy course in this plan.');
+        // Plan fields and their resources are saved by one SECURITY DEFINER RPC.
+        // The database locks the plan row and commits the details/entitlements
+        // together, preventing a visible plan with a half-replaced resource set.
+        const saved = await sbRpc(context, 'gb_admin_save_plan', {
+          p_plan_id: id || null,
+          p_name: name,
+          p_description: description,
+          p_amount_kobo: Math.round(amountNgn * 100),
+          p_duration_days: durationDays,
+          p_status: status,
+          p_plan_code: id ? null : `GB-${slugify(name).toUpperCase()}-${randomToken(5).toUpperCase()}`,
+          p_assessment_ids: assessmentIds,
+          p_course_ids: courseIds
+        });
+        if (!saved?.ok) {
+          if (saved?.reason === 'not_found') return bad('The selected plan could not be found.', 404);
+          if (saved?.reason === 'locked') return bad('This plan already has subscribers or payment orders. Its price, duration and included resources are locked to protect existing access. Archive it and create a new plan for different terms.', 409);
+          if (saved?.reason === 'resource_unavailable') return bad('Only currently published assessments and courses can be included in a plan.', 409);
+          return bad('Plan could not be saved. No plan or entitlement changes were committed.', 409);
+        }
+        return json({ ok: true, plan: saved.plan, entitlementCount: Number(saved.entitlement_count) || assessmentIds.length + courseIds.length });
+      }
+      if (action === 'admin-engagement-plan-archive' && request.method === 'POST') {
+        const id = cleanText(body.id); if (!isUuid(id)) return bad('Choose a valid plan.');
+        const rows = await sb(context, 'gb_plans', { method: 'PATCH', query: `id=eq.${enc(id)}&select=id,status`, body: { status: 'archived', updated_at: new Date().toISOString() }, headers: { prefer: 'return=representation' } });
+        if (!rows?.length) return bad('Plan not found.', 404);
+        return json({ ok: true, plan: rows[0] });
+      }
+      if (action === 'admin-engagement-announcement-save' && request.method === 'POST') {
+        const id = cleanText(body.id), title = cleanText(body.title).slice(0, 160), text = String(body.body || '').trim().slice(0, 12000);
+        const audienceType = ['all','groups','students'].includes(body.audienceType) ? body.audienceType : 'all';
+        const audienceIds = [...new Set((Array.isArray(body.audienceIds) ? body.audienceIds : []).map(String).filter(isUuid))].slice(0, 2000);
+        const status = ['draft','published','archived'].includes(body.status) ? body.status : 'draft';
+        if (!title || text.length < 2 || (id && !isUuid(id))) return bad('Enter an announcement title and message.');
+        if (audienceType !== 'all' && !audienceIds.length) return bad('Select at least one group or student for this announcement.');
+        if (audienceType === 'groups') {
+          const valid = await sb(context, 'gb_student_groups', { query: `select=id&id=in.(${audienceIds.map(enc).join(',')})&status=eq.active` });
+          if (valid.length !== audienceIds.length) return bad('One or more selected groups are unavailable.');
+        }
+        if (audienceType === 'students') {
+          const valid = await sb(context, 'gb_students', { query: `select=id&id=in.(${audienceIds.map(enc).join(',')})&status=eq.active` });
+          if (valid.length !== audienceIds.length) return bad('One or more selected student accounts are unavailable.');
+        }
+        const parseDate = value => { if (!value) return null; const d = new Date(value); return Number.isNaN(d.getTime()) ? false : d.toISOString(); };
+        const publishAt = parseDate(body.publishAt), expiresAt = parseDate(body.expiresAt);
+        if (publishAt === false || expiresAt === false || (publishAt && expiresAt && Date.parse(expiresAt) <= Date.parse(publishAt))) return bad('Enter a valid announcement publication and expiry window.');
+        const values = { title, body: text, audience_type: audienceType, audience_ids: audienceType === 'all' ? [] : audienceIds, status, publish_at: publishAt, expires_at: expiresAt, updated_at: new Date().toISOString() };
+        const rows = id
+          ? await sb(context, 'gb_announcements', { method: 'PATCH', query: `id=eq.${enc(id)}&select=*`, body: values, headers: { prefer: 'return=representation' } })
+          : await sb(context, 'gb_announcements', { method: 'POST', query: 'select=*', body: values, headers: { prefer: 'return=representation' } });
+        if (!rows?.length) return bad('Announcement could not be saved.', 500);
+        return json({ announcement: rows[0] });
+      }
+      if (action === 'admin-engagement-announcement-delete' && request.method === 'POST') {
+        const id = cleanText(body.id); if (!isUuid(id)) return bad('Choose a valid announcement.');
+        await sb(context, 'gb_announcements', { method: 'DELETE', query: `id=eq.${enc(id)}` });
+        return json({ ok: true });
+      }
+      if (action === 'admin-engagement-certificate-issue' && request.method === 'POST') {
+        const studentId = cleanText(body.studentId), title = cleanText(body.title).slice(0, 180), programmeName = cleanText(body.programmeName).slice(0, 180), description = String(body.description || '').trim().slice(0, 2000);
+        if (!isUuid(studentId) || !title) return bad('Select a student and enter the certificate title.');
+        const studentRows = await sb(context, 'gb_students', { query: `select=id&status=eq.active&id=eq.${enc(studentId)}&limit=1` });
+        if (!studentRows.length) return bad('The selected student account is not active.', 404);
+        const code = `GB-CERT-${randomToken(9).toUpperCase()}`;
+        const rows = await sb(context, 'gb_certificates', { method: 'POST', query: 'select=*', body: { student_id: studentId, title, programme_name: programmeName, description, certificate_code: code, issued_at: new Date().toISOString(), issued_by: 'Gifted Brainz', status: 'valid' }, headers: { prefer: 'return=representation' } });
+        if (!rows?.length) return bad('Certificate could not be issued.', 500);
+        return json({ certificate: rows[0] });
+      }
+      if (action === 'admin-engagement-certificate-revoke' && request.method === 'POST') {
+        const id = cleanText(body.id); if (!isUuid(id)) return bad('Choose a valid certificate.');
+        const rows = await sb(context, 'gb_certificates', { method: 'PATCH', query: `id=eq.${enc(id)}&select=id,status,revoked_at`, body: { status: 'revoked', revoked_at: new Date().toISOString() }, headers: { prefer: 'return=representation' } });
+        if (!rows?.length) return bad('Certificate not found.', 404);
+        return json({ ok: true, certificate: rows[0] });
+      }
+      if (action === 'admin-engagement-payment-create' && request.method === 'POST') {
+        const studentId = cleanText(body.studentId), requestedPlanName = cleanText(body.planName).slice(0, 140), planId = cleanText(body.planId), method = ['bank_transfer','cash','pos','scholarship','complimentary','other'].includes(body.paymentMethod) ? body.paymentMethod : 'bank_transfer';
+        let plan = null;
+        if (planId) { if (!isUuid(planId)) return bad('Choose a valid access plan.'); const planRows = await sb(context, 'gb_plans', { query: `select=id,name,amount_kobo,duration_days,status&id=eq.${enc(planId)}&status=eq.published&limit=1` }); plan = planRows?.[0] || null; if (!plan) return bad('The selected access plan is not currently published.', 404); }
+        const planName = plan?.name || requestedPlanName;
+        const amountNgn = plan && !['complimentary','scholarship'].includes(method) ? Number(plan.amount_kobo) / 100 : Number(body.amountNgn);
+        const notes = String(body.notes || '').trim().slice(0, 3000), reference = cleanText(body.reference).slice(0, 160);
+        const durationDays = plan ? Number(plan.duration_days) : Math.max(0, Math.min(3650, Math.floor(Number(body.durationDays) || 0)));
+        if (!isUuid(studentId) || !Number.isFinite(amountNgn) || amountNgn < 0 || amountNgn > 1000000000) return bad('Select a student and enter a valid amount in naira.');
+        if (['complimentary','scholarship'].includes(method) && amountNgn !== 0 && method === 'complimentary') return bad('Complimentary access must have a zero amount.');
+        if (method !== 'complimentary' && !(method === 'scholarship' && amountNgn === 0) && amountNgn <= 0) return bad('Enter a payment amount greater than zero.');
+        const studentRows = await sb(context, 'gb_students', { query: `select=id&status=eq.active&id=eq.${enc(studentId)}&limit=1` });
+        if (!studentRows.length) return bad('The selected student account is not active.', 404);
+        const now = new Date(), nowIso = now.toISOString(), amountKobo = Math.round(amountNgn * 100);
+        let subscription = null;
+        if (planName) {
+          const start = now;
+          const end = durationDays ? new Date(start.getTime() + durationDays * 86400000) : null;
+          const noChargeGrant = method === 'complimentary' || (method === 'scholarship' && amountNgn === 0);
+          const initialStatus = noChargeGrant ? 'active' : 'pending';
+          const subRows = await sb(context, 'gb_subscriptions', { method: 'POST', query: 'select=*', body: { student_id: studentId, plan_id: plan?.id || null, plan_name: planName, amount_kobo: amountKobo, currency: 'NGN', status: initialStatus, starts_at: start.toISOString(), ends_at: end?.toISOString() || null, notes, created_at: nowIso, updated_at: nowIso }, headers: { prefer: 'return=representation' } });
+          subscription = subRows?.[0] || null;
+        }
+        const paymentStatus = (method === 'complimentary' || (method === 'scholarship' && amountNgn === 0)) ? 'verified' : 'pending';
+        const paymentRows = await sb(context, 'gb_payments', { method: 'POST', query: 'select=*', body: { student_id: studentId, subscription_id: subscription?.id || null, amount_kobo: amountKobo, currency: 'NGN', payment_method: method, reference, status: paymentStatus, paid_at: paymentStatus === 'verified' ? nowIso : null, verified_at: paymentStatus === 'verified' ? nowIso : null, notes, created_at: nowIso, updated_at: nowIso }, headers: { prefer: 'return=representation' } });
+        if (!paymentRows?.length) { if (subscription?.id) await sb(context, 'gb_subscriptions', { method: 'DELETE', query: `id=eq.${enc(subscription.id)}` }); return bad('Payment record could not be saved.', 500); }
+        return json({ ok: true, payment: paymentRows[0], subscription });
+      }
+      if (action === 'admin-engagement-payment-review' && request.method === 'POST') {
+        const id = cleanText(body.id), status = ['verified','rejected','refunded'].includes(body.status) ? body.status : '';
+        if (!isUuid(id) || !status) return bad('Choose a payment and a valid review decision.');
+        const existing = await sb(context, 'gb_payments', { query: `select=id,subscription_id,status,payment_method&id=eq.${enc(id)}&limit=1` });
+        if (!existing?.length) return bad('Payment record not found.', 404);
+        if (existing[0].status === 'refunded' && status !== 'refunded') return bad('A refunded payment cannot be reactivated.', 409);
+        const now = new Date().toISOString();
+        const rows = await sb(context, 'gb_payments', { method: 'PATCH', query: `id=eq.${enc(id)}&select=*`, body: { status, paid_at: status === 'verified' ? now : null, verified_at: status === 'verified' ? now : null, updated_at: now }, headers: { prefer: 'return=representation' } });
+        const subId = existing[0].subscription_id;
+        if (subId) {
+          const subStatus = status === 'verified' ? 'active' : 'cancelled';
+          if (status === 'verified') {
+            const pendingSub = await sb(context, 'gb_subscriptions', { query: `select=id,status,starts_at,ends_at&id=eq.${enc(subId)}&limit=1` });
+            const sub = pendingSub?.[0];
+            if (sub?.status === 'pending') {
+              // Start an offline-payment subscription when the administrator
+              // verifies the funds, not when the pending record was first entered.
+              const oldStart = Date.parse(sub.starts_at || '');
+              const oldEnd = Date.parse(sub.ends_at || '');
+              const durationMs = Number.isFinite(oldStart) && Number.isFinite(oldEnd) && oldEnd > oldStart ? oldEnd - oldStart : 0;
+              const startsAt = now;
+              const endsAt = durationMs > 0 ? new Date(Date.parse(now) + durationMs).toISOString() : null;
+              await sb(context, 'gb_subscriptions', { method: 'PATCH', query: `id=eq.${enc(subId)}`, body: { status: subStatus, starts_at: startsAt, ends_at: endsAt, updated_at: now }, headers: { prefer: 'return=minimal' } });
+            } else {
+              await sb(context, 'gb_subscriptions', { method: 'PATCH', query: `id=eq.${enc(subId)}`, body: { status: subStatus, updated_at: now }, headers: { prefer: 'return=minimal' } });
+            }
+          } else {
+            await sb(context, 'gb_subscriptions', { method: 'PATCH', query: `id=eq.${enc(subId)}`, body: { status: subStatus, updated_at: now }, headers: { prefer: 'return=minimal' } });
+          }
+        }
+        return json({ ok: true, payment: rows?.[0] || null });
+      }
+      if (action === 'admin-engagement-subscription-status' && request.method === 'POST') {
+        const id = cleanText(body.id), status = ['active','expired','cancelled'].includes(body.status) ? body.status : '';
+        if (!isUuid(id) || !status) return bad('Choose a subscription and valid status.');
+        const rows = await sb(context, 'gb_subscriptions', { method: 'PATCH', query: `id=eq.${enc(id)}&select=id,status`, body: { status, updated_at: new Date().toISOString() }, headers: { prefer: 'return=representation' } });
+        if (!rows?.length) return bad('Subscription not found.', 404);
+        return json({ ok: true, subscription: rows[0] });
+      }
+      if (action === 'admin-engagement-thread-reply' && request.method === 'POST') {
+        const threadId = cleanText(body.threadId), messageText = String(body.message || '').trim().slice(0, 8000);
+        if (!isUuid(threadId) || messageText.length < 2) return bad('Choose a conversation and enter a reply.');
+        const threadRows = await sb(context, 'gb_portal_threads', { query: `select=id&status=eq.open&id=eq.${enc(threadId)}&limit=1` });
+        if (!threadRows?.length) return bad('This conversation is closed or unavailable.', 404);
+        const now = new Date().toISOString();
+        const rows = await sb(context, 'gb_portal_messages', { method: 'POST', query: 'select=*', body: { thread_id: threadId, sender_type: 'admin', student_id: null, body: messageText, created_at: now }, headers: { prefer: 'return=representation' } });
+        await sb(context, 'gb_portal_threads', { method: 'PATCH', query: `id=eq.${enc(threadId)}`, body: { updated_at: now, last_message_at: now }, headers: { prefer: 'return=minimal' } });
+        const threadOwner = await sb(context, 'gb_portal_threads', { query: `select=student_id,subject&id=eq.${enc(threadId)}&limit=1` }).catch(() => []);
+        if (threadOwner?.[0]?.student_id) { const ownerRows = await sb(context, 'gb_students', { query: `select=full_name,email&id=eq.${enc(threadOwner[0].student_id)}&limit=1` }); if (ownerRows?.[0]?.email) void sendPortalEmail(context, ownerRows[0].email, `Gifted Brainz replied: ${threadOwner[0].subject || 'Support message'}`, `Hello ${ownerRows[0].full_name || 'Student'},\n\nGifted Brainz has replied to your support message. Sign in to your dashboard to read and respond.`); }
+        return json({ ok: true, message: rows?.[0] || null });
+      }
+      if (action === 'admin-engagement-thread-status' && request.method === 'POST') {
+        const threadId = cleanText(body.threadId), status = body.status === 'closed' ? 'closed' : 'open';
+        if (!isUuid(threadId)) return bad('Choose a valid conversation.');
+        const rows = await sb(context, 'gb_portal_threads', { method: 'PATCH', query: `id=eq.${enc(threadId)}&select=id,status`, body: { status, updated_at: new Date().toISOString() }, headers: { prefer: 'return=representation' } });
+        if (!rows?.length) return bad('Conversation not found.', 404);
+        return json({ ok: true, thread: rows[0] });
+      }
+      return bad('Unsupported engagement management action.', 404);
+    }
+
+    // Administrator-only Academy course, curriculum, enrolment and marking management.
+    if (action.startsWith('admin-academy')) {
+      if (!(await isAdmin(context, request))) return bad('Administrator authentication required.', 401);
+      if (action === 'admin-academy' && request.method === 'GET') {
+        const [courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, portalRows] = await Promise.all([
+          sbAll(context, 'gb_academy_courses', 'select=*&order=created_at.desc', 100, 10000),
+          sbAll(context, 'gb_academy_modules', 'select=*&order=sort_order.asc', 200, 30000),
+          sbAll(context, 'gb_academy_lessons', 'select=*&order=sort_order.asc', 300, 50000),
+          sbAll(context, 'gb_academy_assignments', 'select=*&order=created_at.desc', 100, 20000),
+          sbAll(context, 'gb_academy_enrollments', 'select=*&order=enrolled_at.desc', 200, 50000),
+          sbAll(context, 'gb_academy_submissions', 'select=*&order=submitted_at.desc', 200, 50000),
+          sbAll(context, 'gb_students', 'select=id,student_code,full_name,email,status&order=full_name.asc', 200, 20000),
+          sbAll(context, 'gb_student_groups', 'select=id,name,description,status&order=name.asc', 100, 10000),
+          sbAll(context, 'gb_student_group_members', 'select=group_id,student_id', 500, 50000),
+          sbAll(context, 'quizzes', 'select=id,title,slug,status&order=created_at.desc', 200, 20000),
+          sb(context, 'app_settings', { query: 'select=key,value&key=eq.portal_config&limit=1' })
+        ]);
+        const parsedPortal = normalizePortalConfig(portalRows?.[0]?.value);
+        return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes: parsedPortal.programmes });
+      }
+      if (action === 'admin-academy-course-save' && request.method === 'POST') {
+        const id = cleanText(body.id), title = cleanText(body.title).slice(0, 140), description = String(body.description || '').trim().slice(0, 2500), duration = cleanText(body.duration).slice(0, 100), programmeId = cleanText(body.portalProgrammeId).slice(0, 80), status = ['draft','published','archived'].includes(body.status) ? body.status : 'draft', enrollmentMode = body.enrollmentMode === 'open' ? 'open' : 'assigned_only';
+        if (!title || (id && !isUuid(id))) return bad('Enter a course title and choose a valid course record.');
+        let coverImageUrl = '';
+        if (body.coverImageUrl) { try { const u = new URL(String(body.coverImageUrl)); if (u.protocol !== 'https:' || u.username || u.password) throw new Error(); coverImageUrl = u.href.slice(0, 1000); } catch { return bad('The course cover must be a valid HTTPS image URL.'); } }
+        const values = { portal_programme_id: programmeId, title, description, duration, cover_image_url: coverImageUrl, enrollment_mode: enrollmentMode, status, certificate_on_completion: Boolean(body.certificateOnCompletion), updated_at: new Date().toISOString() };
+        const rows = id
+          ? await sb(context, 'gb_academy_courses', { method: 'PATCH', query: `id=eq.${enc(id)}&select=*`, body: values, headers: { prefer: 'return=representation' } })
+          : await sb(context, 'gb_academy_courses', { method: 'POST', query: 'select=*', body: values, headers: { prefer: 'return=representation' } });
+        if (!rows?.length) return bad('Course could not be saved.', 500);
+        return json({ course: rows[0] });
+      }
+      if (action === 'admin-academy-course-delete' && request.method === 'POST') {
+        const id = cleanText(body.id); if (!isUuid(id)) return bad('Choose a valid course.');
+        await sb(context, 'gb_academy_courses', { method: 'DELETE', query: `id=eq.${enc(id)}` });
+        return json({ ok: true });
+      }
+      if (action === 'admin-academy-module-save' && request.method === 'POST') {
+        const id = cleanText(body.id), courseId = cleanText(body.courseId), title = cleanText(body.title).slice(0, 140), description = String(body.description || '').trim().slice(0, 1500), sortOrder = Number.isInteger(Number(body.sortOrder)) ? Math.max(0, Math.min(10000, Number(body.sortOrder))) : 0, status = body.status === 'draft' ? 'draft' : 'published';
+        if (!isUuid(courseId) || !title || (id && !isUuid(id))) return bad('Choose a course and enter a module title.');
+        const course = await sb(context, 'gb_academy_courses', { query: `select=id&id=eq.${enc(courseId)}&limit=1` }); if (!course.length) return bad('Course not found.', 404);
+        const values = { course_id: courseId, title, description, sort_order: sortOrder, status, updated_at: new Date().toISOString() };
+        const rows = id ? await sb(context, 'gb_academy_modules', { method: 'PATCH', query: `id=eq.${enc(id)}&select=*`, body: values, headers: { prefer: 'return=representation' } }) : await sb(context, 'gb_academy_modules', { method: 'POST', query: 'select=*', body: values, headers: { prefer: 'return=representation' } });
+        if (!rows?.length) return bad('Module could not be saved.', 500);
+        return json({ module: rows[0] });
+      }
+      if (action === 'admin-academy-module-delete' && request.method === 'POST') {
+        const id = cleanText(body.id); if (!isUuid(id)) return bad('Choose a valid module.');
+        await sb(context, 'gb_academy_modules', { method: 'DELETE', query: `id=eq.${enc(id)}` }); return json({ ok: true });
+      }
+      if (action === 'admin-academy-lesson-save' && request.method === 'POST') {
+        const id = cleanText(body.id), moduleId = cleanText(body.moduleId), title = cleanText(body.title).slice(0, 160), description = String(body.description || '').trim().slice(0, 1500), lessonType = ['video','article','resource','live'].includes(body.lessonType) ? body.lessonType : 'article', content = String(body.content || '').replace(/\r\n?/g, '\n').slice(0, 30000), durationMinutes = Math.max(0, Math.min(10000, Math.floor(Number(body.durationMinutes) || 0))), sortOrder = Math.max(0, Math.min(10000, Math.floor(Number(body.sortOrder) || 0))), status = body.status === 'draft' ? 'draft' : 'published';
+        if (!isUuid(moduleId) || !title || (id && !isUuid(id))) return bad('Choose a module and enter a lesson title.');
+        const moduleRows = await sb(context, 'gb_academy_modules', { query: `select=id&id=eq.${enc(moduleId)}&limit=1` }); if (!moduleRows.length) return bad('Module not found.', 404);
+        const safeLink = value => { if (!value) return ''; try { const u = new URL(String(value)); return u.protocol === 'https:' && !u.username && !u.password ? u.href.slice(0, 1000) : null; } catch { return null; } };
+        const mediaUrl = safeLink(body.mediaUrl), resourceUrl = safeLink(body.resourceUrl);
+        if (mediaUrl === null || resourceUrl === null) return bad('Lesson video and resource links must be valid HTTPS URLs.');
+        const quizId = cleanText(body.linkedQuizId); if (quizId && !isUuid(quizId)) return bad('Choose a valid linked CBT assessment.');
+        if (quizId) { const quiz = await sb(context, 'quizzes', { query: `select=id&id=eq.${enc(quizId)}&limit=1` }); if (!quiz.length) return bad('The linked CBT could not be found.', 404); }
+        const values = { module_id: moduleId, title, description, lesson_type: lessonType, content, media_url: mediaUrl, resource_url: resourceUrl, duration_minutes: durationMinutes, linked_quiz_id: quizId || null, sort_order: sortOrder, status, updated_at: new Date().toISOString() };
+        const rows = id ? await sb(context, 'gb_academy_lessons', { method: 'PATCH', query: `id=eq.${enc(id)}&select=*`, body: values, headers: { prefer: 'return=representation' } }) : await sb(context, 'gb_academy_lessons', { method: 'POST', query: 'select=*', body: values, headers: { prefer: 'return=representation' } });
+        if (!rows?.length) return bad('Lesson could not be saved.', 500);
+        return json({ lesson: rows[0] });
+      }
+      if (action === 'admin-academy-lesson-delete' && request.method === 'POST') {
+        const id = cleanText(body.id); if (!isUuid(id)) return bad('Choose a valid lesson.');
+        await sb(context, 'gb_academy_lessons', { method: 'DELETE', query: `id=eq.${enc(id)}` }); return json({ ok: true });
+      }
+      if (action === 'admin-academy-assignment-save' && request.method === 'POST') {
+        const id = cleanText(body.id), courseId = cleanText(body.courseId), moduleId = cleanText(body.moduleId), title = cleanText(body.title).slice(0, 160), instructions = String(body.instructions || '').trim().slice(0, 10000), status = body.status === 'draft' ? 'draft' : 'published', maxScore = Number(body.maxScore || 100);
+        if (!isUuid(courseId) || !title || (id && !isUuid(id)) || !Number.isFinite(maxScore) || maxScore <= 0 || maxScore > 1000000) return bad('Choose a course, enter an assignment title and provide a valid maximum score.');
+        if (moduleId) { if (!isUuid(moduleId)) return bad('Choose a valid module.'); const mod = await sb(context, 'gb_academy_modules', { query: `select=id&course_id=eq.${enc(courseId)}&id=eq.${enc(moduleId)}&limit=1` }); if (!mod.length) return bad('The selected module does not belong to this course.'); }
+        let dueAt = null; if (body.dueAt) { const date = new Date(body.dueAt); if (Number.isNaN(date.getTime())) return bad('Enter a valid submission deadline.'); dueAt = date.toISOString(); }
+        const values = { course_id: courseId, module_id: moduleId || null, title, instructions, due_at: dueAt, max_score: maxScore, status, updated_at: new Date().toISOString() };
+        const rows = id ? await sb(context, 'gb_academy_assignments', { method: 'PATCH', query: `id=eq.${enc(id)}&select=*`, body: values, headers: { prefer: 'return=representation' } }) : await sb(context, 'gb_academy_assignments', { method: 'POST', query: 'select=*', body: values, headers: { prefer: 'return=representation' } });
+        if (!rows?.length) return bad('Assignment could not be saved.', 500);
+        return json({ assignment: rows[0] });
+      }
+      if (action === 'admin-academy-assignment-delete' && request.method === 'POST') {
+        const id = cleanText(body.id); if (!isUuid(id)) return bad('Choose a valid assignment.');
+        await sb(context, 'gb_academy_assignments', { method: 'DELETE', query: `id=eq.${enc(id)}` }); return json({ ok: true });
+      }
+      if (action === 'admin-academy-enrolment-save' && request.method === 'POST') {
+        const courseId = cleanText(body.courseId), status = body.status === 'revoked' ? 'revoked' : 'active';
+        if (!isUuid(courseId)) return bad('Choose a valid course.');
+        const studentIds = [...new Set((Array.isArray(body.studentIds) ? body.studentIds : []).map(String).filter(isUuid))].slice(0, 2000);
+        const groupIds = [...new Set((Array.isArray(body.groupIds) ? body.groupIds : []).map(String).filter(isUuid))].slice(0, 100);
+        let resolvedStudents = [...studentIds];
+        if (groupIds.length && status === 'active') {
+          const activeGroups = await sb(context, 'gb_student_groups', { query: `select=id&id=in.(${groupIds.map(enc).join(',')})&status=eq.active` });
+          const activeGroupIds = activeGroups.map(g => String(g.id));
+          if (activeGroupIds.length) {
+            const members = await sbAll(context, 'gb_student_group_members', `select=student_id&group_id=in.(${activeGroupIds.map(enc).join(',')})`, 500, 50000);
+            resolvedStudents.push(...members.map(m => String(m.student_id)));
+          }
+        }
+        resolvedStudents = [...new Set(resolvedStudents)];
+        if (!resolvedStudents.length) return bad('Select at least one student or active learning group.');
+        const validStudents = await sb(context, 'gb_students', { query: `select=id&id=in.(${resolvedStudents.map(enc).join(',')})&status=eq.active` });
+        const validIds = validStudents.map(s => String(s.id));
+        if (!validIds.length) return bad('No active students were found in the selection.');
+        if (status === 'active') {
+          const links = validIds.map(studentId => ({ course_id: courseId, student_id: studentId, status: 'active', enrolled_by: 'admin', enrolled_at: new Date().toISOString(), updated_at: new Date().toISOString() }));
+          await sb(context, 'gb_academy_enrollments', { method: 'POST', query: 'on_conflict=course_id,student_id', body: links, headers: { prefer: 'resolution=merge-duplicates,return=minimal' } });
+        } else {
+          await sb(context, 'gb_academy_enrollments', { method: 'PATCH', query: `course_id=eq.${enc(courseId)}&student_id=in.(${validIds.map(enc).join(',')})`, body: { status: 'revoked', updated_at: new Date().toISOString() }, headers: { prefer: 'return=minimal' } });
+        }
+        return json({ ok: true, affectedStudents: validIds.length, status });
+      }
+      if (action === 'admin-academy-submission-grade' && request.method === 'POST') {
+        const submissionId = cleanText(body.submissionId), score = Number(body.score), feedback = String(body.feedback || '').trim().slice(0, 5000);
+        if (!isUuid(submissionId) || body.score === '' || body.score === null || body.score === undefined || !Number.isFinite(score) || score < 0) return bad('Choose a submission and enter a valid score.');
+        const submissionRows = await sb(context, 'gb_academy_submissions', { query: `select=id,assignment_id&id=eq.${enc(submissionId)}&limit=1` });
+        if (!submissionRows.length) return bad('Submission not found.', 404);
+        const assignmentRows = await sb(context, 'gb_academy_assignments', { query: `select=id,max_score&id=eq.${enc(submissionRows[0].assignment_id)}&limit=1` });
+        const maxScore = Number(assignmentRows?.[0]?.max_score || 0);
+        if (score > maxScore) return bad(`The score cannot exceed ${maxScore}.`);
+        const rows = await sb(context, 'gb_academy_submissions', { method: 'PATCH', query: `id=eq.${enc(submissionId)}&select=id,status,score,feedback,graded_at`, body: { status: 'graded', score, feedback, graded_at: new Date().toISOString(), updated_at: new Date().toISOString() }, headers: { prefer: 'return=representation' } });
+        return json({ ok: true, submission: rows?.[0] || null });
+      }
+      return bad('Unsupported Academy management action.', 404);
+    }
+
+    // Student sign-in and student-facing account dashboard.
+    if (action === 'student-login' && request.method === 'POST') {
+      const ip = `student:${clientIp(request)}`, now = Date.now();
+      if (loginBlocked(ip, now)) return bad('Too many failed sign-in attempts. Please try again later.', 429);
+      const email = cleanText(body.email).toLowerCase().slice(0, 254), password = String(body.password || '');
+      if (!email || !/^.{3,254}$/.test(email) || !password) return bad('Enter your registered email address and password.');
+      const rows = await sb(context, 'gb_students', { query: `select=id,student_code,full_name,email,phone,password_salt,password_hash,status&email=eq.${enc(email)}&limit=1` });
+      const student = rows?.[0];
+      if (!student || student.status !== 'active' || !(await verifyStudentPassword(password, student.password_salt, student.password_hash))) {
+        const rec = loginFailures.get(ip);
+        if (!rec || now - rec.windowStart > LOGIN_WINDOW_MS) loginFailures.set(ip, { count: 1, windowStart: now, lockedUntil: 0 });
+        else { rec.count += 1; if (rec.count >= LOGIN_MAX_ATTEMPTS) rec.lockedUntil = now + LOGIN_LOCK_MS; }
+        return bad('The email address or password is incorrect, or the account is inactive.', 401);
+      }
+      loginFailures.delete(ip);
+      const token = randomToken(54), tokenHash = await sha256Hex(token), expiresAt = new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString();
+      await sb(context, 'gb_student_sessions', { method: 'POST', query: 'select=id', body: { student_id: student.id, token_hash: tokenHash, expires_at: expiresAt }, headers: { prefer: 'return=representation' } });
+      await sb(context, 'gb_students', { method: 'PATCH', query: `id=eq.${enc(student.id)}`, body: { last_login_at: new Date().toISOString(), updated_at: new Date().toISOString() }, headers: { prefer: 'return=minimal' } });
+      return json({ token, expiresAt, student: { id: student.id, studentCode: student.student_code, fullName: student.full_name, email: student.email, phone: student.phone } });
+    }
+    if (action === 'student-logout' && request.method === 'POST') {
+      const student = await studentSessionForRequest(context, request);
+      if (student?.sessionId) await sb(context, 'gb_student_sessions', { method: 'PATCH', query: `id=eq.${enc(student.sessionId)}`, body: { revoked_at: new Date().toISOString() }, headers: { prefer: 'return=minimal' } });
+      return json({ ok: true });
+    }
+    if (action === 'student-dashboard' && request.method === 'GET') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return bad('Your student session has expired. Please sign in again.', 401);
+      const groupIds = await studentGroupsFor(context, student.id);
+      const own = await sbAll(context, 'gb_assessment_assignments', `select=id,quiz_id,group_id,student_id,assigned_at&student_id=eq.${enc(student.id)}&order=id.asc`, 500, 50000);
+      const groupAssignmentChunks = [];
+      for (let offset = 0; offset < groupIds.length; offset += 100) {
+        const groupChunk = groupIds.slice(offset, offset + 100);
+        const rows = await sbAll(context, 'gb_assessment_assignments', `select=id,quiz_id,group_id,student_id,assigned_at&group_id=in.(${groupChunk.map(enc).join(',')})&order=id.asc`, 500, 50000);
+        groupAssignmentChunks.push(...(rows || []));
+        if (groupAssignmentChunks.length > 50000) throw new Error('Too many group assessment assignments to display. Contact the administrator.');
+      }
+      const assigned = [...(own || []), ...groupAssignmentChunks];
+      const assignedQuizIds = [...new Set(assigned.map(a => String(a.quiz_id)))];
+      const [loginRules, paidQuizIds] = await Promise.all([
+        sbAll(context, 'gb_assessment_access', 'select=quiz_id,access_mode,starts_at,ends_at,max_attempts&access_mode=eq.login_required', 200, 10000),
+        studentEntitledResourceIds(context, student.id, 'assessment')
+      ]);
+      const allQuizIds = [...new Set([...assignedQuizIds, ...(loginRules || []).map(a => String(a.quiz_id)), ...paidQuizIds.map(String)])];
+      if (allQuizIds.length > 50000) throw new Error('Too many available assessments to display at once. Contact the administrator.');
+      let quizzes = [], accessRows = [];
+      const quizIdChunks = [];
+      for (let offset = 0; offset < allQuizIds.length; offset += 100) quizIdChunks.push(allQuizIds.slice(offset, offset + 100));
+      const quizAndAccessPages = await withConcurrency(quizIdChunks, async idChunk => {
+        const filter = idChunk.map(enc).join(',');
+        const [quizRows, rules] = await Promise.all([
+          sb(context, 'quizzes', { query: `select=id,slug,title,description,duration,pass_mark,status&status=eq.published&id=in.(${filter})&order=created_at.desc&limit=100` }),
+          sb(context, 'gb_assessment_access', { query: `select=quiz_id,access_mode,starts_at,ends_at,max_attempts&quiz_id=in.(${filter})&limit=100` })
+        ]);
+        return { quizRows: quizRows || [], rules: rules || [] };
+      }, 4);
+      for (const page of quizAndAccessPages) { quizzes.push(...page.quizRows); accessRows.push(...page.rules); }
+      const accessMap = new Map(accessRows.map(a => [String(a.quiz_id), a]));
+      const attemptRows = await sb(context, 'attempts', { query: `select=id,quiz_id,student_name,score,total,percent,pass_mark,status,submitted_at,attempt_no&student_id=eq.${enc(student.id)}&status=eq.submitted&order=submitted_at.desc&limit=30` });
+      const quizMap = new Map(quizzes.map(q => [String(q.id), q]));
+      const assignmentCounts = new Map();
+      for (const row of assigned) assignmentCounts.set(String(row.quiz_id), (assignmentCounts.get(String(row.quiz_id)) || 0) + 1);
+      const cards = quizzes.map(q => ({ ...q, access: accessMap.get(String(q.id)) || null, assignmentCount: assignmentCounts.get(String(q.id)) || 0 }));
+      const groupChunks = [];
+      for (let offset = 0; offset < groupIds.length; offset += 100) groupChunks.push(groupIds.slice(offset, offset + 100));
+      const groupPages = await withConcurrency(groupChunks, idChunk => sb(context, 'gb_student_groups', { query: `select=id,name,description&status=eq.active&id=in.(${idChunk.map(enc).join(',')})&limit=100` }), 4);
+      const groups = groupPages.flatMap(rows => rows || []);
+      return json({ student: { id: student.id, studentCode: student.student_code, fullName: student.full_name, email: student.email, phone: student.phone }, groups, assessments: cards, recentResults: (attemptRows || []).map(a => ({ ...a, quizTitle: quizMap.get(String(a.quiz_id))?.title || 'Assessment' })) });
+    }
+
+    // Administrator-only student, cohort and assessment access management.
+    if (action.startsWith('admin-student') || action.startsWith('admin-group') || action.startsWith('admin-assessment-access')) {
+      if (!(await isAdmin(context, request))) return bad('Administrator authentication required.', 401);
+      if (action === 'admin-students' && request.method === 'GET') {
+        const [students, groups, memberships, rules, assignments, quizzes] = await Promise.all([
+          sbAll(context, 'gb_students', 'select=id,student_code,full_name,email,phone,status,created_at,last_login_at&order=created_at.desc', 200, 10000),
+          sbAll(context, 'gb_student_groups', 'select=id,name,description,status,created_at&order=name.asc', 200, 5000),
+          sbAll(context, 'gb_student_group_members', 'select=group_id,student_id', 500, 30000),
+          sbAll(context, 'gb_assessment_access', 'select=id,quiz_id,access_mode,starts_at,ends_at,max_attempts,updated_at', 200, 10000),
+          sbAll(context, 'gb_assessment_assignments', 'select=id,quiz_id,group_id,student_id,assigned_at', 500, 30000),
+          sbAll(context, 'quizzes', 'select=id,title,slug,status&order=created_at.desc', 200, 10000)
+        ]);
+        return json({ students, groups, memberships, rules, assignments, quizzes });
+      }
+      if (action === 'admin-student-save' && request.method === 'POST') {
+        const id = cleanText(body.id), fullName = cleanText(body.fullName).slice(0, 160), email = cleanText(body.email).toLowerCase().slice(0, 254), phone = cleanText(body.phone).slice(0, 50), status = body.status === 'inactive' ? 'inactive' : 'active';
+        if (id && !/^[0-9a-f-]{36}$/i.test(id)) return bad('Invalid student record.');
+        if (!fullName || !/^\S+@\S+\.\S+$/.test(email)) return bad('Enter the student’s full name and a valid email address.');
+        const rawGroupIds = (Array.isArray(body.groupIds) ? body.groupIds : []).map(value => String(value).trim()).filter(Boolean);
+        if (rawGroupIds.length > 30) return bad('A student can belong to up to 30 groups. Remove extra groups and try again.', 413);
+        if (rawGroupIds.some(value => !isUuid(value))) return bad('One or more selected groups are invalid. Refresh the list and try again.');
+        const groupIds = [...new Set(rawGroupIds)];
+        const existingGroups = groupIds.length ? await sb(context, 'gb_student_groups', { query: `select=id&id=in.(${groupIds.map(enc).join(',')})&status=eq.active&limit=30` }) : [];
+        if (existingGroups.length !== groupIds.length) return bad('One or more selected groups are no longer active. Refresh the list; the student record and existing memberships were not changed.', 409);
+        let studentCode = null, passwordSalt = null, passwordHash = null;
+        if (!id) {
+          const password = String(body.password || '');
+          if (password.length < 10) return bad('Set an initial password of at least 10 characters.');
+          const derived = await deriveStudentPassword(password);
+          passwordSalt = derived.salt;
+          passwordHash = derived.hash;
+          studentCode = `GB-${randomToken(7).toUpperCase()}`;
+        }
+        // Student profile and cohort membership are persisted by one database
+        // transaction. A failed membership change cannot leave a half-updated
+        // profile or an orphan account.
+        const saved = await sbRpc(context, 'gb_admin_save_student', {
+          p_student_id: id || null,
+          p_student_code: studentCode,
+          p_full_name: fullName,
+          p_email: email,
+          p_phone: phone,
+          p_status: status,
+          p_password_salt: passwordSalt,
+          p_password_hash: passwordHash,
+          p_group_ids: groupIds
+        });
+        if (!saved?.ok || !saved.student) {
+          if (saved?.reason === 'not_found') return bad('Student account not found.', 404);
+          return bad('Student record and cohort memberships could not be saved. No changes were committed.', 409);
+        }
+        return json({ student: saved.student });
+      }
+      if (action === 'admin-student-password' && request.method === 'POST') {
+        const id = cleanText(body.id), password = String(body.password || '');
+        if (!/^[0-9a-f-]{36}$/i.test(id) || password.length < 10) return bad('Choose a student and enter a new password of at least 10 characters.');
+        const derived = await deriveStudentPassword(password);
+        // Updating password credentials and revoking all active sessions must
+        // be atomic; a failed session-revocation write must not leave old
+        // browser sessions valid after an administrator password reset.
+        const reset = await sbRpc(context, 'gb_admin_reset_student_password', {
+          p_student_id: id, p_password_salt: derived.salt, p_password_hash: derived.hash
+        });
+        if (!reset?.ok) return bad('Student account not found.', 404);
+        return json({ ok: true, sessionsRevoked: Number(reset.sessions_revoked) || 0, message: 'Password updated. Existing student sessions have been signed out.' });
+      }
+      if (action === 'admin-group-save' && request.method === 'POST') {
+        const id = cleanText(body.id), name = cleanText(body.name).slice(0, 100), description = cleanText(body.description).slice(0, 500), status = body.status === 'inactive' ? 'inactive' : 'active';
+        if (!name || (id && !/^[0-9a-f-]{36}$/i.test(id))) return bad('Enter a group name.');
+        const rows = id
+          ? await sb(context, 'gb_student_groups', { method: 'PATCH', query: `id=eq.${enc(id)}&select=id,name,description,status,created_at`, body: { name, description, status, updated_at: new Date().toISOString() }, headers: { prefer: 'return=representation' } })
+          : await sb(context, 'gb_student_groups', { method: 'POST', query: 'select=id,name,description,status,created_at', body: { name, description, status }, headers: { prefer: 'return=representation' } });
+        if (!rows?.length) return bad('Group could not be saved.', 500);
+        return json({ group: rows[0] });
+      }
+      if (action === 'admin-group-delete' && request.method === 'POST') {
+        const id = cleanText(body.id); if (!/^[0-9a-f-]{36}$/i.test(id)) return bad('Invalid group.');
+        await sb(context, 'gb_student_groups', { method: 'DELETE', query: `id=eq.${enc(id)}` });
+        return json({ ok: true });
+      }
+      if (action === 'admin-assessment-access-save' && request.method === 'POST') {
+        const quizId = cleanText(body.quizId), mode = ['public','login_required','assigned_only','paid'].includes(body.accessMode) ? body.accessMode : 'public';
+        if (!/^[0-9a-f-]{36}$/i.test(quizId)) return bad('Choose a valid CBT assessment.');
+        const quizRows = await sb(context, 'quizzes', { query: `select=id&id=eq.${enc(quizId)}&limit=1` });
+        if (!quizRows.length) return bad('CBT assessment not found.', 404);
+        const rawGroupIds = mode === 'assigned_only' ? (Array.isArray(body.groupIds) ? body.groupIds : []).map(value => String(value).trim()).filter(Boolean) : [];
+        const rawStudentIds = mode === 'assigned_only' ? (Array.isArray(body.studentIds) ? body.studentIds : []).map(value => String(value).trim()).filter(Boolean) : [];
+        if (rawGroupIds.length > 100 || rawStudentIds.length > 1000) return bad('An assessment can be assigned to up to 100 groups and 1,000 individual students at a time.', 413);
+        if (rawGroupIds.some(value => !isUuid(value)) || rawStudentIds.some(value => !isUuid(value))) return bad('One or more selected students or groups are invalid. Refresh the list and try again.');
+        const groupIds = [...new Set(rawGroupIds)];
+        const studentIds = [...new Set(rawStudentIds)];
+        if (mode === 'assigned_only' && !groupIds.length && !studentIds.length) return bad('Assigned-only access requires at least one student or group.');
+        const startsAt = body.startsAt ? new Date(body.startsAt) : null, endsAt = body.endsAt ? new Date(body.endsAt) : null;
+        if ((startsAt && Number.isNaN(startsAt.getTime())) || (endsAt && Number.isNaN(endsAt.getTime())) || (startsAt && endsAt && startsAt >= endsAt)) return bad('Enter a valid access window.');
+        const maxAttempts = body.maxAttempts === '' || body.maxAttempts === null || body.maxAttempts === undefined ? null : Number(body.maxAttempts);
+        if (maxAttempts !== null && (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 100)) return bad('Maximum account attempts must be between 1 and 100, or left blank.');
+        // Validate every selected recipient before changing the current rule or
+        // deleting existing assignments. Chunk the student lookup to avoid very
+        // long PostgREST URLs for the supported 1,000-student selection.
+        const validGroups = groupIds.length ? await sb(context, 'gb_student_groups', { query: `select=id&id=in.(${groupIds.map(enc).join(',')})&status=eq.active&limit=100` }) : [];
+        const validStudents = [];
+        for (let offset = 0; offset < studentIds.length; offset += 100) {
+          const studentChunk = studentIds.slice(offset, offset + 100);
+          const chunkRows = await sb(context, 'gb_students', { query: `select=id&id=in.(${studentChunk.map(enc).join(',')})&status=eq.active&limit=100` });
+          validStudents.push(...(chunkRows || []));
+        }
+        if (validGroups.length !== groupIds.length || validStudents.length !== studentIds.length) return bad('One or more selected students or groups are no longer active. Refresh the list and try again; no existing access settings were changed.', 409);
+        const saved = await sbRpc(context, 'gb_admin_save_assessment_access', {
+          p_quiz_id: quizId,
+          p_access_mode: mode,
+          p_starts_at: startsAt ? startsAt.toISOString() : null,
+          p_ends_at: endsAt ? endsAt.toISOString() : null,
+          p_max_attempts: maxAttempts,
+          p_group_ids: groupIds,
+          p_student_ids: studentIds
+        });
+        if (!saved?.ok || !saved?.rule) return bad('Assessment access settings could not be saved. Existing access settings and assignments were preserved.', 409);
+        return json({ ok: true, rule: saved.rule, assignedGroups: Number(saved.assigned_groups) || 0, assignedStudents: Number(saved.assigned_students) || 0 });
+      }
+      if (action === 'admin-assessment-access-delete' && request.method === 'POST') {
+        const quizId = cleanText(body.quizId); if (!/^[0-9a-f-]{36}$/i.test(quizId)) return bad('Invalid CBT assessment.');
+        const removed = await sbRpc(context, 'gb_admin_delete_assessment_access', { p_quiz_id: quizId });
+        if (!removed?.ok) return bad('Assessment access settings could not be removed. Existing settings were preserved.', 409);
+        return json({ ok: true });
+      }
+      return bad('Unsupported student management action.', 404);
     }
 
     if (action.startsWith('boost-')) {
@@ -1991,7 +3097,7 @@ async function handler(context) {
       const libraryRows=await sb(context,'cbt_libraries',{query:`select=id,slug,name,description,access_mode&slug=eq.${enc(identifier)}&limit=1`});
       if(!libraryRows.length)return bad('CBT Library not found.',404);
       const library=libraryRows[0];
-      if(library.access_mode==='private'&&!(await isDeviceAuthorizedForLibrary(context,library.id,deviceId)))return privateLibraryDenied(library,deviceId,await getAdministratorWhatsAppNumber(context));
+      if(library.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'library',library.id,request)))return privateLibraryDenied(library,await getAdministratorWhatsAppNumber(context));
       const items=await sbAll(context,'cbt_library_items',`select=quiz_id,position&library_id=eq.${enc(library.id)}&order=position.asc,created_at.asc`,500,5000);
       if(!items.length)return json({library:{...library,quizzes:[]}});
       const quizIds=[...new Set(items.map(x=>String(x.quiz_id)))];
@@ -2005,28 +3111,7 @@ async function handler(context) {
       return json({library:{...library,quizzes:ordered}});
     }
 
-    if (action === 'library-device-activate' && request.method === 'POST') {
-      const librarySlug=cleanText(body.librarySlug);
-      const deviceId=deviceIdForRequest(request,body);
-      const activationCode=cleanText(body.activationCode).toUpperCase().replace(/\s+/g,'');
-      const studentName=cleanText(body.studentName).slice(0,150);
-      if(!librarySlug)return bad('Private library identifier is required.');
-      if(deviceId.length<8)return bad('A valid device ID is required.');
-      if(!studentName)return bad('Enter your name to activate this device.');
-      if(!/^[A-Z2-9-]{10,40}$/.test(activationCode))return bad('Enter the activation code provided by the administrator.');
-      const libraryRows=await sb(context,'cbt_libraries',{query:`select=id,slug,name,access_mode&slug=eq.${enc(librarySlug)}&limit=1`});
-      if(!libraryRows.length)return bad('CBT Library not found.',404);
-      const library=libraryRows[0];
-      if(library.access_mode!=='private')return bad('This library is public and does not require activation.');
-      const codeHash=await sha256Hex(activationCode);
-      const rows=await sb(context,'cbt_library_device_access',{query:`select=id,activation_expires_at&library_id=eq.${enc(library.id)}&device_id=eq.${enc(deviceId)}&activation_code_hash=eq.${enc(codeHash)}&is_active=eq.false&limit=1`});
-      if(!rows.length)return bad('The activation code is invalid, expired, or was issued for a different device.',403);
-      if(rows[0].activation_expires_at&&Date.parse(rows[0].activation_expires_at)<=Date.now())return bad('This activation code has expired. Ask the administrator to generate a new one.',403);
-      const updated=await sb(context,'cbt_library_device_access',{method:'PATCH',query:`id=eq.${enc(rows[0].id)}&select=id`,body:{is_active:true,student_name:studentName,activated_at:new Date().toISOString(),activation_code_hash:null,activation_expires_at:null,updated_at:new Date().toISOString()},headers:{prefer:'return=representation'}});
-      if(!updated?.length)return bad('Device activation could not be saved. Please try again.',500);
-      return json({ok:true,librarySlug:library.slug,libraryName:library.name,message:'Device activated successfully.'});
-    }
-
+    
     if (action === 'public-pool' && request.method === 'GET') {
       const identifier=cleanText(url.searchParams.get('id'));
       if(!identifier)return bad('Question Pool link is required.');
@@ -2034,7 +3119,7 @@ async function handler(context) {
       const poolRows=await sb(context,'question_pools',{query:`select=id,slug,name,description,access_mode&slug=eq.${enc(identifier)}&limit=1`});
       if(!poolRows.length)return bad('Question Pool not found.',404);
       const pool=poolRows[0];
-      if(pool.access_mode==='private'&&!(await isDeviceAuthorizedForPool(context,pool.id,deviceId)))return privatePoolDenied(pool,deviceId,await getAdministratorWhatsAppNumber(context));
+      if(pool.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'pool',pool.id,request)))return privatePoolDenied(pool,await getAdministratorWhatsAppNumber(context));
       const topics=await sbAll(context,'pool_topics',`select=id,name,position&pool_id=eq.${enc(pool.id)}&order=position.asc,created_at.asc`,200,2000);
       const counts=new Map();
       if(topics.length){
@@ -2059,50 +3144,8 @@ async function handler(context) {
       return json({pool:{id:pool.id,slug:pool.slug,name:pool.name,description:pool.description,accessMode:pool.access_mode,topics:topicsOut,progress:{cycle,timesSeen,timesCorrect,accuracyPercent:timesSeen?Math.round((timesCorrect/timesSeen)*100):null,recommendation}}});
     }
 
-    if (action === 'quiz-device-activate' && request.method === 'POST') {
-      const quizSlug=cleanText(body.quizSlug);
-      const deviceId=deviceIdForRequest(request,body);
-      const activationCode=cleanText(body.activationCode).toUpperCase().replace(/\s+/g,'');
-      const studentName=cleanText(body.studentName).slice(0,150);
-      if(!quizSlug)return bad('Private quiz identifier is required.');
-      if(deviceId.length<8)return bad('A valid device ID is required.');
-      if(!studentName)return bad('Enter your name to activate this device.');
-      if(!/^[A-Z2-9-]{10,40}$/.test(activationCode))return bad('Enter the activation code provided by the administrator.');
-      const quizRows=await sb(context,'quizzes',{query:`select=id,slug,title,access_mode,status&slug=eq.${enc(quizSlug)}&status=eq.published&limit=1`});
-      if(!quizRows.length)return bad('Quiz not found or not published.',404);
-      const quiz=quizRows[0];
-      if(quiz.access_mode!=='private')return bad('This quiz is public and does not require activation.');
-      const codeHash=await sha256Hex(activationCode);
-      const rows=await sb(context,'quiz_device_access',{query:`select=id,activation_expires_at&quiz_id=eq.${enc(quiz.id)}&device_id=eq.${enc(deviceId)}&activation_code_hash=eq.${enc(codeHash)}&is_active=eq.false&limit=1`});
-      if(!rows.length)return bad('The activation code is invalid, expired, or was issued for a different device or quiz.',403);
-      if(rows[0].activation_expires_at&&Date.parse(rows[0].activation_expires_at)<=Date.now())return bad('This activation code has expired. Ask the administrator to generate a new one.',403);
-      const updated=await sb(context,'quiz_device_access',{method:'PATCH',query:`id=eq.${enc(rows[0].id)}&select=id`,body:{is_active:true,student_name:studentName,activated_at:new Date().toISOString(),activation_code_hash:null,activation_expires_at:null,updated_at:new Date().toISOString()},headers:{prefer:'return=representation'}});
-      if(!updated?.length)return bad('Device activation could not be saved. Please try again.',500);
-      return json({ok:true,quizSlug:quiz.slug,quizName:quiz.title,message:'Private quiz activated successfully.'});
-    }
-
-    if (action === 'pool-device-activate' && request.method === 'POST') {
-      const poolSlug=cleanText(body.poolSlug);
-      const deviceId=deviceIdForRequest(request,body);
-      const activationCode=cleanText(body.activationCode).toUpperCase().replace(/\s+/g,'');
-      const studentName=cleanText(body.studentName).slice(0,150);
-      if(!poolSlug)return bad('Private Question Pool identifier is required.');
-      if(deviceId.length<8)return bad('A valid device ID is required.');
-      if(!studentName)return bad('Enter your name to activate this device.');
-      if(!/^[A-Z2-9-]{10,40}$/.test(activationCode))return bad('Enter the activation code provided by the administrator.');
-      const poolRows=await sb(context,'question_pools',{query:`select=id,slug,name,access_mode&slug=eq.${enc(poolSlug)}&limit=1`});
-      if(!poolRows.length)return bad('Question Pool not found.',404);
-      const pool=poolRows[0];
-      if(pool.access_mode!=='private')return bad('This Question Pool is public and does not require activation.');
-      const codeHash=await sha256Hex(activationCode);
-      const rows=await sb(context,'pool_device_access',{query:`select=id,activation_expires_at&pool_id=eq.${enc(pool.id)}&device_id=eq.${enc(deviceId)}&activation_code_hash=eq.${enc(codeHash)}&is_active=eq.false&limit=1`});
-      if(!rows.length)return bad('The activation code is invalid, expired, or was issued for a different device.',403);
-      if(rows[0].activation_expires_at&&Date.parse(rows[0].activation_expires_at)<=Date.now())return bad('This activation code has expired. Ask the administrator to generate a new one.',403);
-      const updated=await sb(context,'pool_device_access',{method:'PATCH',query:`id=eq.${enc(rows[0].id)}&select=id`,body:{is_active:true,student_name:studentName,activated_at:new Date().toISOString(),activation_code_hash:null,activation_expires_at:null,updated_at:new Date().toISOString()},headers:{prefer:'return=representation'}});
-      if(!updated?.length)return bad('Device activation could not be saved. Please try again.',500);
-      return json({ok:true,poolSlug:pool.slug,poolName:pool.name,message:'Device activated successfully.'});
-    }
-
+    
+    
     if (action === 'pool-session-start' && request.method === 'POST') {
       const poolSlug=cleanText(body.poolSlug);
       const mode=cleanText(body.mode)==='practice'?'practice':'study';
@@ -2114,7 +3157,7 @@ async function handler(context) {
       const poolRows=await sb(context,'question_pools',{query:`select=id,slug,name,access_mode&slug=eq.${enc(poolSlug)}&limit=1`});
       if(!poolRows.length)return bad('Question Pool not found.',404);
       const pool=poolRows[0];
-      if(pool.access_mode==='private'&&!(await isDeviceAuthorizedForPool(context,pool.id,deviceId)))return privatePoolDenied(pool,deviceId,await getAdministratorWhatsAppNumber(context));
+      if(pool.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'pool',pool.id,request)))return privatePoolDenied(pool,await getAdministratorWhatsAppNumber(context));
       const topicRows=await sb(context,'pool_topics',{query:`select=id&pool_id=eq.${enc(pool.id)}&id=in.(${topicIds.map(enc).join(',')})`});
       if(topicRows.length!==topicIds.length)return bad('One or more selected topics were not found in this pool.',400);
 
@@ -2206,7 +3249,7 @@ async function handler(context) {
       const questionRows=await sb(context,'question_pools',{query:`select=id,slug,name,access_mode&slug=eq.${enc(poolSlug)}&limit=1`});
       if(!questionRows.length)return bad('Question Pool not found.',404);
       const pool=questionRows[0];
-      if(pool.access_mode==='private'&&!(await isDeviceAuthorizedForPool(context,pool.id,deviceId)))return privatePoolDenied(pool,deviceId,await getAdministratorWhatsAppNumber(context));
+      if(pool.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'pool',pool.id,request)))return privatePoolDenied(pool,await getAdministratorWhatsAppNumber(context));
       const progressRows=await sb(context,'pool_study_progress',{query:`select=question_ids,topic_ids,answers&pool_id=eq.${enc(pool.id)}&device_id=eq.${enc(deviceId)}&limit=1`});
       const progress=progressRows[0];
       if(!progress||!Array.isArray(progress.question_ids)||!progress.question_ids.includes(questionId))return bad('Start Study Mode for this question before using Ask AI.',403);
@@ -2244,7 +3287,7 @@ async function handler(context) {
       const poolRows=await sb(context,'question_pools',{query:`select=id,access_mode&slug=eq.${enc(poolSlug)}&limit=1`});
       if(!poolRows.length)return bad('Question Pool not found.',404);
       const pool=poolRows[0];
-      if(pool.access_mode==='private'&&!(await isDeviceAuthorizedForPool(context,pool.id,deviceId)))return privatePoolDenied(pool,deviceId,await getAdministratorWhatsAppNumber(context));
+      if(pool.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'pool',pool.id,request)))return privatePoolDenied(pool,await getAdministratorWhatsAppNumber(context));
       const qRows=await sb(context,'questions',{query:`select=id,topic_id,answer,explanation,options&pool_id=eq.${enc(pool.id)}&id=eq.${enc(questionId)}&limit=1`});
       if(!qRows.length)return bad('Question not found in this pool.',404);
       const q=qRows[0];
@@ -2345,15 +3388,17 @@ async function handler(context) {
       if (!rows.length) return bad('Quiz not found or not published.', 404);
       const deviceId=deviceIdForRequest(request);
       const quiz=rows[0];
+      const studentGate=await checkStudentQuizAccess(context,request,quiz.id);
+      if(!studentGate.ok)return json({error:studentGate.message,studentAccountRequired:!!studentGate.studentAccountRequired},studentGate.status);
       const biltzSlug=cleanText(url.searchParams.get('biltz'));
       const biltzAttemptId=cleanText(url.searchParams.get('attemptId'));
       const biltzAccess=await validateBiltzQuizAccess(context,{quizId:quiz.id,challengeSlug:biltzSlug,deviceId,attemptId:biltzSlug?biltzAttemptId:''});
       if(!biltzAccess.ok)return bad(biltzAccess.message,biltzAccess.status);
       if(!biltzAccess.challenge){
-        if(quiz.access_mode==='private'&&!(await isDeviceAuthorizedForQuiz(context,quiz.id,deviceId)))return privateQuizDenied(quiz,deviceId,await getAdministratorWhatsAppNumber(context));
-        const restrictedLibrary=await privateLibraryForQuiz(context,quiz.id,deviceId);
-        if(restrictedLibrary)return privateLibraryDenied(restrictedLibrary,deviceId,await getAdministratorWhatsAppNumber(context));
-        const paywall=await paidQuizGate(context,quiz,deviceId);if(paywall)return paywall;
+        if(quiz.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quiz.id,request)))return privateQuizDenied(quiz,await getAdministratorWhatsAppNumber(context));
+        const restrictedLibrary=await privateLibraryForQuiz(context,quiz.id,request);
+        if(restrictedLibrary)return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
+        const paywall=await (await isPaidQuizAuthorized(context,quiz,request) ? null : privateQuizDenied(quiz, await getAdministratorWhatsAppNumber(context)));if(paywall)return paywall;
       }
       if(biltzAccess.challenge&&biltzAttemptId){
         const attemptToken=cleanText(url.searchParams.get('attemptToken'));
@@ -2401,9 +3446,9 @@ async function handler(context) {
       const feedbackBiltz=await validateBiltzQuizAccess(context,{quizId,challengeSlug:cleanText(body.challengeSlug),deviceId:feedbackDeviceId,attemptId:cleanText(body.challengeSlug)?feedbackAttemptId:''});
       if(!feedbackBiltz.ok)return bad(feedbackBiltz.message,feedbackBiltz.status);
       if(!feedbackBiltz.challenge){
-        if(quizRows[0].access_mode==='private'&&!(await isDeviceAuthorizedForQuiz(context,quizId,feedbackDeviceId)))return privateQuizDenied(quizRows[0],feedbackDeviceId,await getAdministratorWhatsAppNumber(context));
-        const restrictedFeedbackLibrary=await privateLibraryForQuiz(context,quizId,feedbackDeviceId);
-        if(restrictedFeedbackLibrary)return privateLibraryDenied(restrictedFeedbackLibrary,feedbackDeviceId,await getAdministratorWhatsAppNumber(context));
+        if(quizRows[0].access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return privateQuizDenied(quizRows[0],await getAdministratorWhatsAppNumber(context));
+        const restrictedFeedbackLibrary=await privateLibraryForQuiz(context,quizId,request);
+        if(restrictedFeedbackLibrary)return privateLibraryDenied(restrictedFeedbackLibrary,await getAdministratorWhatsAppNumber(context));
       }
       const categoryMap = { general:'General feedback', question_issue:'Question or answer issue', technical:'Technical problem', timing:'Timing or submission issue', accessibility:'Accessibility or readability', complaint:'Complaint', suggestion:'Suggestion' };
       const category = cleanText(body.category).toLowerCase();
@@ -2469,11 +3514,13 @@ async function handler(context) {
       const biltzAccess=await validateBiltzQuizAccess(context,{quizId,challengeSlug:cleanText(url.searchParams.get('biltz')),deviceId,attemptId:cleanText(url.searchParams.get('attemptId'))});
       if(!biltzAccess.ok)return bad(biltzAccess.message,biltzAccess.status);
       if(!biltzAccess.challenge){
+        const studentGate = await checkStudentQuizAccess(context, request, quizId);
+        if (!studentGate.ok) return json({ error: studentGate.message, studentAccountRequired: !!studentGate.studentAccountRequired }, studentGate.status);
         if(cbtSchedulePhase(normalizeSettings(quizRows[0].settings))==='upcoming')return bad('The CBT questions are not available before the scheduled opening time.',409);
-        if(quizRows[0].access_mode==='private'&&!(await isDeviceAuthorizedForQuiz(context,quizId,deviceId)))return privateQuizDenied(quizRows[0],deviceId,await getAdministratorWhatsAppNumber(context));
-        const restrictedLibrary=await privateLibraryForQuiz(context,quizId,deviceId);
-        if(restrictedLibrary)return privateLibraryDenied(restrictedLibrary,deviceId,await getAdministratorWhatsAppNumber(context));
-        const paywall=await paidQuizGate(context,quizRows[0],deviceId);if(paywall)return paywall;
+        if(quizRows[0].access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return privateQuizDenied(quizRows[0],await getAdministratorWhatsAppNumber(context));
+        const restrictedLibrary=await privateLibraryForQuiz(context,quizId,request);
+        if(restrictedLibrary)return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
+        const paywall=await (await isPaidQuizAuthorized(context,quizRows[0],request) ? null : privateQuizDenied(quizRows[0], await getAdministratorWhatsAppNumber(context)));if(paywall)return paywall;
       }
       const rows = await sb(context, 'questions', { query: `select=id,image_data&quiz_id=eq.${enc(quizId)}&id=eq.${enc(questionId)}&limit=1` });
       if (!rows.length) return bad('Question not found.', 404);
@@ -2492,10 +3539,10 @@ async function handler(context) {
       if(String(attempts[0].device_id)!==String(deviceIdForRequest(request,body)))return bad('Study session belongs to a different device.',403);
       const quizRows=await sb(context,'quizzes',{query:`select=id,settings,access_mode&status=eq.published&id=eq.${enc(quizId)}&limit=1`});
       if(!quizRows.length||normalizeSettings(quizRows[0].settings).assessmentMode!=='study')return bad('Immediate feedback is unavailable for this assessment.',403);
-      if(quizRows[0].access_mode==='private'&&!(await isDeviceAuthorizedForQuiz(context,quizId,attempts[0].device_id)))return bad('Access to this CBT has been revoked.',403);
-      const restrictedLibrary=await privateLibraryForQuiz(context,quizId,attempts[0].device_id);
+      if(quizRows[0].access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return bad('Access to this CBT has been revoked.',403);
+      const restrictedLibrary=await privateLibraryForQuiz(context,quizId,request);
       if(restrictedLibrary)return bad('Access to this CBT Library has been revoked.',403);
-      if(!(await isPaidQuizAuthorized(context,quizRows[0],attempts[0].device_id)))return bad('Administrator device approval is required for this CBT.',403);
+      if(!(await isPaidQuizAuthorized(context,quizRows[0],request)))return bad('A valid activation code is required for this CBT.',403);
       const questionRows=await sb(context,'questions',{query:`select=id,section_id,answer,explanation&quiz_id=eq.${enc(quizId)}&id=eq.${enc(questionId)}&limit=1`});
       if(!questionsForStoredChoice(questionRows,normalizeSettings(quizRows[0].settings),attempts[0].student_data).length)return bad('This question is not in your selected subjects.',403);
       if(!questionRows.length)return bad('Question not found in this CBT.',404);
@@ -2521,9 +3568,9 @@ async function handler(context) {
       if(attempts.length!==1||attempts[0].status!=='started'||String(attempts[0].device_id)!==String(deviceId))return bad('A current CBT Study Mode session on this device is required.',403);
       const quizzes=await sb(context,'quizzes',{query:`select=id,settings,access_mode&status=eq.published&id=eq.${enc(quizId)}&limit=1`});
       if(quizzes.length!==1||normalizeSettings(quizzes[0].settings).assessmentMode!=='study')return bad('Ask AI is available only in CBT Study Mode.',403);
-      if(quizzes[0].access_mode==='private'&&!(await isDeviceAuthorizedForQuiz(context,quizId,deviceId)))return bad('CBT access has been revoked.',403);
-      if(await privateLibraryForQuiz(context,quizId,deviceId))return bad('CBT Library access has been revoked.',403);
-      if(!(await isPaidQuizAuthorized(context,quizzes[0],deviceId)))return bad('Administrator device approval is required for this CBT.',403);
+      if(quizzes[0].access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return bad('This CBT requires a valid resource activation code.',403);
+      if(await privateLibraryForQuiz(context,quizId,request))return bad('CBT Library access has been revoked.',403);
+      if(!(await isPaidQuizAuthorized(context,quizzes[0],request)))return bad('A valid activation code is required for this CBT.',403);
       const selected=Number(body.selectedAnswer??body.aiSelectedAnswer);
       // The signed token carries the actual submitted choice; the selected
       // answer is not trusted until the server validates the signature.
@@ -2556,6 +3603,8 @@ async function handler(context) {
       const quizRows = await sb(context, 'quizzes', { query: `select=id,slug,title,duration,pass_mark,student_fields,settings,status,access_mode&status=eq.published&id=eq.${enc(quizId)}&limit=1` });
       if (!quizRows.length) return bad('Quiz not found or not published.', 404);
       const quiz = quizRows[0];
+      const studentGate = await checkStudentQuizAccess(context, request, quiz.id);
+      if(!studentGate.ok)return json({error:studentGate.message,studentAccountRequired:!!studentGate.studentAccountRequired},studentGate.status);
       const settings = normalizeSettings(quiz.settings);
       const deviceId = deviceIdForRequest(request,body);
       if (!deviceId) return bad('A device identifier is required to track CBT attempts. Please enable browser storage and try again.', 400);
@@ -2565,10 +3614,10 @@ async function handler(context) {
         const phase=cbtSchedulePhase(settings);
         if(phase==='upcoming')return bad('This CBT has not opened yet. Please wait until its scheduled opening time.',409);
         if(phase==='closed')return bad('This CBT is closed. New attempts are no longer accepted.',409);
-        if(quiz.access_mode==='private'&&!(await isDeviceAuthorizedForQuiz(context,quizId,deviceId)))return privateQuizDenied(quiz,deviceId,await getAdministratorWhatsAppNumber(context));
-        const restrictedLibrary=await privateLibraryForQuiz(context,quizId,deviceId);
-        if(restrictedLibrary)return privateLibraryDenied(restrictedLibrary,deviceId,await getAdministratorWhatsAppNumber(context));
-        const paywall=await paidQuizGate(context,quizRows[0],deviceId);if(paywall)return paywall;
+        if(quiz.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return privateQuizDenied(quiz,await getAdministratorWhatsAppNumber(context));
+        const restrictedLibrary=await privateLibraryForQuiz(context,quizId,request);
+        if(restrictedLibrary)return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
+        const paywall=await (await isPaidQuizAuthorized(context,quizRows[0],request) ? null : privateQuizDenied(quizRows[0], await getAdministratorWhatsAppNumber(context)));if(paywall)return paywall;
       }
       const effectiveDuration=Number(biltzAccess.challenge?.duration_minutes)||Number(quiz.duration);
       if(biltzAccess.challenge){
@@ -2584,7 +3633,7 @@ async function handler(context) {
         if (field.required && !value) return bad(`${field.label} is required.`);
         if (field.key !== 'full_name') studentData[field.key] = value;
       }
-      const studentName = cleanText(supplied.full_name || body.studentName).slice(0, 200) || 'Student';
+      const studentName = cleanText(studentGate.student?.full_name || supplied.full_name || body.studentName).slice(0, 200) || 'Student';
       const allQuestionRows = await sbAll(context, 'questions', `select=id,section_id,marks&quiz_id=eq.${enc(quizId)}&order=position.asc,created_at.asc`, 100, 20000);
       if (!allQuestionRows.length) return bad('Quiz has no questions.', 400);
       const allSectionRows = await sbAll(context, 'quiz_sections', `select=id,title,marks&quiz_id=eq.${enc(quizId)}`, 100, 5000);
@@ -2598,6 +3647,11 @@ async function handler(context) {
       const sectionRowsForStart=settings.subjectChoiceEnabled&&!biltzAccess.challenge?allSectionRows.filter(s=>chosenIds.includes(String(s.id))):allSectionRows;
       if(!questionRows.length)return bad('The selected subjects have no questions.',400);
       const attemptTotal = effectiveQuizTotal(settings, questionRows, sectionRowsForStart);
+      if(studentGate.student && studentGate.access?.max_attempts){
+        const studentHistory=await sb(context,'attempts',{query:`select=id,status,started_at&quiz_id=eq.${enc(quizId)}&student_id=eq.${enc(studentGate.student.id)}&status=in.(started,submitted)&limit=101`});
+        const activeStudentAttempts=studentHistory.filter(row=>row.status==='submitted'||(row.status==='started'&&(Date.now()-(Date.parse(row.started_at)||0))<Math.max(60,Number(effectiveDuration)||1)*60000+5*60000));
+        if(activeStudentAttempts.length>=Number(studentGate.access.max_attempts))return bad(`Your student account has reached the maximum of ${Number(studentGate.access.max_attempts)} attempt(s) for this assessment.`,409);
+      }
 
       // The maximum-attempts setting is the only attempt restriction. It is evaluated
       // per CBT and per device, so changing one CBT's setting does not affect another.
@@ -2629,7 +3683,7 @@ async function handler(context) {
         try {
           created = await sb(context, 'attempts', {
             method: 'POST', query: 'select=id,started_at,attempt_no,result_token',
-            body: { quiz_id: quizId, device_id: deviceId, attempt_no: nextAttemptNo, result_token: randomToken(36), student_name: studentName, student_data: studentData, score: 0, total: attemptTotal, percent: 0, pass_mark: quiz.pass_mark, time_used: 0, auto_submitted: false, violations: 0, status: 'started', started_at: new Date().toISOString() },
+            body: { quiz_id: quizId, device_id: deviceId, student_id: studentGate.student?.id || null, attempt_no: nextAttemptNo, result_token: randomToken(36), student_name: studentName, student_data: studentData, score: 0, total: attemptTotal, percent: 0, pass_mark: quiz.pass_mark, time_used: 0, auto_submitted: false, violations: 0, status: 'started', started_at: new Date().toISOString() },
             headers: { prefer: 'return=representation' }
           });
           break;
@@ -2673,7 +3727,7 @@ async function handler(context) {
       const quizId = cleanText(body.quizId);
       if (!attemptId || !quizId) return bad('Attempt and quiz identifiers are required.');
       if (!(await verifyAttemptToken(context, body.attemptToken, attemptId, quizId))) return bad('This CBT session is invalid or has expired. Please restart the test.', 401);
-      const attemptRows = await sb(context, 'attempts', { query: `select=id,quiz_id,device_id,attempt_no,result_token,student_name,student_data,score,total,percent,pass_mark,time_used,auto_submitted,violations,status,started_at,submitted_at&id=eq.${enc(attemptId)}&quiz_id=eq.${enc(quizId)}&limit=1` });
+      const attemptRows = await sb(context, 'attempts', { query: `select=id,quiz_id,device_id,student_id,attempt_no,result_token,student_name,student_data,score,total,percent,pass_mark,time_used,auto_submitted,violations,status,started_at,submitted_at&id=eq.${enc(attemptId)}&quiz_id=eq.${enc(quizId)}&limit=1` });
       if (!attemptRows.length) return bad('Attempt not found.', 404);
       const existingAttempt = attemptRows[0];
       if (existingAttempt.status === 'removed') return bad('This attempt has been removed from the leaderboard.', 409);
@@ -2681,8 +3735,15 @@ async function handler(context) {
       const quizRows = await sb(context, 'quizzes', { query: `select=id,slug,title,settings,pass_mark,duration,status,access_mode&status=eq.published&id=eq.${enc(quizId)}&limit=1` });
       if (!quizRows.length) return bad('Quiz not found.', 404);
       const quiz = quizRows[0];
+      const submitter = await studentSessionForRequest(context, request);
+      if(existingAttempt.student_id && String(existingAttempt.student_id)!==String(submitter?.id||''))return bad('This attempt belongs to a different student account. Sign in with the account that started it.',403);
       const settingsForScoring = normalizeSettings(quiz.settings);
       const submissionDeviceId = deviceIdForRequest(request, body);
+      // The signed attempt token is a bearer credential. Bind it to the browser
+      // that started the attempt as an additional safeguard against a copied
+      // token being submitted from another device. Keep legacy rows without a
+      // stored device ID compatible.
+      if (existingAttempt.device_id && String(existingAttempt.device_id) !== String(submissionDeviceId)) return bad('This attempt belongs to a different browser. Continue on the device where you started the CBT.', 403);
       const biltzAccess=await validateBiltzQuizAccess(context,{quizId,challengeSlug:cleanText(body.challengeSlug),deviceId:submissionDeviceId,attemptId});
       if(!biltzAccess.ok)return bad(biltzAccess.message,biltzAccess.status);
       if (biltzAccess.challenge) {
@@ -2691,10 +3752,10 @@ async function handler(context) {
         settingsForScoring.maxAttempts = Number(biltzAccess.challenge.attempt_limit) || 1;
       }
       if(!biltzAccess.challenge){
-        if(quiz.access_mode==='private'&&!(await isDeviceAuthorizedForQuiz(context,quizId,submissionDeviceId)))return privateQuizDenied(quiz,submissionDeviceId,await getAdministratorWhatsAppNumber(context));
-        const restrictedLibrary = await privateLibraryForQuiz(context, quizId, submissionDeviceId);
-        if (restrictedLibrary) return privateLibraryDenied(restrictedLibrary, submissionDeviceId, await getAdministratorWhatsAppNumber(context));
-        const paywall=await paidQuizGate(context,quiz,submissionDeviceId);if(paywall)return paywall;
+        if(quiz.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return privateQuizDenied(quiz,await getAdministratorWhatsAppNumber(context));
+        const restrictedLibrary = await privateLibraryForQuiz(context,quizId,request);
+        if (restrictedLibrary) return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
+        const paywall=await (await isPaidQuizAuthorized(context,quiz,request) ? null : privateQuizDenied(quiz, await getAdministratorWhatsAppNumber(context)));if(paywall)return paywall;
       }
 
       // Network-safe idempotency: a submit request can reach Supabase, commit,
@@ -2883,10 +3944,12 @@ async function handler(context) {
       const biltzAccess=await validateBiltzQuizAccess(context,{quizId,challengeSlug:cleanText(url.searchParams.get('biltz')),deviceId});
       if(!biltzAccess.ok)return bad(biltzAccess.message,biltzAccess.status);
       if(!biltzAccess.challenge){
-        if(quizzes[0].access_mode==='private'&&!(await isDeviceAuthorizedForQuiz(context,quizId,deviceId)))return privateQuizDenied(quizzes[0],deviceId,await getAdministratorWhatsAppNumber(context));
-        const restrictedLibrary = await privateLibraryForQuiz(context, quizId, deviceId);
-        if (restrictedLibrary) return privateLibraryDenied(restrictedLibrary, deviceId, await getAdministratorWhatsAppNumber(context));
-        const paywall=await paidQuizGate(context,quizzes[0],deviceId);if(paywall)return paywall;
+        const studentGate = await checkStudentQuizAccess(context, request, quizId);
+        if (!studentGate.ok) return json({ error: studentGate.message, studentAccountRequired: !!studentGate.studentAccountRequired }, studentGate.status);
+        if(quizzes[0].access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return privateQuizDenied(quizzes[0],await getAdministratorWhatsAppNumber(context));
+        const restrictedLibrary = await privateLibraryForQuiz(context,quizId,request);
+        if (restrictedLibrary) return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
+        const paywall=await (await isPaidQuizAuthorized(context,quizzes[0],request) ? null : privateQuizDenied(quizzes[0], await getAdministratorWhatsAppNumber(context)));if(paywall)return paywall;
       }
       if (biltzAccess.challenge) {
         const challenge = biltzAccess.challenge;
@@ -2933,7 +3996,7 @@ async function handler(context) {
       let linkedBiltzParticipant = null;
 
       if (resultToken) {
-        const tokenAttempts = await sb(context, 'attempts', { query: `select=id,quiz_id,device_id,attempt_no,result_token,student_name,student_data,score,total,percent,pass_mark,time_used,auto_submitted,violations,status,started_at,submitted_at&result_token=eq.${enc(resultToken)}&status=eq.submitted&limit=1` });
+        const tokenAttempts = await sb(context, 'attempts', { query: `select=id,quiz_id,device_id,student_id,attempt_no,result_token,student_name,student_data,score,total,percent,pass_mark,time_used,auto_submitted,violations,status,started_at,submitted_at&result_token=eq.${enc(resultToken)}&status=eq.submitted&limit=1` });
         if (!tokenAttempts.length) return bad('Personal result link is invalid or has expired.', 404);
         tokenAttempt = tokenAttempts[0];
         const mappedLinks = await sb(context, 'brainz_biltz_attempts', { query: `select=id,challenge_id,participant_id,attempt_id,device_id&attempt_id=eq.${enc(tokenAttempt.id)}&limit=1` });
@@ -2960,14 +4023,19 @@ async function handler(context) {
       // For a Brainz Biltz attempt, access and release are controlled by the challenge,
       // not by the underlying CBT's ordinary public result/leaderboard settings.
       if (!linkedBiltzChallenge) {
-        // Personal result tokens for ordinary CBTs must obey the same challenge-only
-        // gate as shared result slugs; a token cannot bypass Brainz Biltz entry rules.
+        // Shared result slugs and personal tokens must obey account-based access
+        // controls as well as legacy device/library restrictions. When a submitted
+        // attempt belongs to a student account, its personal token is bound to that
+        // same signed-in account rather than being a transferable bearer link.
+        const studentGate = await checkStudentQuizAccess(context, request, quiz.id);
+        if (!studentGate.ok) return json({ error: studentGate.message, studentAccountRequired: !!studentGate.studentAccountRequired }, studentGate.status);
+        if (tokenAttempt?.student_id && String(studentGate.student?.id || '') !== String(tokenAttempt.student_id)) return bad('This personal result belongs to a different student account. Sign in with the account that completed the CBT.', 403);
         const biltzGate = await validateBiltzQuizAccess(context, { quizId: quiz.id, deviceId });
         if (!biltzGate.ok) return bad(biltzGate.message, biltzGate.status);
-        if (quiz.access_mode === 'private' && !(await isDeviceAuthorizedForQuiz(context, quiz.id, deviceId))) return privateQuizDenied(quiz, deviceId, await getAdministratorWhatsAppNumber(context));
-        const restrictedLibrary = await privateLibraryForQuiz(context, quiz.id, deviceId);
-        if (restrictedLibrary) return privateLibraryDenied(restrictedLibrary, deviceId, await getAdministratorWhatsAppNumber(context));
-        const paywall=await paidQuizGate(context,quiz,deviceId);if(paywall)return paywall;
+        if (quiz.access_mode === 'private' && !(await isResourceActivationCodeValid(context,'quiz',quiz.id,request))) return privateQuizDenied(quiz,await getAdministratorWhatsAppNumber(context));
+        const restrictedLibrary = await privateLibraryForQuiz(context,quiz.id,request);
+        if (restrictedLibrary) return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
+        const paywall=await (await isPaidQuizAuthorized(context,quiz,request) ? null : privateQuizDenied(quiz, await getAdministratorWhatsAppNumber(context)));if(paywall)return paywall;
         if (!quiz.result_released) return bad('Results have not been released yet.', 403);
       } else {
         const challenge = linkedBiltzChallenge;
@@ -3075,7 +4143,85 @@ async function handler(context) {
       return json({ result });
     }
 
+    if (action === 'resource-activate' && request.method === 'POST') {
+      const kind=cleanText(body.kind),slug=cleanText(body.slug),code=cleanText(body.code).toUpperCase().replace(/\s+/g,'');
+      if(!['quiz','library','pool'].includes(kind)||!slug)return bad('Choose a valid resource to activate.');
+      if(!/^GB-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code))return bad('Enter a valid Gifted Brainz activation code.');
+      const source={quiz:{table:'quizzes',select:'id,slug,title,access_mode,settings,status'},library:{table:'cbt_libraries',select:'id,slug,name,access_mode'},pool:{table:'question_pools',select:'id,slug,name,access_mode'}}[kind];
+      const rows=await sb(context,source.table,{query:`select=${source.select}&slug=eq.${enc(slug)}${kind==='quiz'?'&status=eq.published':''}&limit=1`});
+      if(!rows?.length)return bad('The requested resource could not be found.',404);
+      const resource=rows[0],requires=resource.access_mode==='private'||(kind==='quiz'&&resource.settings?.paidAccess===true);
+      if(!requires)return json({ok:true,alreadyPublic:true,message:'This resource is public; no activation is required.'});
+      const hash=await sha256Hex(code);
+      const found=await sb(context,'gb_resource_activation_codes',{query:`select=id,expires_at&resource_type=eq.${enc(kind)}&resource_id=eq.${enc(resource.id)}&code_hash=eq.${enc(hash)}&is_active=eq.true&limit=1`});
+      const row=found?.[0];
+      if(!row)return bad('The activation code is incorrect, revoked or was not issued for this resource.',403);
+      if(row.expires_at&&Date.parse(row.expires_at)<=Date.now())return bad('This activation code has expired. Contact Gifted Brainz for a new code.',403);
+      await sb(context,'gb_resource_activation_codes',{method:'PATCH',query:`id=eq.${enc(row.id)}`,body:{last_used_at:new Date().toISOString(),updated_at:new Date().toISOString()},headers:{prefer:'return=minimal'}});
+      return json({ok:true,kind,slug:resource.slug,name:resource.title||resource.name||'',message:'Activation successful. This code can also be used on your other devices.'});
+    }
+
+    if (action === 'resource-access-status' && request.method === 'GET') {
+      const kind=cleanText(url.searchParams.get('kind')),slug=cleanText(url.searchParams.get('slug'));
+      if(!['quiz','library','pool'].includes(kind)||!slug)return bad('A valid resource is required.',400);
+      const source={quiz:{table:'quizzes',select:'id,slug,access_mode,settings,status'},library:{table:'cbt_libraries',select:'id,slug,access_mode'},pool:{table:'question_pools',select:'id,slug,access_mode'}}[kind];
+      const rows=await sb(context,source.table,{query:`select=${source.select}&slug=eq.${enc(slug)}${kind==='quiz'?'&status=eq.published':''}&limit=1`});
+      if(!rows?.length)return bad('Resource not found.',404);
+      const r=rows[0],required=r.access_mode==='private'||(kind==='quiz'&&r.settings?.paidAccess===true);
+      return json({ok:true,authorized:!required||await isResourceActivationCodeValid(context,kind,r.id,request)});
+    }
+
     if (!await isAdmin(context, request)) return bad('Admin authentication required.', 401);
+
+    if (action === 'resource-activation-code-list' && request.method === 'GET') {
+      const kind=cleanText(url.searchParams.get('kind')),resourceId=cleanText(url.searchParams.get('resourceId'));
+      if(!['quiz','library','pool'].includes(kind)||!isUuid(resourceId))return bad('Choose a valid resource.');
+      const rows=await sb(context,'gb_resource_activation_codes',{query:`select=id,code_hint,is_active,expires_at,last_used_at,created_at&resource_type=eq.${enc(kind)}&resource_id=eq.${enc(resourceId)}&order=created_at.desc&limit=100`});
+      return json({codes:rows||[]});
+    }
+    if (action === 'resource-activation-code-create' && request.method === 'POST') {
+      const kind=cleanText(body.kind),resourceId=cleanText(body.resourceId);
+      if(!['quiz','library','pool'].includes(kind)||!isUuid(resourceId))return bad('Choose a valid resource.');
+      const source={quiz:{table:'quizzes',select:'id,title,access_mode,settings'},library:{table:'cbt_libraries',select:'id,name,access_mode'},pool:{table:'question_pools',select:'id,name,access_mode'}}[kind];
+      const rows=await sb(context,source.table,{query:`select=${source.select}&id=eq.${enc(resourceId)}&limit=1`});
+      if(!rows?.length)return bad('Resource not found.',404);
+      const resource=rows[0];if(resource.access_mode!=='private'&&!(kind==='quiz'&&resource.settings?.paidAccess===true))return bad('Set this resource to Private before creating an activation code.');
+      const days=Number(body.expiresInDays??30);if(![0,7,30,90,365].includes(days))return bad('Choose a supported expiry period.');
+      const code=`GB-${generatedActivationCode()}`;const expiresAt=days?new Date(Date.now()+days*86400000).toISOString():null;
+      const created=await sb(context,'gb_resource_activation_codes',{method:'POST',query:'select=id,code_hint,is_active,expires_at,created_at',body:{resource_type:kind,resource_id:resourceId,code_hash:await sha256Hex(code),code_hint:code.slice(-4),is_active:true,expires_at:expiresAt},headers:{prefer:'return=representation'}});
+      if(!created?.length)return bad('The activation code could not be saved. Please try again.',500);
+      return json({ok:true,code,record:created[0],resourceName:resource.title||resource.name||'',message:'Code created. Copy it now; the full code is shown only once.'});
+    }
+    if (action === 'resource-activation-code-revoke' && request.method === 'POST') {
+      const id=cleanText(body.id);if(!isUuid(id))return bad('Valid activation-code record is required.');
+      const rows=await sb(context,'gb_resource_activation_codes',{method:'PATCH',query:`id=eq.${enc(id)}&select=id`,body:{is_active:false,updated_at:new Date().toISOString()},headers:{prefer:'return=representation'}});
+      if(!rows?.length)return bad('Activation code not found.',404);
+      return json({ok:true});
+    }
+    if (action === 'resource-activation-code-revoke-all' && request.method === 'POST') {
+      const kind=cleanText(body.kind),resourceId=cleanText(body.resourceId);
+      if(!['quiz','library','pool'].includes(kind)||!isUuid(resourceId))return bad('Choose a valid resource.');
+      await sb(context,'gb_resource_activation_codes',{method:'PATCH',query:`resource_type=eq.${enc(kind)}&resource_id=eq.${enc(resourceId)}&is_active=eq.true`,body:{is_active:false,updated_at:new Date().toISOString()},headers:{prefer:'return=minimal'}});
+      return json({ok:true});
+    }
+
+    if (action === 'portal-config' && request.method === 'GET') {
+      const rows = await sb(context, 'app_settings', { query: 'select=key,value&key=eq.portal_config&limit=1' });
+      return json({ config: normalizePortalConfig(rows?.[0]?.value) });
+    }
+    if (action === 'portal-config-save' && request.method === 'PUT') {
+      const config = normalizePortalConfig(body.config);
+      if (!config.exams.length && !config.programmes.length) return bad('Add at least one examination category or Academy programme before saving.');
+      for (const item of [...config.exams, ...config.programmes]) {
+        if (!item.name) return bad('Every examination and programme must have a name.');
+      }
+      const total = JSON.stringify(config).length;
+      if (total > 950000) return bad('The portal catalogue is too large. Reduce or resize the uploaded images before saving.', 413);
+      const now = new Date().toISOString();
+      const rows = await sb(context, 'app_settings', { method: 'POST', query: 'on_conflict=key&select=key,value', body: { key:'portal_config', value:JSON.stringify(config), updated_at:now }, headers: { prefer:'resolution=merge-duplicates,return=representation' } });
+      if (!rows?.length) return bad('The portal catalogue could not be saved.', 500);
+      return json({ ok:true, config });
+    }
 
     // Challenge editing, media upload, manual review and AI grading require an admin session.
     if (action.startsWith('challenge-')) return await handleDailyChallengeAdmin(context, request, url, action, body);
@@ -3103,59 +4249,11 @@ async function handler(context) {
     }
 
 
-    if(action==='admin-device-grant' && request.method==='POST'){
-      const kind=cleanText(body.kind),id=cleanText(body.id),deviceId=cleanText(body.deviceId).slice(0,200);
-      const kinds={quiz:{table:'quizzes',target:'quiz_device_access',key:'quiz_id'},library:{table:'cbt_libraries',target:'cbt_library_device_access',key:'library_id'},pool:{table:'question_pools',target:'pool_device_access',key:'pool_id'}};
-      if(!Object.hasOwn(kinds,kind)||!isUuid(id)||deviceId.length<8)return bad('Select a valid item and enter its device ID.');
-      const config=kinds[kind],target=await sb(context,config.table,{query:`select=id,access_mode${kind==='quiz'?',settings':''}&id=eq.${enc(id)}&limit=1`});
-      if(!target.length)return bad('Resource not found.',404);
-      if(target[0].access_mode!=='private' && !(kind==='quiz'&&target[0].settings?.paidAccess===true))return bad('Set this resource to Private or, for a CBT, Paid before approving devices.');
-      const now=new Date().toISOString();
-      const row={device_id:deviceId,is_active:true,activation_code_hash:null,activation_expires_at:null,activated_at:now,updated_at:now,student_name:cleanText(body.studentName).slice(0,100)||null};
-      row[config.key]=id;
-      const granted=await sb(context,config.target,{method:'POST',query:`on_conflict=${config.key},device_id&select=id,device_id,is_active`,body:row,headers:{prefer:'resolution=merge-duplicates,return=representation'}});
-      if(!granted?.length)return bad('Device approval could not be saved.',500);
-      return json({ok:true,deviceId,message:'Device approved. The student can open the resource on this browser without an activation code.'});
-    }
-
-    if (action === 'quiz-device-code' && request.method === 'POST') {
-      const quizId=cleanText(body.quizId);
-      const deviceId=cleanText(body.deviceId).slice(0,200);
-      if(!isUuid(quizId))return bad('Valid quiz id is required.');
-      if(deviceId.length<8)return bad('Enter a valid device ID.');
-      const quizRows=await sb(context,'quizzes',{query:`select=id,slug,title,access_mode&id=eq.${enc(quizId)}&limit=1`});
-      if(!quizRows.length)return bad('Quiz not found.',404);
-      if(quizRows[0].access_mode!=='private')return bad('Change this quiz to Private before generating device activation codes.');
-      const activationCode=generatedActivationCode();
-      const activationCodeHash=await sha256Hex(activationCode);
-      const now=new Date();
-      const expiresAt=new Date(now.getTime()+7*24*60*60*1000).toISOString();
-      const saved=await sb(context,'quiz_device_access',{method:'POST',query:'on_conflict=quiz_id,device_id&select=id,device_id,is_active,activation_expires_at',body:{quiz_id:quizId,device_id:deviceId,activation_code_hash:activationCodeHash,activation_expires_at:expiresAt,is_active:false,activated_at:null,updated_at:now.toISOString()},headers:{prefer:'resolution=merge-duplicates,return=representation'}});
-      if(!saved?.length)return bad('The activation code could not be registered. Please try again.',500);
-      return json({ok:true,activationCode,deviceId,expiresAt,quizName:quizRows[0].title,message:'Activation code generated. It expires in seven days and is valid only for this device and quiz.'});
-    }
-
-    if (action === 'quiz-device-list' && request.method === 'GET') {
-      const quizId=cleanText(url.searchParams.get('quizId'));
-      if(!isUuid(quizId))return bad('Valid quiz id is required.');
-      const devices=await sbAll(context,'quiz_device_access',`select=id,device_id,student_name,activated_at&quiz_id=eq.${enc(quizId)}&is_active=eq.true&order=activated_at.desc`,200,2000);
-      return json({devices});
-    }
-
-    if (action === 'quiz-device-deactivate' && request.method === 'POST') {
-      const id=cleanText(body.id);
-      if(!isUuid(id))return bad('Valid device record id is required.');
-      await sb(context,'quiz_device_access',{method:'DELETE',query:`id=eq.${enc(id)}`});
-      return json({ok:true});
-    }
-
-    if (action === 'quiz-device-clear' && request.method === 'POST') {
-      const quizId=cleanText(body.quizId);
-      if(!isUuid(quizId))return bad('Valid quiz id is required.');
-      await sb(context,'quiz_device_access',{method:'DELETE',query:`quiz_id=eq.${enc(quizId)}&is_active=eq.true`});
-      return json({ok:true});
-    }
-
+    
+    
+    
+    
+    
     if (action === 'bootstrap' && request.method === 'GET') {
       const warnings = [];
       const read = async (label, task, fallback = []) => {
@@ -3189,7 +4287,7 @@ async function handler(context) {
         'select=id,library_id,quiz_id,position,created_at&order=position.asc,created_at.asc', 500, 20000), []);
       const pools = await read('Question Pools', () => sbAll(context, 'question_pools',
         'select=id,slug,name,description,access_mode,created_at,updated_at&order=name.asc,created_at.asc', 500, 5000), []);
-      const appSettingRows = await read('Platform settings', () => sb(context, 'app_settings', { query: 'select=key,value&key=in.(administrator_whatsapp,eduspace_link)' }), []);
+      const appSettingRows = await read('Platform settings', () => sb(context, 'app_settings', { query: 'select=key,value&key=in.(administrator_whatsapp,eduspace_link,portal_config)' }), []);
       const poolTopics = await read('Question Pool topics', () => sbAll(context, 'pool_topics',
         'select=id,pool_id,name,position,created_at&order=pool_id.asc,position.asc,created_at.asc', 500, 20000), []);
       const poolQuestionTopics = await read('Question Pool question counts', () => sbAll(context, 'questions',
@@ -3221,7 +4319,7 @@ async function handler(context) {
       const topicsByPool=new Map();
       for(const t of poolTopics){if(!topicsByPool.has(t.pool_id))topicsByPool.set(t.pool_id,[]);topicsByPool.get(t.pool_id).push({...t,questionCount:topicCounts.get(String(t.id))||0});}
       const poolBundles=pools.map(pool=>({...pool,topics:topicsByPool.get(pool.id)||[],link:pool.slug}));
-      return json({ quizzes: bundles, questions: questionBank, attempts, libraries: libraryBundles, pools: poolBundles, settings: { administratorWhatsAppNumber: normalizeWhatsAppNumber(appSettingRows.find(x=>x.key==='administrator_whatsapp')?.value || ''), eduSpaceLink:appSettingRows.find(x=>x.key==='eduspace_link')?.value||'' }, warnings, degraded, build: 'v51.14.0-responsive-subject-choice-weak-areas-20261126' });
+      return json({ quizzes: bundles, questions: questionBank, attempts, libraries: libraryBundles, pools: poolBundles, settings: { administratorWhatsAppNumber: normalizeWhatsAppNumber(appSettingRows.find(x=>x.key==='administrator_whatsapp')?.value || ''), eduSpaceLink:appSettingRows.find(x=>x.key==='eduspace_link')?.value||'', portalConfig:normalizePortalConfig(appSettingRows.find(x=>x.key==='portal_config')?.value) }, warnings, degraded, build: 'v58.0.0-offline-activation-cross-device-20261211' });
     }
 
     if (action === 'quiz-create' && request.method === 'POST') {
@@ -3640,48 +4738,10 @@ async function handler(context) {
       return json({library:updated[0]});
     }
 
-    if (action === 'library-device-code' && request.method === 'POST') {
-      const libraryId=cleanText(body.libraryId);
-      const deviceId=cleanText(body.deviceId).slice(0,200);
-      if(!isUuid(libraryId))return bad('Valid library id is required.');
-      if(deviceId.length<8)return bad('Enter a valid device ID.');
-      const libraryRows=await sb(context,'cbt_libraries',{query:`select=id,slug,name,access_mode&id=eq.${enc(libraryId)}&limit=1`});
-      if(!libraryRows.length)return bad('CBT Library not found.',404);
-      if(libraryRows[0].access_mode!=='private')return bad('Change this library to Private before generating device activation codes.');
-      const activationCode=generatedActivationCode();
-      const activationCodeHash=await sha256Hex(activationCode);
-      const now=new Date();
-      const expiresAt=new Date(now.getTime()+7*24*60*60*1000).toISOString();
-      const saved=await sb(context,'cbt_library_device_access',{
-        method:'POST',query:'on_conflict=library_id,device_id&select=id,device_id,is_active,activation_expires_at',
-        body:{library_id:libraryId,device_id:deviceId,activation_code_hash:activationCodeHash,activation_expires_at:expiresAt,is_active:false,activated_at:null,updated_at:now.toISOString()},
-        headers:{prefer:'resolution=merge-duplicates,return=representation'}
-      });
-      if(!saved?.length)return bad('The activation code could not be registered. Please try again.',500);
-      return json({ok:true,activationCode,deviceId,expiresAt,libraryName:libraryRows[0].name,message:'Activation code generated. It expires in seven days and is valid only for the registered device.'});
-    }
-
-    if (action === 'library-device-list' && request.method === 'GET') {
-      const libraryId=cleanText(url.searchParams.get('libraryId'));
-      if(!isUuid(libraryId))return bad('Valid library id is required.');
-      const devices=await sbAll(context,'cbt_library_device_access',`select=id,device_id,student_name,activated_at&library_id=eq.${enc(libraryId)}&is_active=eq.true&order=activated_at.desc`,200,2000);
-      return json({devices});
-    }
-
-    if (action === 'library-device-deactivate' && request.method === 'POST') {
-      const id=cleanText(body.id);
-      if(!isUuid(id))return bad('Valid device record id is required.');
-      await sb(context,'cbt_library_device_access',{method:'DELETE',query:`id=eq.${enc(id)}`});
-      return json({ok:true});
-    }
-
-    if (action === 'library-device-clear' && request.method === 'POST') {
-      const libraryId=cleanText(body.libraryId);
-      if(!isUuid(libraryId))return bad('Valid library id is required.');
-      await sb(context,'cbt_library_device_access',{method:'DELETE',query:`library_id=eq.${enc(libraryId)}&is_active=eq.true`});
-      return json({ok:true});
-    }
-
+    
+    
+    
+    
     if (action === 'library-sync' && request.method === 'POST') {
       const libraryId=cleanText(body.libraryId);if(!isUuid(libraryId))return bad('Valid library id is required.');
       const libraryRows=await sb(context,'cbt_libraries',{query:`select=id&id=eq.${enc(libraryId)}&limit=1`});if(!libraryRows.length)return bad('CBT Library not found.',404);
@@ -3721,48 +4781,10 @@ async function handler(context) {
       return json({ok:true});
     }
 
-    if (action === 'pool-device-code' && request.method === 'POST') {
-      const poolId=cleanText(body.poolId);
-      const deviceId=cleanText(body.deviceId).slice(0,200);
-      if(!isUuid(poolId))return bad('Valid Question Pool id is required.');
-      if(deviceId.length<8)return bad('Enter a valid device ID.');
-      const poolRows=await sb(context,'question_pools',{query:`select=id,slug,name,access_mode&id=eq.${enc(poolId)}&limit=1`});
-      if(!poolRows.length)return bad('Question Pool not found.',404);
-      if(poolRows[0].access_mode!=='private')return bad('Change this Question Pool to Private before generating device activation codes.');
-      const activationCode=generatedActivationCode();
-      const activationCodeHash=await sha256Hex(activationCode);
-      const now=new Date();
-      const expiresAt=new Date(now.getTime()+7*24*60*60*1000).toISOString();
-      const saved=await sb(context,'pool_device_access',{
-        method:'POST',query:'on_conflict=pool_id,device_id&select=id,device_id,is_active,activation_expires_at',
-        body:{pool_id:poolId,device_id:deviceId,activation_code_hash:activationCodeHash,activation_expires_at:expiresAt,is_active:false,activated_at:null,updated_at:now.toISOString()},
-        headers:{prefer:'resolution=merge-duplicates,return=representation'}
-      });
-      if(!saved?.length)return bad('The activation code could not be registered. Please try again.',500);
-      return json({ok:true,activationCode,deviceId,expiresAt,poolName:poolRows[0].name,message:'Activation code generated. It expires in seven days and is valid only for the registered device.'});
-    }
-
-    if (action === 'pool-device-list' && request.method === 'GET') {
-      const poolId=cleanText(url.searchParams.get('poolId'));
-      if(!isUuid(poolId))return bad('Valid Question Pool id is required.');
-      const devices=await sbAll(context,'pool_device_access',`select=id,device_id,student_name,activated_at&pool_id=eq.${enc(poolId)}&is_active=eq.true&order=activated_at.desc`,200,2000);
-      return json({devices});
-    }
-
-    if (action === 'pool-device-deactivate' && request.method === 'POST') {
-      const id=cleanText(body.id);
-      if(!isUuid(id))return bad('Valid device record id is required.');
-      await sb(context,'pool_device_access',{method:'DELETE',query:`id=eq.${enc(id)}`});
-      return json({ok:true});
-    }
-
-    if (action === 'pool-device-clear' && request.method === 'POST') {
-      const poolId=cleanText(body.poolId);
-      if(!isUuid(poolId))return bad('Valid Question Pool id is required.');
-      await sb(context,'pool_device_access',{method:'DELETE',query:`pool_id=eq.${enc(poolId)}&is_active=eq.true`});
-      return json({ok:true});
-    }
-
+    
+    
+    
+    
     if (action === 'pool-topic-save' && request.method === 'POST') {
       const poolId=cleanText(body.poolId);
       const name=cleanText(body.name);

@@ -1873,7 +1873,12 @@ async function handler(context) {
           const requiredTables = ['quizzes','quiz_sections','passages','questions','attempts','attempt_answers','cbt_libraries','cbt_library_items','gb_resource_activation_codes','app_settings','student_feedback','question_pools','pool_topics','pool_practice_attempts','pool_practice_answers','pool_study_progress','pool_progress','pool_question_exposure','quiz_views','daily_challenges','daily_challenge_submissions','gb_students','gb_student_groups','gb_student_group_members','gb_student_sessions','gb_assessment_access','gb_assessment_assignments','gb_academy_courses','gb_academy_modules','gb_academy_lessons','gb_academy_enrollments','gb_academy_lesson_progress','gb_academy_assignments','gb_academy_submissions','gb_announcements','gb_certificates','gb_portal_threads','gb_portal_messages','gb_subscriptions','gb_payments','gb_plans','gb_plan_entitlements'];
           for (const table of requiredTables) {
             try {
-              const query = table === 'app_settings' ? 'select=key&limit=1' : table === 'attempts' ? 'select=id,student_id&limit=1' : 'select=id&limit=1';
+              // Memberships have a composite primary key (group_id, student_id), not an id column.
+              // Probe their actual key columns so the health check does not report a false schema error.
+              const query = table === 'app_settings' ? 'select=key&limit=1'
+                : table === 'attempts' ? 'select=id,student_id&limit=1'
+                : table === 'gb_student_group_members' ? 'select=group_id,student_id&limit=1'
+                : 'select=id&limit=1';
               await sb(context, table, { query });
             } catch (error) {
               throw new Error(`${table}: ${error?.message || 'table check failed'}`);
@@ -1890,7 +1895,7 @@ async function handler(context) {
       } else {
         databaseError = 'SUPABASE_URL or SUPABASE_SECRET_KEY is missing in EdgeOne.';
       }
-      return json({ ok: databaseOk && aiConfigured, service: 'Gifted Brainz CBT API', build: 'v58.0.0-offline-activation-cross-device-20261211', databaseConfigured, databaseOk, transactionalAdminFunctionsOk, databaseError, aiConfigured, time: new Date().toISOString() });
+      return json({ ok: databaseOk && aiConfigured, service: 'Gifted Brainz CBT API', build: 'v58.0.1-health-check-fix-20261211', databaseConfigured, databaseOk, transactionalAdminFunctionsOk, databaseError, aiConfigured, time: new Date().toISOString() });
     }
 
     if (action === 'portal-public' && request.method === 'GET') {

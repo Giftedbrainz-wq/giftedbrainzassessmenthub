@@ -532,6 +532,11 @@ function loginBlocked(ip, now) {
   if (now - rec.windowStart > LOGIN_WINDOW_MS) return false;
   return rec.count >= LOGIN_MAX_ATTEMPTS;
 }
+function recordLoginFailure(ip, now) {
+ const rec=loginFailures.get(ip);
+ if(!rec||now-rec.windowStart>LOGIN_WINDOW_MS){loginFailures.set(ip,{count:1,windowStart:now,lockedUntil:0});return;}
+ rec.count+=1;if(rec.count>=LOGIN_MAX_ATTEMPTS)rec.lockedUntil=now+LOGIN_LOCK_MS;
+}
 const slugify = value => cleanText(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 55);
 const randomToken = (length = 10) => { const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'; const bytes = new Uint8Array(length); crypto.getRandomValues(bytes); let out = ''; for (let i = 0; i < length; i++) out += alphabet[bytes[i] % alphabet.length]; return out; };
 async function ensureAttemptResultToken(context, attempt){
@@ -2797,6 +2802,36 @@ async function handler(context) {
       }
       return json(await createStudentSession(context, student, now));
     }
+    // Public learner registration. Passwords are PBKDF2-hashed server-side;
+    // only an opaque session token is returned to the browser.
+    if (action === 'student-register' && request.method === 'POST') {
+      const ip = `student-register:${clientIp(request)}`, now = Date.now();
+      if (loginBlocked(ip, now)) return bad('Too many registration attempts. Please try again later.', 429);
+      const fullName = cleanText(body.fullName).replace(/\s+/g, ' ').slice(0, 160);
+      const email = cleanText(body.email).toLowerCase().slice(0, 254);
+      const password = String(body.password || '');
+      if (fullName.length < 2) { recordLoginFailure(ip, now); return bad('Enter your full name.'); }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { recordLoginFailure(ip, now); return bad('Enter a valid email address.'); }
+      if (password.length < 8 || password.length > 128) { recordLoginFailure(ip, now); return bad('Your password must contain between 8 and 128 characters.'); }
+      const existing = await sb(context, 'gb_students', { query: `select=id&email=eq.${enc(email)}&limit=1` });
+      if (existing?.length) { recordLoginFailure(ip, now); return bad('An account with this email already exists. Please sign in or continue with Google.', 409); }
+      const derived = await deriveStudentPassword(password);
+      const newStudent = { student_code: `GB-${randomToken(7).toUpperCase()}`, full_name: fullName, email, phone: '', password_salt: derived.salt, password_hash: derived.hash, status: 'active' };
+      let inserted;
+      try {
+        inserted = await sb(context, 'gb_students', { method: 'POST', query: 'select=id,student_code,full_name,email,phone,status', body: newStudent, headers: { prefer: 'return=representation' } });
+      } catch (error) {
+        if (Number(error?.supabaseStatus || error?.status) === 409 || /23505|duplicate key|unique constraint/i.test(String(error?.responseBody || error?.message || ''))) {
+          recordLoginFailure(ip, now); return bad('An account with this email already exists. Please sign in or continue with Google.', 409);
+        }
+        throw error;
+      }
+      const student=inserted?.[0];
+      if(!student)throw new Error('Your account could not be created. Please try again.');
+      loginFailures.delete(ip);
+      return json(await createStudentSession(context,student,now));
+    }
+
     // Student sign-in and student-facing account dashboard.
     if (action === 'student-login' && request.method === 'POST') {
       const ip = `student:${clientIp(request)}`, now = Date.now();

@@ -66,7 +66,7 @@
       function showBootError() {
         if (window.__gbBooted) return;
         var app = document.getElementById('app');
-        if (app && !app.querySelector('.app-shell') && !app.querySelector('.login-wrap') && !app.querySelector('.student-landing') && !app.querySelector('.cbt-shell') && !app.querySelector('.gb-fullscreen-loading')) {
+        if (app && !app.querySelector('.app-shell') && !app.querySelector('.login-wrap') && !app.querySelector('.gb59-auth-page') && !app.querySelector('.gb-portal') && !app.querySelector('.student-landing') && !app.querySelector('.cbt-shell') && !app.querySelector('.gb-fullscreen-loading')) {
           app.innerHTML = '<div class="startup-fallback startup-error"><strong>Gifted Brainz could not load</strong><span>Please refresh the page. If the problem continues, check the EdgeOne deployment.</span></div>';
         }
       }

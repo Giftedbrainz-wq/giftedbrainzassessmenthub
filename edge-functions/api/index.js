@@ -222,7 +222,7 @@ async function verifyAcademyUser(context, request) {
     }, context);
     const user = result.data;
     if (!user || !user.id || !user.email) return { ok: false, status: 401, error: 'Your student session is invalid. Please sign in again.' };
-    if (user.email_confirmed_at === null && user.confirmed_at === null) {
+    if (!(user.email_confirmed_at || user.confirmed_at)) {
       return { ok: false, status: 403, error: 'Please verify your email address before accessing examinations.' };
     }
     return { ok: true, user: user };

@@ -260,7 +260,7 @@ const api=async(action,{method='GET',query={},body,timeoutMs=0}={})=>{
     }finally{if(timer)clearTimeout(timer);}
     let d={};
     try{d=text?JSON.parse(text):{};}catch{d={error:text?.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim()||`Request failed (${r.status})`};}
-    if(r.status===401&&auth.token&&action!=='login'){storage.remove('gb_admin_token');auth.token='';state.authRecovery=false;render();}
+    if(r.status===401&&auth.token&&(!studentToken||h.authorization===('Bearer '+auth.token))&&action!=='login'){storage.remove('gb_admin_token');auth.token='';state.authRecovery=false;render();}
     if(r.ok)return d;
     lastError=new Error(d.error||`Request failed (${r.status})`);lastError.status=r.status;lastError.payload=d;
     if(safeToRetry&&[408,429,500,502,503,504,520,521,522,524].includes(r.status)&&attempt<maxAttempts){

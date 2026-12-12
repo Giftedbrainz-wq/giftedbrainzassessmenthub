@@ -3252,10 +3252,15 @@ async function handler(context) {
                 ?new Intl.DateTimeFormat('en-GB',{dateStyle:'long',timeZone:'Africa/Lagos'}).format(new Date(value))
                 :'to be confirmed';
               const starts=dateLabel(activationDetails.starts_at),ends=dateLabel(activationDetails.ends_at);
+              const scheduledStart=Date.parse(activationDetails.starts_at||'');
+              const renewalScheduled=Number.isFinite(scheduledStart)&&scheduledStart>Date.now();
+              const activationMessage=renewalScheduled
+                ?'Your renewal for '+programmeName+' has been verified and is scheduled to begin on '+starts+'. Your current access remains active until then.'
+                :'Your payment for '+programmeName+' has been verified. Your programme access is now active.';
               await sendPortalEmail(
                 context,learner.email,'Your Gifted Brainz programme payment has been verified',
-                'Hello '+(learner.full_name||'Student')+',\\n\\nYour payment for '+programmeName+' has been verified. Your programme access is active.\\n\\nAccess begins: '+starts+'\\nAccess ends: '+ends+'\\n\\nSign in to your Gifted Brainz Student Portal to continue learning.\\n\\nGifted Brainz Tutorial',
-                '<p>Hello '+htmlEscape(learner.full_name||'Student')+',</p><p>Your payment for <strong>'+htmlEscape(programmeName)+'</strong> has been verified. Your programme access is now active.</p><p><strong>Access begins:</strong> '+htmlEscape(starts)+'<br><strong>Access ends:</strong> '+htmlEscape(ends)+'</p><p>Sign in to your Gifted Brainz Student Portal to continue learning.</p><p>Gifted Brainz Tutorial</p>'
+                'Hello '+(learner.full_name||'Student')+',\\n\\n'+activationMessage+'\\n\\nAccess begins: '+starts+'\\nAccess ends: '+ends+'\\n\\nSign in to your Gifted Brainz Student Portal to continue learning.\\n\\nGifted Brainz Tutorial',
+                '<p>Hello '+htmlEscape(learner.full_name||'Student')+',</p><p>'+htmlEscape(activationMessage)+'</p><p><strong>Access begins:</strong> '+htmlEscape(starts)+'<br><strong>Access ends:</strong> '+htmlEscape(ends)+'</p><p>Sign in to your Gifted Brainz Student Portal to continue learning.</p><p>Gifted Brainz Tutorial</p>'
               );
             }
           }catch(error){console.error('Programme activation email could not be sent:',error?.message||error);}

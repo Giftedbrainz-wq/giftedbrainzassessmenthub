@@ -134,6 +134,7 @@ html[data-gb-theme="dark"] .gb63-auth-input{background:#fbfcfe!important;color:#
 html[data-gb-theme="dark"] .gb63-auth-secondary{background:#fff!important;color:#245783!important}
 
 /* The previous floating status and extra standalone boot spinner are intentionally not displayed. */
+.gb63-loading-reserved{display:none!important;}
 .gb62-operation-indicator,.gb62-boot-spinner{display:none!important}
 @media(max-width:560px){
   .gb63-loader-card{min-height:320px;padding:31px 20px 26px;border-radius:16px}

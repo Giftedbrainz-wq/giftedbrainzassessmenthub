@@ -2386,61 +2386,120 @@ async function handler(context) {
     if (action === 'student-academy' && request.method === 'GET') {
       const student = await studentSessionForRequest(context, request);
       if (!student) return bad('Your student session has expired. Please sign in again.', 401);
-      const [allStudentEnrollments, paidCourseIds] = await Promise.all([
+
+      const [allStudentEnrollments, paidCourseIds, activeProgrammeIds, programmes, allCourses] = await Promise.all([
         sb(context, 'gb_academy_enrollments', { query: `select=id,course_id,status,enrolled_by,enrolled_at,completed_at&student_id=eq.${enc(student.id)}&order=enrolled_at.desc` }),
-        studentEntitledResourceIds(context, student.id, 'course')
+        studentEntitledResourceIds(context, student.id, 'course'),
+        studentEntitledResourceIds(context, student.id, 'programme'),
+        sbAll(context, 'gb_academy_programmes', 'select=id,name,description,status,access_mode,price_kobo,currency,subscription_days,duration_label,plan_id&status=eq.published', 100, 10000),
+        sbAll(context, 'gb_academy_courses', 'select=id,portal_programme_id,title,description,duration,cover_image_url,enrollment_mode,status,certificate_on_completion,created_at&status=eq.published&order=created_at.desc', 100, 10000)
       ]);
-      const enrollmentByCourse = new Map((allStudentEnrollments || []).map(row => [String(row.course_id), row]));
+
+      const accessibleProgrammes = (programmes||[]).filter(p =>
+        p.access_mode === 'public' || activeProgrammeIds.includes(String(p.id))
+      );
+      const accessibleProgrammeMap = new Map(accessibleProgrammes.map(p=>[String(p.id),p]));
+      const existingEnrollments = new Map((allStudentEnrollments||[]).map(row=>[String(row.course_id),row]));
       for (const courseId of paidCourseIds) {
-        if (enrollmentByCourse.has(courseId)) continue; // A revoked enrolment remains revoked until an administrator restores it.
-        const created = await sb(context, 'gb_academy_enrollments', { method: 'POST', query: 'on_conflict=course_id,student_id&select=id,course_id,status,enrolled_by,enrolled_at,completed_at', body: { course_id: courseId, student_id: student.id, status: 'active', enrolled_by: 'student', enrolled_at: new Date().toISOString(), updated_at: new Date().toISOString() }, headers: { prefer: 'resolution=ignore-duplicates,return=representation' } });
-        if (created?.[0]) enrollmentByCourse.set(courseId, created[0]);
+        if (existingEnrollments.has(courseId)) continue;
+        const created = await sb(context, 'gb_academy_enrollments', {
+          method: 'POST',
+          query: 'on_conflict=course_id,student_id&select=id,course_id,status,enrolled_by,enrolled_at,completed_at',
+          body: { course_id: courseId, student_id: student.id, status: 'active', enrolled_by: 'student', enrolled_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+          headers: { prefer: 'resolution=ignore-duplicates,return=representation' }
+        });
+        if (created?.[0]) existingEnrollments.set(courseId,created[0]);
       }
-      const enrollments = [...enrollmentByCourse.values()].filter(row => ['active','completed'].includes(row.status));
-      const courseIds = [...new Set(enrollments.map(e => String(e.course_id)))];
-      if (!courseIds.length) return json({ courses: [] });
-      const gatedCourses = await sb(context, 'gb_plan_entitlements', { query: `select=resource_id&resource_type=eq.course&resource_id=in.(${courseIds.map(enc).join(',')})` });
-      const gatedCourseIds = new Set((gatedCourses || []).map(row => String(row.resource_id)));
-      const visibleEnrollments = [];
-      for (const enrollment of enrollments || []) {
-        const courseId = String(enrollment.course_id);
-        if (!gatedCourseIds.has(courseId) || enrollment.enrolled_by === 'admin' || await studentHasEntitlement(context, student.id, 'course', courseId)) visibleEnrollments.push(enrollment);
+
+      const legacyEnrolledIds = new Set([...existingEnrollments.values()]
+        .filter(row=>['active','completed'].includes(row.status)).map(row=>String(row.course_id)));
+      const candidateCourses = (allCourses||[]).filter(course => {
+        const programmeId=String(course.portal_programme_id||'');
+        if (programmeId) return accessibleProgrammeMap.has(programmeId);
+        return legacyEnrolledIds.has(String(course.id));
+      });
+      const courseIds = candidateCourses.map(course=>String(course.id));
+      if (!courseIds.length) {
+        return json({courses:[],programmes:accessibleProgrammes.map(p=>({...p,price_ngn:Number(p.price_kobo||0)/100}))});
       }
-      if (!visibleEnrollments.length) return json({ courses: [] });
-      const filter = courseIds.map(enc).join(',');
-      const [courses, progress, assignments] = await Promise.all([
-        sb(context, 'gb_academy_courses', { query: `select=id,portal_programme_id,title,description,duration,cover_image_url,enrollment_mode,status&id=in.(${filter})` }),
+
+      const gatedCourses = await sb(context, 'gb_plan_entitlements', {
+        query: `select=resource_id&resource_type=eq.course&resource_id=in.(${courseIds.map(enc).join(',')})`
+      });
+      const gatedCourseIds = new Set((gatedCourses||[]).map(row=>String(row.resource_id)));
+      const visibleCourses = candidateCourses.filter(course => {
+        const enrollment=existingEnrollments.get(String(course.id));
+        const programmeId=String(course.portal_programme_id||'');
+        // A private programme subscription is the access authority. An old admin
+        // course enrolment must never bypass programme expiry.
+        if (programmeId) {
+          const programme=accessibleProgrammeMap.get(programmeId);
+          if (!programme) return false;
+          if (programme.access_mode==='private'&&!activeProgrammeIds.includes(programmeId)) return false;
+        }
+        if (!gatedCourseIds.has(String(course.id))) return true;
+        return Boolean(enrollment?.enrolled_by==='admin' || paidCourseIds.includes(String(course.id)));
+      });
+      const visibleCourseIds = visibleCourses.map(c=>String(c.id));
+      if (!visibleCourseIds.length) return json({courses:[],programmes:accessibleProgrammes.map(p=>({...p,price_ngn:Number(p.price_kobo||0)/100}))});
+      const filter = visibleCourseIds.map(enc).join(',');
+
+      const [progress, assignments, moduleRows, programmeResourceRows] = await Promise.all([
         sb(context, 'gb_academy_lesson_progress', { query: `select=lesson_id,status,last_position_seconds,completed_at,updated_at&student_id=eq.${enc(student.id)}` }),
-        sbAll(context, 'gb_academy_assignments', `select=id,course_id,module_id,title,instructions,due_at,max_score,status&course_id=in.(${filter})&status=eq.published&order=created_at.asc`, 100, 20000)
+        sbAll(context, 'gb_academy_assignments', `select=id,course_id,module_id,title,instructions,due_at,max_score,status&course_id=in.(${filter})&status=eq.published&order=created_at.asc`, 100, 20000),
+        sbAll(context, 'gb_academy_modules', `select=id,course_id,title,description,sort_order,status,is_completed,completed_at,completed_by&course_id=in.(${filter})&status=eq.published&order=sort_order.asc`, 200, 30000),
+        accessibleProgrammeMap.size ? sbAll(context,'gb_academy_programme_resources',`select=programme_id,subject_course_id,resource_type,resource_id&programme_id=in.(${[...accessibleProgrammeMap.keys()].map(enc).join(',')})`,800,40000) : Promise.resolve([])
       ]);
-      const courseMap = new Map((courses || []).map(c => [String(c.id), c]));
-      const moduleRows = await sbAll(context, 'gb_academy_modules', `select=id,course_id,title,description,sort_order,status&course_id=in.(${filter})&status=eq.published&order=sort_order.asc`, 200, 30000);
-      const moduleIds = moduleRows.map(m => String(m.id));
+      const moduleIds = moduleRows.map(m=>String(m.id));
       const lessonRows = moduleIds.length ? await sbAll(context, 'gb_academy_lessons', `select=id,module_id,title,description,lesson_type,content,media_url,resource_url,duration_minutes,linked_quiz_id,sort_order,status&module_id=in.(${moduleIds.map(enc).join(',')})&status=eq.published&order=sort_order.asc`, 300, 50000) : [];
-      const quizIds = [...new Set(lessonRows.map(l => String(l.linked_quiz_id || '')).filter(Boolean))];
+      const quizIds = [...new Set(lessonRows.map(l=>String(l.linked_quiz_id||'')).filter(Boolean))];
       const quizRows = quizIds.length ? await sb(context, 'quizzes', { query: `select=id,slug,title,status&id=in.(${quizIds.map(enc).join(',')})&status=eq.published` }) : [];
-      const quizMap = new Map((quizRows || []).map(q => [String(q.id), q]));
-      const assignmentIds = (assignments || []).map(a => String(a.id));
+      const quizMap = new Map((quizRows||[]).map(q=>[String(q.id),q]));
+      const assignmentIds = (assignments||[]).map(a=>String(a.id));
       const submissions = assignmentIds.length ? await sb(context, 'gb_academy_submissions', { query: `select=id,assignment_id,status,score,feedback,response_text,submitted_at,graded_at&student_id=eq.${enc(student.id)}&assignment_id=in.(${assignmentIds.map(enc).join(',')})` }) : [];
-      const progressMap = new Map((progress || []).map(p => [String(p.lesson_id), p]));
-      const submissionMap = new Map((submissions || []).map(s => [String(s.assignment_id), s]));
-      const result = visibleEnrollments.map(enrollment => {
-        const course = courseMap.get(String(enrollment.course_id));
-        if (!course || course.status !== 'published') return null;
-        const modules = moduleRows.filter(m => String(m.course_id) === String(course.id)).map(module => ({
+      const progressMap = new Map((progress||[]).map(p=>[String(p.lesson_id),p]));
+      const submissionMap = new Map((submissions||[]).map(row=>[String(row.assignment_id),row]));
+      const resourceRows = programmeResourceRows||[];
+      const poolResourceIds=[...new Set(resourceRows.filter(r=>r.resource_type==='question_pool').map(r=>String(r.resource_id)).filter(isUuid))];
+      const poolRows=poolResourceIds.length ? await sb(context,'question_pools',{query:`select=id,slug,name,description,access_mode&id=in.(${poolResourceIds.map(enc).join(',')})`}) : [];
+      const poolMap=new Map((poolRows||[]).map(pool=>[String(pool.id),pool]));
+
+      const result = visibleCourses.map(course => {
+        const programmeId=String(course.portal_programme_id||'');
+        const programme=programmeId?accessibleProgrammeMap.get(programmeId)||null:null;
+        const enrollment=existingEnrollments.get(String(course.id)) || {
+          id:'programme-access-'+String(course.id),course_id:course.id,student_id:student.id,
+          status:'active',enrolled_by:programme?.access_mode==='private'?'programme-subscription':'public-programme',
+          enrolled_at:null,completed_at:null
+        };
+        const modules = moduleRows.filter(m=>String(m.course_id)===String(course.id)).map(module=>({
           ...module,
-          lessons: lessonRows.filter(l => String(l.module_id) === String(module.id)).map(lesson => ({
+          lessons:lessonRows.filter(l=>String(l.module_id)===String(module.id)).map(lesson=>({
             ...lesson,
-            progress: progressMap.get(String(lesson.id)) || null,
-            linkedQuiz: lesson.linked_quiz_id ? quizMap.get(String(lesson.linked_quiz_id)) || null : null
+            progress:progressMap.get(String(lesson.id))||null,
+            linkedQuiz:lesson.linked_quiz_id?quizMap.get(String(lesson.linked_quiz_id))||null:null
           }))
         }));
-        const courseAssignments = (assignments || []).filter(a => String(a.course_id) === String(course.id)).map(a => ({ ...a, submission: submissionMap.get(String(a.id)) || null }));
-        const totalLessons = modules.reduce((n, m) => n + m.lessons.length, 0);
-        const completedLessons = modules.reduce((n, m) => n + m.lessons.filter(l => l.progress?.status === 'completed').length, 0);
-        return { ...course, enrollment, modules, assignments: courseAssignments, totalLessons, completedLessons, progressPercent: totalLessons ? Math.round(completedLessons / totalLessons * 100) : 0 };
-      }).filter(Boolean);
-      return json({ courses: result });
+        const courseAssignments=(assignments||[]).filter(a=>String(a.course_id)===String(course.id)).map(a=>({...a,submission:submissionMap.get(String(a.id))||null}));
+        const subjectResources=resourceRows.filter(r=>String(r.programme_id)===programmeId&&(!r.subject_course_id||String(r.subject_course_id)===String(course.id))).map(r=>({
+          ...r,
+          questionPool:r.resource_type==='question_pool'?poolMap.get(String(r.resource_id))||null:null
+        }));
+        const totalLessons=modules.reduce((n,m)=>n+m.lessons.length,0);
+        const completedLessons=modules.reduce((n,m)=>n+m.lessons.filter(l=>l.progress?.status==='completed').length,0);
+        const totalTopics=modules.length;
+        const completedTopics=modules.filter(m=>m.is_completed===true).length;
+        return {
+          ...course,programme:programme?{...programme,price_ngn:Number(programme.price_kobo||0)/100}:null,
+          enrollment,modules,assignments:courseAssignments,programmeResources:subjectResources,
+          totalLessons,completedLessons,totalTopics,completedTopics,
+          progressPercent:totalLessons?Math.round(completedLessons/totalLessons*100):0
+        };
+      });
+      return json({
+        courses:result,
+        programmes:accessibleProgrammes.map(p=>({...p,price_ngn:Number(p.price_kobo||0)/100}))
+      });
     }
     if (action === 'student-academy-enrol' && request.method === 'POST') {
       const student = await studentSessionForRequest(context, request);

@@ -617,7 +617,7 @@ async function loadStudentAcademyData(showLoading=true){
 
 // ------------------------- Administrator: Academy LMS management -------------------------
 function academyAdminData(){
-  return state.academyAdminData||{courses:[],modules:[],lessons:[],assignments:[],enrollments:[],submissions:[],students:[],groups:[],memberships:[],quizzes:[],programmes:[],programmeResources:[],pools:[]};
+  return state.academyAdminData||{courses:[],modules:[],lessons:[],assignments:[],enrollments:[],submissions:[],students:[],groups:[],memberships:[],quizzes:[],programmes:[],programmeResources:[],pools:[],libraries:[]};
 }
 function academySelectedProgramme(){
   return (academyAdminData().programmes||[]).find(p=>String(p.id)===String(state.academySelectedProgrammeId))||null;
@@ -739,6 +739,7 @@ function academyAdminPage(){
     '<span class="tag '+(programme.access_mode==='private'?'gold':'green')+'">'+(programme.access_mode==='private'?'Private programme':'Public programme')+'</span>'+
     '<button class="btn btn-ghost" onclick="academyOpenModal(&quot;programme&quot;,&quot;'+escAttr(programme.id)+'&quot;)">Edit programme</button>'+
     '<button class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-resources&quot;)">Assign CBTs / Question Pools / Question Bank</button>'+
+    '<button class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-library-migrate&quot;)">Import CBT Library assessments</button>'+
     (programme.access_mode==='private'?'<button class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-enrolment&quot;)">Enrol by student code</button>':'')+
     '<button class="btn btn-primary" onclick="academyOpenModal(&quot;course&quot;)">＋ Add subject</button>'+
     '<button class="btn btn-ghost danger" onclick="academyDeleteItem(&quot;programme&quot;,&quot;'+escAttr(programme.id)+'&quot;)">Delete programme</button>':'';
@@ -779,6 +780,7 @@ function academyOpenModal(type,id='',moduleId=''){
   const d=academyAdminData(),course=academySelectedCourse(),programme=academySelectedProgramme();let item={};
   if(type==='programme')item=id?d.programmes.find(x=>String(x.id)===String(id))||{}:{name:'',description:'',details:'',image_url:'',status:'draft',access_mode:'public',price_kobo:0,subscription_days:30,duration_label:'',cta_label:'Enrolment information',cta_url:'',outline:[]};
   if(type==='programme-resources')item={programmeId:programme?.id||'',subjectCourseId:course?.id||''};
+  if(type==='programme-library-migrate')item={programmeId:programme?.id||'',subjectCourseId:course?.id||''};
   if(type==='programme-enrolment')item={programmeId:programme?.id||'',planId:programme?.plan_id||''};
   if(type==='course')item=id?d.courses.find(x=>String(x.id)===String(id))||{}:{title:'',description:'',cover_image_url:'',portal_programme_id:programme?.id||'',enrollment_mode:'assigned_only',status:'draft'};
   if(type==='module')item=id?d.modules.find(x=>String(x.id)===String(id))||{}:{course_id:course?.id||'',title:'',description:'',sort_order:(d.modules||[]).filter(m=>String(m.course_id)===String(course?.id)).length+1,status:'published'};
@@ -815,6 +817,17 @@ function academyModalHtml(){
       <div class="field gb-academy-span"><label>Question Pools</label><div class="gb-academy-check-grid">${(d.pools||[]).map(q=>`<label><input type="checkbox" data-programme-resource="question_pool" data-resource-id="${escAttr(q.id)}" ${selected('question_pool',q.id)?'checked':''}><span>${esc(q.name)}</span></label>`).join('')||'<small>No Question Pools available.</small>'}</div></div>
       <div class="field gb-academy-span"><label>Question Bank</label><label class="gb56-check-label"><input type="checkbox" data-programme-resource="question_bank" data-resource-id="all" ${selected('question_bank','all')?'checked':''}> Give this programme access to the Question Bank.</label></div>
       <p class="gb-academy-modal-help">Existing assignments to other subjects remain unchanged.</p>`;
+  }else if(m.type==='programme-library-migrate'){
+    title='Import CBT Library assessments';saveLabel='Import published CBTs';
+    const libraries=d.libraries||[];
+    body='<div class="field"><label>Destination programme</label><strong>'+esc(programme?.name||'')+'</strong></div>'+
+      '<div class="field"><label>Source CBT Library</label><select id="gbAcLibrary" required><option value="">Choose a CBT Library</option>'+
+      libraries.map(l=>'<option value="'+escAttr(l.id)+'">'+esc(l.name)+' · '+(Number(l.item_count)||0)+' item(s)</option>').join('')+
+      '</select></div>'+
+      '<div class="field"><label>Assign imported assessments to</label><select id="gbAcLibrarySubject"><option value="">Whole programme · no subject restriction</option>'+
+      academyProgrammeCourses(programme?.id).map(c=>'<option value="'+escAttr(c.id)+'" '+(String(c.id)===String(i.subjectCourseId||'')?'selected':'')+'>'+esc(c.title)+'</option>').join('')+
+      '</select></div>'+
+      '<p class="gb-academy-modal-help">Only published CBT assessments will be imported. Existing programme CBTs, Question Pools and Question Bank assignments will be retained. The original CBT Library and its items will not be deleted or modified.</p>';
   }else if(m.type==='programme-enrolment'){
     title='Enrol student in private programme';saveLabel='Create enrolment / payment';
     body=`<div class="field"><label>Programme</label><strong>${esc(programme?.name||'')}</strong><small>₦${(Number(programme?.price_kobo||0)/100).toLocaleString('en-NG')} · ${Number(programme?.subscription_days)||0} days</small></div>
@@ -902,6 +915,15 @@ async function academySaveModal(){
         notes:$('#gbAcPaymentNotes')?.value||('Academy programme: '+programme.name)
       };
     }
+    if(m.type==='programme-library-migrate'){
+      const programme=academySelectedProgramme();
+      if(!programme)throw new Error('Choose an Academy programme first.');
+      const libraryId=$('#gbAcLibrary')?.value||'';
+      if(!libraryId)throw new Error('Choose the CBT Library to import.');
+      const subjectCourseId=$('#gbAcLibrarySubject')?.value||'';
+      action='admin-academy-library-migrate';
+      body={programmeId:programme.id,libraryId,subjectCourseId};
+    }
     if(m.type==='course'){
       action='admin-academy-course-save';
       const programmeId=$('#gbAcProgramme')?.value||'';if(!programmeId)throw new Error('Choose the programme that will contain this subject.');
@@ -916,7 +938,7 @@ async function academySaveModal(){
     if(m.type==='programme'&&result?.programme)state.academySelectedProgrammeId=result.programme.id;
     if(m.type==='course'&&result?.course){state.academySelectedProgrammeId=result.course.portal_programme_id;state.academySelectedCourseId=result.course.id;}
     state.academyModal=null;await loadAcademyAdminData(true);
-    toast(m.type==='grade'?'Assignment mark released.':m.type==='programme-enrolment'?'Programme enrolment/payment record created.':m.type==='programme-resources'?'Programme resources saved.':'Academy changes saved.');
+    toast(m.type==='grade'?'Assignment mark released.':m.type==='programme-enrolment'?'Programme enrolment/payment record created.':m.type==='programme-resources'?'Programme resources saved.':m.type==='programme-library-migrate'?(result?.message||'CBT Library assessments imported.'):'Academy changes saved.');
   }catch(error){toast(error.message||'The Academy change could not be saved.');}
 }
 async function academyDeleteItem(type,id){

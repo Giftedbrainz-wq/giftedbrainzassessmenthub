@@ -206,7 +206,7 @@ const publicLibraryApi = api.slice(api.indexOf("if (action === 'public-library' 
 assert.match(publicLibraryApi,/programmeResourceAccessAllowed\(linked,programmeRows,activeProgrammeIdSet\)/);
 
 const attemptStartApi = api.slice(api.indexOf("if (action === 'attempt-start' && request.method === 'POST')"),api.indexOf("if (action === 'attempt' && request.method === 'POST')"));
-const attemptSubmitApi = api.slice(api.indexOf("if (action === 'attempt' && request.method === 'POST')"),api.indexOf("if (action === 'attempt-study-feedback' && request.method === 'POST')"));
+const attemptSubmitApi = api.slice(api.indexOf("if (action === 'attempt' && request.method === 'POST')"));
 assert.match(attemptStartApi,/studentData\.__gbProgrammeLinkedAtStart=true/);
 assert.match(attemptStartApi,/if\(!studentGate\.access\?\.programmeLinked\)/);
 assert.match(attemptSubmitApi,/existingAttempt\.student_data\?\.__gbProgrammeLinkedAtStart!==true/);

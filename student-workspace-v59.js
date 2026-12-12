@@ -1,0 +1,384 @@
+/* Gifted Brainz student workspace v59.3.0
+ * A dedicated student navigation and page structure, kept separate from the
+ * administrator workspace and public marketing catalogue.
+ */
+(function(){
+  Object.assign(state,{
+    studentPendingPage:state.studentPendingPage||'',
+    studentLearningCatalogue:state.studentLearningCatalogue||null,
+    studentLearningCatalogueLoading:false,
+    studentLearningCatalogueError:'',
+    studentEngagementError:state.studentEngagementError||'',
+    studentAcademyError:state.studentAcademyError||''
+  });
+
+  function workspaceHeader(){
+    var brand=portalBrand();
+    var pages=[
+      ['dashboard','Dashboard'],
+      ['assessments','Assessments'],
+      ['libraries','CBT Library'],
+      ['pools','Question Pools'],
+      ['my-academy','Academy'],
+      ['results','Results'],
+      ['services','Support']
+    ];
+    var workspacePages=['dashboard','assessments','libraries','pools','my-academy','results','services','profile','course'];
+    var active=Boolean(studentAuth.token&&workspacePages.indexOf(state.studentPortalPage)>=0);
+    var nav='';
+    if(active){
+      nav='<nav class="gb-portal-nav gb-student-workspace-nav" aria-label="Student workspace navigation">'+pages.map(function(item){
+        var selected=state.studentPortalPage===item[0]||(state.studentPortalPage==='course'&&item[0]==='my-academy');
+        return '<button type="button" class="'+(selected?'active':'')+'" '+(selected?'aria-current="page"':'')+' onclick="studentAccountNavigate(\''+item[0]+'\')">'+item[1]+'</button>';
+      }).join('')+'</nav>';
+    }else{
+      nav='<nav class="gb-portal-nav" aria-label="Main navigation">'+
+        '<button type="button" class="'+(state.portalPage==='home'?'active':'')+'" onclick="portalGo(\'home\')">Home</button>'+
+        '<button type="button" class="'+(['assessments','exam','subject'].indexOf(state.portalPage)>=0?'active':'')+'" onclick="portalGo(\'assessments\')">Assessment Centre</button>'+
+        '<button type="button" class="'+(['academy','programme','course'].indexOf(state.portalPage)>=0?'active':'')+'" onclick="portalGo(\'academy\')">Academy</button>'+
+        '<button type="button" onclick="studentOpenLearningCatalogue(\'libraries\')">CBT Library</button>'+
+        '<button type="button" onclick="studentOpenLearningCatalogue(\'pools\')">Question Pools</button>'+
+      '</nav>';
+    }
+    var actions=active
+      ?'<div class="gb-portal-actions gb-student-workspace-actions"><button type="button" class="gb-portal-student" onclick="state.studentPortalPage=\'\';portalGo(\'home\')">Public portal</button><button type="button" class="gb-portal-admin" onclick="studentAccountLogout()">Sign out</button></div>'
+      :'<div class="gb-portal-actions"><button type="button" class="gb-portal-student" onclick="openStudentAccount()">'+(studentAuth.token?'My dashboard':'Student sign in')+'</button><button type="button" class="gb-portal-admin" onclick="openAdminLogin()">Administrator ↗</button></div>';
+    return '<header class="gb-portal-header"><button type="button" class="gb-portal-brand" onclick="portalGo(\'home\')"><img src="assets/icon.png" alt="Gifted Brainz logo"><span><strong>'+esc(brand.name)+'</strong><small>'+esc(brand.subtitle)+'</small></span></button>'+nav+actions+'</header>';
+  }
+
+  function workspaceHeading(kicker,title,description){
+    return '<div class="gb-student-workspace-heading"><span class="gb-portal-kicker">'+esc(kicker)+'</span><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p></div>';
+  }
+  function dataWarning(title,message,retry){
+    return '<div class="gb-student-data-warning" role="alert"><strong>'+esc(title)+'</strong><p>'+esc(message)+'</p><button type="button" class="gb-btn gb-btn-outline" onclick="'+retry+'">Try again</button></div>';
+  }
+  function openAssessmentPhase(q){
+    var access=q&&q.access||{};
+    var start=access.starts_at?Date.parse(access.starts_at):NaN;
+    var end=access.ends_at?Date.parse(access.ends_at):NaN;
+    if(Number.isFinite(start)&&start>Date.now())return 'Scheduled';
+    if(Number.isFinite(end)&&end<=Date.now())return 'Closed';
+    return 'Available';
+  }
+
+  function studentAccountNavigate(page){
+    var allowed=['dashboard','assessments','libraries','pools','my-academy','results','services','profile'];
+    if(allowed.indexOf(page)<0)return;
+    if(!studentAuth.token){
+      state.studentPendingPage=page;
+      state.studentPortalPage='login';
+      render();
+      return;
+    }
+    if(page==='dashboard'&&!state.studentAccountData){
+      state.studentPortalPage='loading';
+      render();
+      loadStudentAccountDashboard();
+      return;
+    }
+    state.studentPortalPage=page;
+    render();
+    if((page==='libraries'||page==='pools')&&!state.studentLearningCatalogue&&!state.studentLearningCatalogueLoading)loadStudentLearningCatalogue(false);
+    if(page==='my-academy'&&!state.studentAcademyData&&!state.studentAcademyLoading)loadStudentAcademyData(false);
+    if(page==='services'&&!state.studentEngagementData&&!state.studentEngagementLoading)loadStudentEngagementData(false);
+  }
+
+  function studentOpenLearningCatalogue(page){
+    if(!studentAuth.token){
+      state.studentPendingPage=page;
+      state.studentPortalPage='login';
+      render();
+      return;
+    }
+    studentAccountNavigate(page);
+  }
+
+  async function loadStudentLearningCatalogue(showLoading){
+    if(state.studentLearningCatalogueLoading)return;
+    state.studentLearningCatalogueLoading=true;
+    state.studentLearningCatalogueError='';
+    if(showLoading)render();
+    try{
+      state.studentLearningCatalogue=await api('student-learning-catalogue');
+      state.studentLearningCatalogueError='';
+    }catch(error){
+      state.studentLearningCatalogue=null;
+      state.studentLearningCatalogueError=error.message||'The learning catalogue could not be loaded.';
+    }finally{
+      state.studentLearningCatalogueLoading=false;
+      if(state.studentPortalPage==='libraries'||state.studentPortalPage==='pools')render();
+    }
+  }
+
+  async function loadStudentEngagementData(showLoading){
+    if(state.studentEngagementLoading)return;
+    state.studentEngagementLoading=true;
+    state.studentEngagementError='';
+    if(showLoading)render();
+    try{
+      state.studentEngagementData=await api('student-engagement');
+      state.studentEngagementError='';
+    }catch(error){
+      state.studentEngagementData=null;
+      state.studentEngagementError=error.message||'Student services could not be loaded.';
+    }finally{
+      state.studentEngagementLoading=false;
+      if(state.studentPortalPage==='services'||state.studentPortalPage==='dashboard')render();
+    }
+  }
+
+  async function loadStudentAcademyData(showLoading){
+    if(state.studentAcademyLoading)return;
+    state.studentAcademyLoading=true;
+    state.studentAcademyError='';
+    if(showLoading)render();
+    try{
+      state.studentAcademyData=await api('student-academy');
+      state.studentAcademyError='';
+    }catch(error){
+      state.studentAcademyData=null;
+      state.studentAcademyError=error.message||'Academy information could not be loaded.';
+      if(error.status===401){
+        studentAuth.token='';
+        storage.remove('gb_student_token');
+        state.studentPortalPage='login';
+      }
+    }finally{
+      state.studentAcademyLoading=false;
+      if(['course','my-academy','dashboard'].indexOf(state.studentPortalPage)>=0)render();
+    }
+  }
+
+  async function loadStudentAccountDashboard(){
+    try{
+      var data=await api('student-dashboard');
+      state.studentAccountData=data;
+      state.studentAccount=data.student;
+      try{
+        var catalogue=await api('portal-public');
+        state.portalConfig=portalNormalizeConfig(catalogue.config||PORTAL_DEFAULT_CONFIG);
+        state.portalQuizzes=catalogue.quizzes||[];
+        state.portalLoaded=true;
+      }catch(error){
+        state.portalConfig=portalClone(PORTAL_DEFAULT_CONFIG);
+        state.portalQuizzes=[];
+      }
+      try{
+        var academyCatalogue=await api('academy-public');
+        state.academyPublicCourses=academyCatalogue.courses||[];
+      }catch(error){state.academyPublicCourses=[];}
+      try{
+        state.studentAcademyData=await api('student-academy');
+        state.studentAcademyError='';
+      }catch(academyError){
+        state.studentAcademyData=null;
+        state.studentAcademyError=academyError.message||'Academy information could not be loaded.';
+      }
+      try{
+        state.studentEngagementData=await api('student-engagement');
+        state.studentEngagementError='';
+      }catch(engagementError){
+        state.studentEngagementData=null;
+        state.studentEngagementError=engagementError.message||'Student services could not be loaded.';
+      }
+      var pending=state.studentPendingPage||'';
+      state.studentPendingPage='';
+      state.studentPortalPage=pending||'dashboard';
+      render();
+      if(pending==='libraries'||pending==='pools')await loadStudentLearningCatalogue(false);
+      if(state.studentEnrolAfterLogin){
+        var courseId=state.studentEnrolAfterLogin;
+        state.studentEnrolAfterLogin='';
+        setTimeout(function(){portalCourseStartEnrol(courseId);},0);
+      }
+    }catch(error){
+      studentAuth.token='';
+      storage.remove('gb_student_token');
+      state.studentAccount=null;
+      state.studentAccountData=null;
+      state.studentAcademyData=null;
+      state.studentEngagementData=null;
+      state.studentPortalError=error.message||'Please sign in again.';
+      state.studentPortalPage='login';
+      render();
+    }
+  }
+
+  function studentAccountDashboard(){
+    var data=state.studentAccountData||{};
+    var student=data.student||{};
+    var assessments=data.assessments||[];
+    var available=assessments.filter(function(q){return q.status==='published';});
+    var results=data.recentResults||[];
+    var courses=state.studentAcademyData&&state.studentAcademyData.courses||[];
+    var courseCount=state.studentAcademyData?String(courses.length):'—';
+    var coursePanel='';
+    if(state.studentAcademyError){
+      coursePanel=dataWarning('Academy information is temporarily unavailable.',state.studentAcademyError,'loadStudentAcademyData(true)');
+    }else if(courses.length){
+      coursePanel='<div class="gb-student-course-grid gb-student-course-grid-preview">'+courses.slice(0,2).map(function(course){
+        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">'+(course.cover_image_url?'<img src="'+escAttr(course.cover_image_url)+'" alt="">':'🎓')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACADEMY COURSE</span><h3>'+esc(course.title)+'</h3><p>'+esc(course.description||'Continue your guided learning programme.')+'</p><div class="gb-student-course-progress"><span style="width:'+Math.max(0,Math.min(100,Number(course.progressPercent)||0))+'%"></span></div><small>'+(Number(course.progressPercent)||0)+'% complete · '+(Number(course.completedLessons)||0)+'/'+(Number(course.totalLessons)||0)+' lessons</small><button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountOpenCourse(\''+escAttr(course.id)+'\')">Continue learning →</button></div></article>';
+      }).join('')+'</div>';
+    }else{
+      coursePanel='<div class="gb-portal-empty gb-account-academy-empty"><span>🎓</span><strong>You are not enrolled in an Academy course yet</strong><p>Explore available courses or check with the administrator about assigned enrolments.</p><button type="button" class="gb-btn gb-btn-outline" onclick="studentAccountNavigate(\'my-academy\')">Explore My Academy →</button></div>';
+    }
+    var latestResults=results.slice(0,5);
+    var resultPanel=latestResults.length
+      ?'<div class="gb-student-results-list">'+latestResults.map(function(row){
+        return '<article><div><strong>'+esc(row.quizTitle)+'</strong><small>'+esc(formatDateTime(row.submitted_at))+' · '+esc(scoreOverTotalLabel(row.score,row.total))+'</small></div><span class="gb-student-result-score">'+Math.round(Number(row.percent)||0)+'%</span>'+(row.resultAvailable?'<a class="gb-student-result-tag pass" href="'+location.pathname+'?resultToken='+encodeURIComponent(row.resultToken)+'">View result</a>':'<span class="gb-student-result-tag retry">Awaiting release</span>')+'</article>';
+      }).join('')+'</div>'
+      :'<div class="gb-student-empty-results">Your submitted assessment results will appear here.</div>';
+    return portalShell(
+      '<section class="gb-student-dashboard">'+
+        '<div class="gb-student-welcome"><div><span class="gb-portal-kicker">STUDENT WORKSPACE</span><h1>Welcome, '+esc((student.fullName||'Student').split(/\s+/)[0])+'.</h1><p>Your assessments, learning and progress in one place.</p></div><button type="button" class="gb-btn gb-btn-outline" onclick="studentAccountNavigate(\'profile\')">My account details →</button></div>'+
+        '<div class="gb-student-profile-strip"><div><small>STUDENT CODE</small><strong>'+esc(student.studentCode||'—')+'</strong></div><div><small>EMAIL ADDRESS</small><strong>'+esc(student.email||'—')+'</strong></div><div><small>LEARNING GROUPS</small><strong>'+(data.groups&&data.groups.length?data.groups.map(function(g){return esc(g.name);}).join(', '):'No group assigned')+'</strong></div></div>'+
+        '<div class="gb-student-summary-grid"><article><span>AVAILABLE ASSESSMENTS</span><strong>'+available.length+'</strong><small>Published tests available to your account</small></article><article><span>RECENT SUBMISSIONS</span><strong>'+results.length+'</strong><small>Latest '+(results.length===30?'30':'submitted')+' attempts shown in Results</small></article><article><span>ACADEMY COURSES</span><strong>'+courseCount+'</strong><small>'+(state.studentAcademyError?'Course information needs attention':'Active course enrolments')+'</small></article></div>'+
+        '<div class="gb-student-workspace-shortcuts" aria-label="Student learning areas">'+
+          '<button type="button" onclick="studentAccountNavigate(\'assessments\')"><span>▤</span><strong>Assigned assessments</strong><small>Open tests assigned to you</small><b>Open →</b></button>'+
+          '<button type="button" onclick="studentAccountNavigate(\'libraries\')"><span>▦</span><strong>CBT Library</strong><small>Browse published assessment collections</small><b>Browse →</b></button>'+
+          '<button type="button" onclick="studentAccountNavigate(\'pools\')"><span>🧩</span><strong>Question Pools</strong><small>Study topics or take timed practice</small><b>Explore →</b></button>'+
+          '<button type="button" onclick="studentAccountNavigate(\'my-academy\')"><span>🎓</span><strong>My Academy</strong><small>Continue lessons and assignments</small><b>Continue →</b></button>'+
+          '<button type="button" onclick="studentAccountNavigate(\'results\')"><span>📊</span><strong>My results</strong><small>Review scores and released corrections</small><b>View →</b></button>'+
+          '<button type="button" onclick="studentAccountNavigate(\'services\')"><span>✉</span><strong>Student support</strong><small>Announcements, certificates and messages</small><b>Open →</b></button>'+
+        '</div>'+
+        studentDashboardDiscoveryBlocks()+
+        '<div class="gb-student-section-head"><div><span class="gb-portal-kicker">YOUR LEARNING</span><h2>Continue your courses</h2><p>Pick up where you left off in Gifted Brainz Academy.</p></div><button type="button" class="gb-text-link" onclick="studentAccountNavigate(\'my-academy\')">View all courses →</button></div>'+
+        coursePanel+
+        '<div class="gb-student-section-head gb-student-results-head"><div><span class="gb-portal-kicker">YOUR PERFORMANCE</span><h2>Latest results</h2><p>Open a released result to review your performance and corrections.</p></div><button type="button" class="gb-text-link" onclick="studentAccountNavigate(\'results\')">View results centre →</button></div>'+
+        resultPanel+
+      '</section>'
+    );
+  }
+
+  function studentAccountAssessmentsPage(){
+    var assessments=(state.studentAccountData&&state.studentAccountData.assessments||[]).filter(function(q){return q.status==='published';});
+    var cards=assessments.map(function(q){
+      var phase=openAssessmentPhase(q);
+      return '<article class="gb-student-assessment-card"><div class="gb-student-assessment-top"><span class="gb-student-assessment-icon">▤</span><span class="gb-student-status '+(phase==='Available'?'active':phase==='Closed'?'closed':'scheduled')+'">'+phase+'</span></div><h3>'+esc(q.title)+'</h3><p>'+esc(q.description||'Online assessment')+'</p><div class="gb-student-assessment-meta"><span>◷ '+(Number(q.duration)||0)+' minutes</span><span>Pass mark '+(Number(q.pass_mark)||0)+'%</span></div>'+(q.access&&q.access.starts_at?'<small class="gb-student-assessment-window">Opens: '+esc(formatDateTime(q.access.starts_at))+'</small>':'')+(q.access&&q.access.ends_at?'<small class="gb-student-assessment-window">Closes: '+esc(formatDateTime(q.access.ends_at))+'</small>':'')+'<button type="button" class="gb-btn gb-btn-navy" '+(phase!=='Available'?'disabled':'')+' onclick="studentAccountOpenAssessment(\''+escAttr(q.slug)+'\')">'+(phase==='Available'?'Open assessment →':phase==='Scheduled'?'Not open yet':'Assessment closed')+'</button></article>';
+    }).join('');
+    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('ASSESSMENT CENTRE','Assigned assessments','These examinations have been made available to your learner account. Open an available test when you are ready.')+
+      '<div class="gb-student-page-summary"><span>'+assessments.length+' assessment'+(assessments.length===1?'':'s')+' available to your account</span><small>Opening and closing windows are checked before a test begins.</small></div>'+
+      (cards?'<div class="gb-student-assessment-grid">'+cards+'</div>':'<div class="gb-portal-empty"><span>▤</span><strong>No assessments have been assigned yet</strong><p>When an assessment is assigned to you or one of your learning groups, it will appear here.</p></div>')+
+      '</section>');
+  }
+
+  function studentAccountCataloguePage(kind){
+    var isLibrary=kind==='libraries';
+    var title=isLibrary?'CBT Library':'Question Pools';
+    var rows=state.studentLearningCatalogue&&state.studentLearningCatalogue[kind]||[];
+    var content='';
+    if(state.studentLearningCatalogueLoading&&!state.studentLearningCatalogue){
+      content='<div class="gb-portal-loading"><img src="assets/icon.png" alt=""><span>Loading '+esc(title.toLowerCase())+'…</span></div>';
+    }else if(state.studentLearningCatalogueError){
+      content=dataWarning('We could not load '+title.toLowerCase()+'.',state.studentLearningCatalogueError,'loadStudentLearningCatalogue(true)');
+    }else if(rows.length){
+      content='<div class="gb-student-resource-grid">'+rows.map(function(item){
+        var count=isLibrary?Number(item.assessmentCount)||0:Number(item.topicCount)||0;
+        return '<article class="gb-student-resource-card"><div class="gb-student-resource-icon">'+(isLibrary?'▦':'🧩')+'</div><span class="gb-portal-kicker">'+(isLibrary?'CBT COLLECTION':'TOPIC PRACTICE')+'</span><h2>'+esc(item.name)+'</h2><p>'+esc(item.description||(isLibrary?'A collection of published assessments.':'Study questions and timed practice organised by topic.'))+'</p><div class="gb-student-resource-meta"><strong>'+count+'</strong><small>'+(isLibrary?'available assessments':'topics')+'</small></div><button type="button" class="gb-btn gb-btn-navy" onclick="'+(isLibrary?'studentAccountOpenLibrary':'studentAccountOpenPool')+'(\''+escAttr(item.slug)+'\')">'+(isLibrary?'Open library':'Explore topics')+' →</button></article>';
+      }).join('')+'</div>';
+    }else{
+      content='<div class="gb-portal-empty"><span>'+(isLibrary?'▦':'🧩')+'</span><strong>No public '+esc(title.toLowerCase())+' are available yet</strong><p>Published collections and question pools will appear here when they are made available for student access.</p></div>';
+    }
+    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading(isLibrary?'ASSESSMENT COLLECTIONS':'TOPIC PRACTICE',title,isLibrary?'Browse CBT collections and open an assessment from a library.':'Choose a question pool to study by topic or practise under timed conditions.')+content+'</section>');
+  }
+
+  function studentAccountAcademyPage(){
+    var courses=state.studentAcademyData&&state.studentAcademyData.courses||[];
+    var content='';
+    if(state.studentAcademyLoading){
+      content='<div class="gb-portal-loading"><img src="assets/icon.png" alt=""><span>Loading your courses…</span></div>';
+    }else if(state.studentAcademyError){
+      content=dataWarning('Your Academy enrolments could not be loaded.',state.studentAcademyError,'loadStudentAcademyData(true)');
+    }else if(courses.length){
+      content='<div class="gb-student-course-grid">'+courses.map(function(course){
+        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">'+(course.cover_image_url?'<img src="'+escAttr(course.cover_image_url)+'" alt="">':'🎓')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ENROLLED COURSE</span><h3>'+esc(course.title)+'</h3><p>'+esc(course.description||'Continue your guided learning programme.')+'</p><div class="gb-student-course-progress"><span style="width:'+Math.max(0,Math.min(100,Number(course.progressPercent)||0))+'%"></span></div><small>'+(Number(course.progressPercent)||0)+'% complete · '+(Number(course.completedLessons)||0)+'/'+(Number(course.totalLessons)||0)+' lessons</small><button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountOpenCourse(\''+escAttr(course.id)+'\')">Continue learning →</button></div></article>';
+      }).join('')+'</div>';
+    }else{
+      content='<div class="gb-portal-empty"><span>🎓</span><strong>You are not enrolled in an Academy course yet</strong><p>Browse available courses, or contact Gifted Brainz about administrator-assigned enrolments.</p><button type="button" class="gb-btn gb-btn-outline" onclick="state.studentPortalPage=\'\';portalGo(\'academy\')">Browse Academy courses →</button></div>';
+    }
+    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('GIFTED BRAINZ ACADEMY','My Academy','Continue enrolled courses, complete lessons and assignments, and monitor your learning progress.')+content+'</section>');
+  }
+
+  function studentAccountResultsPage(){
+    var rows=state.studentAccountData&&state.studentAccountData.recentResults||[];
+    var list=rows.map(function(row){
+      return '<article><div><strong>'+esc(row.quizTitle)+'</strong><small>'+esc(formatDateTime(row.submitted_at))+' · '+esc(scoreOverTotalLabel(row.score,row.total))+' · Attempt '+(Number(row.attempt_no)||1)+'</small></div><span class="gb-student-result-score">'+Math.round(Number(row.percent)||0)+'%</span>'+(row.resultAvailable?'<a class="gb-student-result-tag pass" href="'+location.pathname+'?resultToken='+encodeURIComponent(row.resultToken)+'">View result & review →</a>':'<span class="gb-student-result-tag retry">Awaiting release</span>');
+    }).join('');
+    var content=rows.length?'<div class="gb-student-results-list gb-student-results-full">'+list+'</div>':'<div class="gb-student-empty-results">No submitted assessment results are recorded for this account yet.</div>';
+    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('YOUR PERFORMANCE','Results centre','Your latest submitted assessments. Open a released result to see your score, corrections and available feedback.')+'<div class="gb-student-page-summary"><span>Latest '+rows.length+' of your submitted attempts</span><small>Results appear here only after they have been released by Gifted Brainz.</small></div>'+content+'</section>');
+  }
+
+  function studentAccountServicesPage(){
+    var content=state.studentEngagementError?dataWarning('Student services could not be loaded.',state.studentEngagementError,'loadStudentEngagementData(true)'):studentEngagementDashboard();
+    return portalShell('<section class="gb-student-workspace-page">'+content+'</section>');
+  }
+
+  function studentAccountProfilePage(){
+    var student=state.studentAccountData&&state.studentAccountData.student||{};
+    var groups=state.studentAccountData&&state.studentAccountData.groups||[];
+    var groupNames=groups.length?groups.map(function(g){return esc(g.name);}).join(', '):'No learning group assigned';
+    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('YOUR ACCOUNT','Student profile','Your registered learner details and group memberships. Contact the administrator if any information needs to be corrected.')+
+      '<div class="gb-student-profile-card"><div class="gb-student-profile-avatar">'+esc((student.fullName||'S').trim().slice(0,1).toUpperCase())+'</div><div><h2>'+esc(student.fullName||'Student')+'</h2><p>'+esc(student.email||'')+'</p><span class="gb-student-code-pill">'+esc(student.studentCode||'Student account')+'</span></div></div>'+
+      '<div class="gb-student-profile-details"><article><small>FULL NAME</small><strong>'+esc(student.fullName||'—')+'</strong></article><article><small>EMAIL ADDRESS</small><strong>'+esc(student.email||'—')+'</strong></article><article><small>PHONE NUMBER</small><strong>'+esc(student.phone||'Not provided')+'</strong></article><article><small>STUDENT CODE</small><strong>'+esc(student.studentCode||'—')+'</strong></article><article class="gb-student-profile-wide"><small>LEARNING GROUPS</small><strong>'+groupNames+'</strong></article></div>'+
+      '<div class="gb-student-data-warning"><strong>Need to update your details or reset your password?</strong><p>Contact the Gifted Brainz administrator so your account changes can be verified and recorded securely.</p><button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountNavigate(\'services\')">Contact support →</button></div>'+
+      '</section>');
+  }
+
+  function studentReturnToWorkspace(){
+    state.studentQuiz=null;
+    state.studentPool=null;
+    state.studentPoolStage='topics';
+    state.studentPortalPage='loading';
+    render();
+    loadStudentAccountDashboard();
+  }
+  function studentWorkspaceReturnButton(){
+    return studentAuth.token?'<button type="button" class="gb-back-link gb-student-return-link" onclick="studentReturnToWorkspace()">← Back to student workspace</button>':'';
+  }
+
+  function renderStudentAccountPage(){
+    if(state.studentPortalPage==='loading'){
+      app.innerHTML='<div class="gb-portal-loading"><img src="assets/icon.png" alt=""><span>Opening your student workspace…</span></div>';
+      return;
+    }
+    if(state.studentPortalPage==='dashboard'&&state.studentAccountData){app.innerHTML=studentAccountDashboard();renderMath(app);return;}
+    if(state.studentPortalPage==='assessments'){app.innerHTML=studentAccountAssessmentsPage();renderMath(app);return;}
+    if(state.studentPortalPage==='libraries'||state.studentPortalPage==='pools'){app.innerHTML=studentAccountCataloguePage(state.studentPortalPage);renderMath(app);return;}
+    if(state.studentPortalPage==='my-academy'){app.innerHTML=studentAccountAcademyPage();renderMath(app);return;}
+    if(state.studentPortalPage==='results'){app.innerHTML=studentAccountResultsPage();renderMath(app);return;}
+    if(state.studentPortalPage==='services'){app.innerHTML=studentAccountServicesPage();renderMath(app);return;}
+    if(state.studentPortalPage==='profile'){app.innerHTML=studentAccountProfilePage();renderMath(app);return;}
+    if(state.studentPortalPage==='course'&&state.studentAcademyData){app.innerHTML=studentCourseWorkspace();renderMath(app);return;}
+    if(state.studentPortalPage==='denied'){app.innerHTML=studentAccountAccessDenied();return;}
+    app.innerHTML=studentAccountLogin();
+    gb59PrepareGoogleSignIn();
+  }
+
+  function studentAccountOpenLibrary(slug){
+    if(!slug)return;
+    location.assign(location.pathname+'?library='+encodeURIComponent(slug));
+  }
+  function studentAccountOpenPool(slug){
+    if(!slug)return;
+    location.assign(location.pathname+'?pool='+encodeURIComponent(slug));
+  }
+
+  // Publish as browser functions for existing inline actions and the main app.
+  window.portalHeader=workspaceHeader;
+  window.renderStudentAccountPage=renderStudentAccountPage;
+  window.studentAccountDashboard=studentAccountDashboard;
+  window.studentAccountNavigate=studentAccountNavigate;
+  window.studentOpenLearningCatalogue=studentOpenLearningCatalogue;
+  window.loadStudentLearningCatalogue=loadStudentLearningCatalogue;
+  window.loadStudentEngagementData=loadStudentEngagementData;
+  window.loadStudentAcademyData=loadStudentAcademyData;
+  window.loadStudentAccountDashboard=loadStudentAccountDashboard;
+  window.studentReturnToWorkspace=studentReturnToWorkspace;
+  window.studentWorkspaceReturnButton=studentWorkspaceReturnButton;
+  window.studentAccountOpenLibrary=studentAccountOpenLibrary;
+  window.studentAccountOpenPool=studentAccountOpenPool;
+
+  // Keep the account view usable when the overlay is opened after a previous
+  // script has already rendered the public landing page.
+  if(state.studentPortalPage&&state.studentPortalPage!=='login')renderStudentAccountPage();
+})();

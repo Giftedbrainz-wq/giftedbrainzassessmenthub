@@ -1,530 +1,3 @@
-const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
-const API='/api';
-const TAB_SWITCH_LIMIT=3;
-const storage={get(key){try{return localStorage.getItem(key)||'';}catch{return '';}},set(key,value){try{localStorage.setItem(key,value);}catch{}},remove(key){try{localStorage.removeItem(key);}catch{}}};
-const auth={token:storage.get('gb_admin_token')};
-const studentAuth={token:storage.get('gb_student_token')};
-const app=$('#app');
-const theme={mode:'light'};
-const studentTheme={mode:'light'};
-const state={adminRequested:new URLSearchParams(location.search).has('admin'),portalPreview:new URLSearchParams(location.search).has('portal'),portalPage:'home',portalSelection:{},portalConfig:null,portalQuizzes:[],academyPublicCourses:[],portalLoaded:false,portalLoading:false,googleClientId:'',googleAuthConfigLoaded:false,googleAuthConfigLoading:false,googleAuthConfigError:'',googleNonce:'',googleInitializedNonce:'',authBusy:false,portalModal:null,studentPortalPage:'',studentAccount:null,studentAccountData:null,studentAcademyData:null,studentAcademyLoading:false,studentAcademyError:'',studentCourseId:'',studentLessonId:'',academyAdminData:null,academyAdminLoaded:false,academyAdminLoading:false,academyAdminError:'',academyAdminTab:'modules',academySelectedCourseId:'',academyModal:null,operationsData:null,operationsLoaded:false,operationsLoading:false,operationsError:'',operationsTab:'overview',operationsSelectedThreadId:'',operationsEditingAnnouncementId:'',operationsEditingPlanId:'',intelligenceData:null,intelligenceLoaded:false,intelligenceLoading:false,intelligenceError:'',intelligenceTab:'overview',intelligenceFrom:'',intelligenceTo:'',intelligenceGroupId:'',intelligenceQuizId:'',intelligenceStudentId:'',intelligenceTopicData:null,intelligenceTopicLoading:false,intelligenceTopicError:'',studentEngagementData:null,studentEngagementLoading:false,studentOperationsThreadId:'',students:[],studentGroups:[],studentAccessRules:[],studentAssignments:[],studentAdminLoaded:false,studentAdminTab:'students',studentAdminModal:null,libraryActivationCode:null,resourceActivationCodes:{},resourceActivationNewCode:null,adminWhatsAppNumber:'',page:'dashboard',quizzes:[],questions:[],attempts:[],leaderboards:{},libraries:[],feedback:[],feedbackLoading:false,bootstrapWarnings:[],activeQuiz:null,modal:null,aiDraft:[],student:null,studentQuiz:null,studentStage:'intro',studentAnswers:{},studentFlags:new Set(),studentIndex:0,studentSection:null,studentSectionIndexes:{},studentAttemptId:null,studentAttemptToken:null,studentAttemptNumber:0,studentMaxAttempts:1,whatsappOpened:false,studentImageCache:{},studentImagePending:new Set(),studentImageFailed:new Set(),tabSwitchPending:false,timeLeft:0,timer:null,startedAt:null,violations:0,submitting:false,submitError:null,submitRetryCount:0,lastSubmitAuto:false,autoSubmitQueued:false,studentFeedbackSending:false,studentFeedbackSubmitted:false,studentLeaderboardOpen:false,studentLeaderboardRows:[],studentLeaderboardLoading:false,selectedQuestionIds:new Set(),builderSelectedIds:new Set(),deviceId:null,authError:'',health:null,healthLoading:false,healthChecked:false,authRecovery:false,
-pools:[],poolActivationCode:null,poolTopicQuestions:{},poolTopicQuestionsLoading:{},poolQuestionSelection:new Set(),
-studentPool:null,studentPoolStage:'topics',studentPoolSelectedTopics:new Set(),studentPoolMode:'study',studentPoolQuestions:[],studentPoolIndex:0,studentPoolAnswers:{},studentPoolFlags:new Set(),studentPoolFeedbackMap:{},studentPoolAttempt:null,studentPoolTimeLeft:0,studentPoolTimer:null,studentPoolResult:null,studentPoolSubmitting:false,studentPoolStarting:false,studentPoolPracticeCount:'',studentPoolPracticeDuration:'',biltzChallenges:[],biltzLoaded:false,biltzLoading:false,biltzFormVisible:false,biltzEditId:null,biltzParticipantsFor:null,biltzParticipants:[],biltzParticipantsLoading:false,biltzLeaderboard:null,biltzCountdownTimer:null,studentBiltz:null,studentBiltzParticipant:null,studentBiltzPage:false,studentBiltzSlug:'',studentBiltzMessage:'',studentBiltzRegistering:false};
-const GB_STUDENT_SUPPORT_MESSAGE='Something went wrong. Please contact the administrator for assistance.';
-let gbStudentPortalErrorValue='';
-Object.defineProperty(state,'studentPortalError',{
-  enumerable:true,
-  get(){return gbStudentPortalErrorValue;},
-  set(value){gbStudentPortalErrorValue=value?(state.adminRequested?String(value):GB_STUDENT_SUPPORT_MESSAGE):'';}
-});
-function gbStudentSafeError(error){
-  if(state.adminRequested)return error;
-  const safe=new Error(GB_STUDENT_SUPPORT_MESSAGE);
-  if(error&&typeof error==='object'){
-    safe.status=error.status||0;
-    if(error.payload!==undefined)safe.payload=error.payload;
-    safe.name=error.name||'Error';
-  }
-  return safe;
-}
-function gbStudentSafeToastText(value){
-  const raw=String(value??'');
-  if(state.adminRequested||!raw)return raw;
-  const looksLikeError=/^(?:error\b|unable\b|could not\b|couldn't\b|cannot\b|invalid\b|incorrect\b|enter\b|select\b|choose\b|no\b|not\b|failed\b|failure\b|something went wrong\b|request failed\b|network\b|connection\b|a[n]?\b.*\b(?:required|must|cannot|could not|couldn't|failed|invalid|incorrect|unavailable|missing|expired|not found|already exists|not assigned|not available|too many|too large|not ready|not configured)\b|this .*(?:not|unavailable|expired|missing|invalid)\b|your .*(?:not|expired|failed|invalid|incorrect|unavailable|could not|couldn't|must|is required)\b|the .*(?:not|failed|unavailable|invalid|incorrect|could not|couldn't|must|is required|expired|missing|not found)\b)/i.test(raw.trim())||/\b(?:could not|couldn't|cannot|can't|failed|failure|invalid|incorrect|unavailable|expired|missing|not found|not available|not assigned|not configured|not ready|too many|too large|is required|are required|must be|has expired|already exists)\b/i.test(raw);
-  return looksLikeError?GB_STUDENT_SUPPORT_MESSAGE:raw;
-}
-
-function forceLightAppearance(){document.documentElement.dataset.gbTheme='light';document.documentElement.style.colorScheme='light';document.documentElement.classList.remove('dark','dark-mode');document.body?.classList.remove('admin-theme','student-dark','dark','dark-mode');try{localStorage.removeItem('gb:appearance-mode');}catch(error){}const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content='#0B2D5C';}
-function applyAdminTheme(){forceLightAppearance();}
-function applyStudentTheme(){forceLightAppearance();}
-function officialLogoHtml(){return `<div class="official-logo-frame"><img class="official-leaderboard-logo" src="assets/icon.png" alt="Gifted Brainz official logo"></div>`;}
-function studentThemeToggle(){return '';}
-const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
-const escAttr=s=>esc(s);
-const PORTAL_DEFAULT_CONFIG={
-  brand:{name:'GIFTED BRAINZ',subtitle:'ASSESSMENT, EXAMINATION & ACADEMY',tagline:'No cramming, just understanding.'},
-  exams:[
-    {id:'jamb-utme',name:'JAMB UTME',description:'Practice examinations and structured UTME preparation.',logoUrl:'',accent:'#D7A944',status:'draft',subjects:[]},
-    {id:'waec',name:'WAEC',description:'Subject-based practice and revision assessments.',logoUrl:'',accent:'#1C6B57',status:'draft',subjects:[]},
-    {id:'neco',name:'NECO',description:'Practice tests and examination preparation.',logoUrl:'',accent:'#5C4B9B',status:'draft',subjects:[]},
-    {id:'post-utme',name:'POST-UTME',description:'University admission screening practice.',logoUrl:'',accent:'#1E6D9C',status:'draft',subjects:[]},
-    {id:'english-proficiency',name:'ENGLISH PROFICIENCY',description:'English language proficiency and aptitude assessments.',logoUrl:'',accent:'#A56C2A',status:'draft',subjects:[]}
-  ],
-  programmes:[
-    {id:'utme-premium',name:'UTME Premium Academic Programme',description:'Structured lessons, guided practice and mock examinations for UTME candidates.',details:'A guided preparation programme combining teaching, practice and assessment.',imageUrl:'',status:'draft',duration:'',ctaLabel:'Enrolment information',ctaUrl:'',outline:['Core subject lessons','Guided practice and assignments','Timed mock examinations','Progress review']},
-    {id:'english-mastery',name:'English Mastery Programme',description:'Develop accuracy, confidence and proficiency in English.',details:'A focused programme for grammar, vocabulary, comprehension and effective communication.',imageUrl:'',status:'draft',duration:'',ctaLabel:'Enrolment information',ctaUrl:'',outline:['Grammar and usage','Vocabulary development','Comprehension and summary','Practice assessments']}
-  ]
-};
-function portalClone(value){return JSON.parse(JSON.stringify(value));}
-function portalImage(value){const v=String(value||'').trim();if(/^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(v)&&v.length<400000)return v;try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}}
-function portalNormalizeConfig(raw){
-  const value=raw&&typeof raw==='object'?raw:PORTAL_DEFAULT_CONFIG;
-  const brand=value.brand&&typeof value.brand==='object'?value.brand:{};
-  const exams=Array.isArray(value.exams)?value.exams:PORTAL_DEFAULT_CONFIG.exams;
-  const programmes=Array.isArray(value.programmes)?value.programmes:PORTAL_DEFAULT_CONFIG.programmes;
-  return {
-    brand:{name:String(brand.name||'GIFTED BRAINZ').slice(0,60),subtitle:String(brand.subtitle||'ASSESSMENT, EXAMINATION & ACADEMY').slice(0,100),tagline:String(brand.tagline||'No cramming, just understanding.').slice(0,120)},
-    exams:exams.slice(0,60).map((x,i)=>({id:String(x.id||`exam-${i+1}`).slice(0,80),name:String(x.name||'Untitled examination').slice(0,80),description:String(x.description||'').slice(0,300),logoUrl:portalImage(x.logoUrl),accent:/^#[0-9a-f]{6}$/i.test(x.accent||'')?x.accent:'#D7A944',status:x.status==='published'?'published':'draft',subjects:(Array.isArray(x.subjects)?x.subjects:[]).slice(0,40).map((y,j)=>({id:String(y.id||`subject-${i+1}-${j+1}`).slice(0,80),name:String(y.name||'Subject').slice(0,80),quizIds:Array.isArray(y.quizIds)?y.quizIds.map(String).slice(0,100):[]}))})),
-    programmes:programmes.slice(0,60).map((x,i)=>({id:String(x.id||`programme-${i+1}`).slice(0,80),name:String(x.name||'Untitled programme').slice(0,100),description:String(x.description||'').slice(0,350),details:String(x.details||'').slice(0,4000),imageUrl:portalImage(x.imageUrl),status:x.status==='published'?'published':'draft',duration:String(x.duration||'').slice(0,80),ctaLabel:String(x.ctaLabel||'Enrolment information').slice(0,60),ctaUrl:portalSafeUrl(x.ctaUrl),outline:(Array.isArray(x.outline)?x.outline:String(x.outline||'').split(/\r?\n/)).map(v=>String(v||'').trim().slice(0,180)).filter(Boolean).slice(0,30)}))
-  };
-}
-function portalSafeUrl(value){try{const u=new URL(String(value||''));return u.protocol==='https:'&&!u.username&&!u.password?u.href.slice(0,1000):'';}catch{return '';}}
-function portalSlugId(value){return String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,64)||`item-${Date.now().toString(36)}`;}
-function portalRandomId(prefix='item'){try{return `${prefix}-${crypto.randomUUID()}`;}catch{return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`;}}
-const safeImageSrc=value=>{const v=String(value??'').trim();const dataOk=/^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/i.test(v);if(dataOk)return v;try{const u=new URL(v);return u.protocol==='https:'&&u.hostname&&!u.username&&!u.password?u.href:'';}catch{return '';}};
-const MAX_STORED_IMAGE_CHARS=1200000;
-// Document imports may contain up to 1,000 questions. The save API retains its
-// per-request 500-row safety limit; the client commits smaller verified batches.
-const MAX_DOCUMENT_EXTRACTION_QUESTIONS=1000;
-const DOCUMENT_EXTRACT_CHUNK_QUESTIONS=25;
-const DRAFT_SAVE_BATCH_SIZE=100;
-const DRAFT_REVIEW_PAGE_SIZE=25;
-async function compressImageDataForUpload(value,maxChars=1100000){
-  const src=safeImageSrc(value);
-  if(!src)return null;
-  if(!src.startsWith('data:image/')||src.length<=maxChars)return src;
-  if(typeof Image==='undefined'||typeof document==='undefined')return src;
-  return await new Promise(resolve=>{
-    const img=new Image();
-    img.onload=()=>{
-      try{
-        const maxDimension=1600;
-        const scale=Math.min(1,maxDimension/(img.naturalWidth||img.width||1),maxDimension/(img.naturalHeight||img.height||1));
-        const canvas=document.createElement('canvas');
-        canvas.width=Math.max(1,Math.round((img.naturalWidth||img.width||1)*scale));
-        canvas.height=Math.max(1,Math.round((img.naturalHeight||img.height||1)*scale));
-        const ctx=canvas.getContext('2d',{alpha:false});
-        ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);
-        ctx.drawImage(img,0,0,canvas.width,canvas.height);
-        let quality=0.78;let out=canvas.toDataURL('image/jpeg',quality);
-        while(out.length>maxChars&&quality>0.42){quality-=0.06;out=canvas.toDataURL('image/jpeg',quality);}
-        if(out.length<=maxChars){resolve(out);return;}
-        let w=canvas.width,h=canvas.height;
-        for(let attempt=0;attempt<4&&out.length>maxChars;attempt++){
-          w=Math.max(640,Math.round(w*0.82));h=Math.max(480,Math.round(h*0.82));
-          const smaller=document.createElement('canvas');smaller.width=w;smaller.height=h;
-          const c2=smaller.getContext('2d',{alpha:false});c2.fillStyle='#ffffff';c2.fillRect(0,0,w,h);c2.drawImage(img,0,0,w,h);
-          out=smaller.toDataURL('image/jpeg',0.64);
-        }
-        resolve(out.length<=maxChars?out:null);
-      }catch{resolve(null);}
-    };
-    img.onerror=()=>resolve(null);
-    img.src=src;
-  });
-}
-const fmt=s=>{s=Math.max(0,Math.floor(Number(s)||0));return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`};
-const num=s=>{const n=Number(s);if(!Number.isFinite(n))return '0';return Number.isInteger(n)?String(n):n.toFixed(2).replace(/0+$/,'').replace(/\.$/,'')};
-const wholeScore=score=>{const n=Number(score);return Number.isFinite(n)?String(Math.round(n)):'0';};
-const leaderboardScore=score=>wholeScore(score);
-const leaderboardScoreLabel=score=>wholeScore(score);
-const scoreOverTotalLabel=(score,total)=>`${wholeScore(score)} / ${wholeScore(total)}`;
-const leaderboardRankLabel=rank=>String(Math.max(1,Math.trunc(Number(rank)||0)));
-const percentLabel=p=>`${Math.round(Number(p)||0)}%`;
-const subjectScoresHtml=(items,aggregate,total)=>{
-  const rows=Array.isArray(items)?items.filter(x=>x&&String(x.name||'').trim()):[];
-  if(rows.length<2)return '';
-  return `<section class="subject-score-panel" aria-label="Subject scores"><div class="subject-score-heading"><div><div class="eyebrow">SUBJECT / SECTION PERFORMANCE</div><h3>Scores by Subject / Section</h3><p class="sub">Your earned score in each subject or section.</p></div></div><div class="subject-score-grid">${rows.map((x,i)=>`<div class="subject-score-item"><span>${esc(x.name)}</span><strong>${leaderboardScore(x.score)}</strong></div>`).join('')}</div><div class="aggregate-score-row"><span>Aggregate</span><strong>${scoreOverTotalLabel(aggregate,total)}</strong></div></section>`;
-};
-const sanitizeFileName=s=>String(s||'leaderboard').replace(/[^a-z0-9]+/gi,'-').replace(/^-+|-+$/g,'').slice(0,80)||'leaderboard';
-const getDeviceId=()=>{
- if(state.deviceId)return state.deviceId;
- const key='gb_device_id_v1';let id=storage.get(key);
- if(!id){try{id=sessionStorage.getItem(key)||''}catch{}}
- if(!id){try{id=decodeURIComponent(document.cookie.split('; ').find(x=>x.startsWith(key+'='))?.split('=').slice(1).join('=')||'')}catch{}}
- if(!/^[A-Za-z0-9_-]{8,200}$/.test(id))id='';
- if(!id){try{id=crypto.randomUUID()}catch{id=`gb-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,12)}`;}}
- storage.set(key,id);
- try{sessionStorage.setItem(key,id)}catch{}
- try{document.cookie=key+'='+encodeURIComponent(id)+'; Max-Age=31536000; Path=/; SameSite=Lax; Secure'}catch{}
- state.deviceId=id;return id;
-};
-// Students sign in with their email instead of typing a display name on
-// every attempt. The email itself is the saved, reusable identity (a
-// convenience setting on this browser, never an authentication credential —
-// there is no password); the name shown everywhere (leaderboard, results,
-// certificates) is derived automatically from the email's local part so
-// nobody types or edits a name directly.
-const CANDIDATE_EMAIL_KEY='gb:candidate-email:v2';
-function gbSecureUuid(){
-  if(globalThis.crypto?.randomUUID)return crypto.randomUUID();
-  if(!globalThis.crypto?.getRandomValues)throw new Error('A secure browser connection is needed before submission.');
-  const b=new Uint8Array(16);crypto.getRandomValues(b);b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
-  const h=Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
-  return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
-}
-const DEFAULT_STUDENT_FIELDS=[{key:'email',label:'Email address',type:'email',required:true,leaderboard:true}];
-function isLikelyEmail(value){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value||'').trim());}
-// "ada.lovelace99@gmail.com" -> "Ada Lovelace". Falls back to the raw local
-// part (title-cased) if nothing sensible can be split out.
-function emailDisplayName(email){
-  const local=String(email||'').split('@')[0]||'';
-  const parts=local.replace(/[0-9]+$/,'').split(/[._\-+]+/).filter(Boolean);
-  const words=(parts.length?parts:[local]).map(w=>w.slice(0,1).toUpperCase()+w.slice(1).toLowerCase());
-  return words.join(' ').trim()||'Student';
-}
-const candidateSavedEmail=()=>String(storage.get(CANDIDATE_EMAIL_KEY)||'').trim().slice(0,200);
-// Picks the field that carries the student's identity: an email-typed field
-// first (the new default), falling back to a legacy name field for any quiz
-// an administrator has specifically configured with custom student_fields.
-function candidateNameField(fields){return (fields||[]).find(f=>f.type==='email')||(fields||[]).find(f=>/email/i.test(f.key||''))||(fields||[]).find(f=>f.key==='full_name')||(fields||[]).find(f=>/^(name|student_name)$/i.test(f.key||''))||(fields||[]).find(f=>/^(full|student|candidate)\s*name$/i.test(f.label||''))||null;}
-function advanceStudentIntro(){
- const fields=state.studentQuiz?.student_fields?.length?state.studentQuiz.student_fields:DEFAULT_STUDENT_FIELDS;
- const email=candidateSavedEmail(),idField=candidateNameField(fields);
- const isEmailField=idField&&idField.type==='email';
- state.student={...(state.student||{}),...(email&&idField?{[idField.key]:email,...(isEmailField?{full_name:emailDisplayName(email)}:{})}:{})};
- // Only the candidate's identity is reused; administrator-added fields are
- // never auto-filled from unrelated CBTs.
- const additional=fields.some(f=>!idField||f.key!==idField.key);
- state.studentSkippedDetails=Boolean(email&&idField&&!additional);
- state.studentStage=state.studentQuiz?.settings?.subjectChoiceEnabled?'subject-choice':state.studentSkippedDetails?'instructions':'details';renderStudent();
-}
-function changeCandidateName(){storage.remove(CANDIDATE_EMAIL_KEY);state.student={...(state.student||{})};const f=candidateNameField(state.studentQuiz?.student_fields||[]);if(f)delete state.student[f.key];delete state.student.full_name;state.studentSkippedDetails=false;state.studentStage='details';renderStudent();}
-const mathHtml=value=>{
-  let source=String(value??'');
-  if(!source.trim())return '';
-
-  const fallbackMath=(tex,display=false)=>{
-    let x=esc(String(tex??'').trim());
-    const symbolMap={'\\times':'×','\\div':'÷','\\pm':'±','\\leq':'≤','\\geq':'≥','\\neq':'≠','\\approx':'≈','\\cdot':'·','\\infty':'∞','\\pi':'π','\\theta':'θ','\\alpha':'α','\\beta':'β','\\gamma':'γ','\\delta':'δ','\\lambda':'λ','\\mu':'μ','\\sigma':'σ','\\phi':'φ','\\omega':'ω'};
-    Object.entries(symbolMap).forEach(([k,v])=>x=x.replaceAll(k,v));
-    x=x.replace(/\\(?:left|right)\b/g,'');
-    x=x.replace(/\\begin\{(?:pmatrix|bmatrix|matrix)\}([\s\S]*?)\\end\{(?:pmatrix|bmatrix|matrix)\}/g,(_,body)=>{const rows=body.split(/\\\\/).map(r=>r.split(/&(?:amp;)?/).map(c=>`<span>${c}</span>`).join(''));return `<span class=\"gb-matrix\">${body.split(/\\\\/).map(r=>`<span class=\"gb-matrix-row\">${r.split(/&(?:amp;)?/).map(c=>`<span>${c}</span>`).join('')}</span>`).join('')}</span>`;});
-    x=x.replace(/\\sqrt\s*\{([^{}]*)\}/g,'<span class=\"gb-sqrt\">√<span>$1</span></span>');
-    let prev='';
-    for(let n=0;n<8&&x!==prev;n++){prev=x;x=x.replace(/\\(?:d?frac|tfrac)\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g,'<span class=\"gb-frac\"><span>$1</span><span>$2</span></span>');}
-    x=x.replace(/\^\{([^{}]+)\}/g,'<sup>$1</sup>').replace(/\^([A-Za-z0-9]+)/g,'<sup>$1</sup>').replace(/_\{([^{}]+)\}/g,'<sub>$1</sub>').replace(/_([A-Za-z0-9]+)/g,'<sub>$1</sub>');
-    return `<span class=\"gb-math-fallback${display?' gb-math-display':''}\">${x}</span>`;
-  };
-  const renderOne=(tex,display=false)=>{
-    const clean=String(tex??'').trim();
-    if(!clean)return '';
-    if(window.katex?.renderToString){
-      try{return window.katex.renderToString(clean,{throwOnError:false,strict:false,displayMode:display,trust:false});}
-      catch(error){console.warn('KaTeX fragment render failed',error);return fallbackMath(clean);}
-    }
-    return fallbackMath(clean);
-  };
-  const tokens=[];
-  const protect=(tex,display=false)=>{const key=`\uE000${tokens.length}\uE001`;tokens.push(renderOne(tex,display));return key;};
-  const braceEnd=(text,start)=>{
-    if(text[start]!=='{')return -1;
-    let depth=0;
-    for(let i=start;i<text.length;i++){
-      if(text[i]==='{')depth++;
-      else if(text[i]==='}'&&--depth===0)return i;
-    }
-    return -1;
-  };
-  const consumeCommand=(text,start)=>{
-    const m=text.slice(start).match(/^\\(?:d?frac|tfrac|sqrt|binom|text|mathrm|mathbf|mathit|operatorname|overline|underline|vec|bar|hat|widehat|tilde|overrightarrow|overleftarrow|overbrace|underbrace|left|right)\b/);
-    if(!m)return -1;
-    let end=start+m[0].length;
-    while(/\s/.test(text[end]||''))end++;
-    if(text[end]==='['){const close=text.indexOf(']',end+1);if(close<0)return -1;end=close+1;while(/\s/.test(text[end]||''))end++;}
-    const first=braceEnd(text,end); if(first<0)return -1; end=first+1;
-    if(/^\\(?:d?frac|tfrac|binom)\b/.test(m[0])){while(/\s/.test(text[end]||''))end++;const second=braceEnd(text,end);if(second<0)return -1;end=second+1;}
-    return end;
-  };
-
-  // Convert common shorthand used by administrators and generated content.
-  source=source
-    .replace(/\bfrac\s*\(\s*([^()\n]+?)\s*\)\s*\(\s*([^()\n]+?)\s*\)/gi,'\\frac{$1}{$2}')
-    .replace(/\bsqrt\s*\(\s*([^()\n]+?)\s*\)/gi,'\\sqrt{$1}')
-    .replace(/\bmatrix\s*\[([^\]\n]+)\]/gi,(_,body)=>`\\begin{pmatrix}${body.split(';').map(row=>row.split(',').join('&')).join('\\\\')}\\end{pmatrix}`);
-
-  // Explicit delimiters always win.
-  source=source.replace(/\\\[([\s\S]*?)\\\]/g,(_,x)=>protect(x,true));
-  source=source.replace(/\\\(([\s\S]*?)\\\)/g,(_,x)=>protect(x,false));
-  source=source.replace(/\$\$([\s\S]*?)\$\$/g,(_,x)=>protect(x,true));
-  source=source.replace(/\$([^$\n]+)\$/g,(_,x)=>protect(x,false));
-
-  // Render balanced LaTeX commands even when the author forgot delimiters.
-  let rebuilt='',i=0;
-  while(i<source.length){
-    if(source[i]==='\\'){
-      if(source.startsWith('\\begin{',i)){
-        const endTag=source.indexOf('}',i+7);
-        if(endTag>0){const env=source.slice(i+7,endTag);const close=source.indexOf(`\\end{${env}}`,endTag+1);if(close>=0){rebuilt+=protect(source.slice(i,close+env.length+6),false);i=close+env.length+6;continue;}}
-      }
-      const e=consumeCommand(source,i);
-      if(e>i){rebuilt+=protect(source.slice(i,e),false);i=e;continue;}
-      // Standalone Greek/operators such as \\theta, \\leq, \\pi are kept as a small math token.
-      const cm=source.slice(i).match(/^\\(?:alpha|beta|gamma|delta|theta|lambda|mu|pi|sigma|phi|omega|infty|pm|times|div|leq|geq|neq|approx|cdot|degree|sin|cos|tan|log|ln|exp|int|iint|oint|sum|prod|lim|to|rightarrow|leftarrow|leftrightarrow|in|notin|subset|subseteq|cup|cap|emptyset|forall|exists|partial|nabla|angle|triangle|therefore|because|ge|le|ne|pm|mp|circ|degree|infty)\b/);
-      if(cm){rebuilt+=protect(cm[0],false);i+=cm[0].length;continue;}
-    }
-    rebuilt+=source[i++];
-  }
-  source=rebuilt;
-
-  // Bare equations and expressions containing powers/indices.
-  const bareEquation=/(?<![A-Za-z0-9_])((?:[A-Za-z0-9]+(?:\^\{[^{}]+\}|\^[A-Za-z0-9]+|_\{[^{}]+\}|_[A-Za-z0-9]+)?|\\[A-Za-z]+|[+\-*/=<>≤≥]|\s){3,120})(?=$|[,.!?;:]?\s|\)|\])/g;
-  source=source.replace(bareEquation,(whole)=>{
-    const t=whole.trim();
-    const proseWords=t.replace(/\\[A-Za-z]+/g,'').match(/\b[A-Za-z]{3,}\b/g)||[];
-    if(/=|<|>|\^|_|\\(?:alpha|beta|gamma|delta|theta|pi|sqrt|frac|sin|cos|tan|log|ln)\b/.test(t) && /[A-Za-z0-9]/.test(t) && proseWords.length===0) return protect(t,false);
-    return whole;
-  });
-  source=source.replace(/(?<![\w])((?:[A-Za-z]|\d+)(?:\^\{[^{}]+\}|\^[A-Za-z0-9]+|_\{[^{}]+\}|_[A-Za-z0-9]+))(?![\w])/g,x=>protect(x,false));
-
-  let html=esc(source);
-  tokens.forEach((token,i)=>{html=html.replace(`\uE000${i}\uE001`,token);});
-  return html;
-};
-const richHtml=(value,mode='smart')=>typeof window.GiftedRichContent==='function'?window.GiftedRichContent(value,{mode,mathHtml,katex:window.katex}):mathHtml(value);
-function renderMath(root=document){const fn=window.renderMathInElement,katex=window.katex;if(!fn||!katex||!root)return;try{fn(root,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,strict:false});}catch(error){console.warn('Math rendering failed',error)}}
-const toast=t=>{const e=$('#toast');if(!e)return;e.textContent=gbStudentSafeToastText(t);e.classList.add('show');clearTimeout(window._toast);window._toast=setTimeout(()=>e.classList.remove('show'),3000)};
-const showPersistentError=t=>{state.authError=String(t||'Something went wrong.');toast(state.authError);};
-function appConfirm(title,message,confirmLabel='Confirm'){
-  return new Promise(resolve=>{
-    let root=$('#modalRoot');
-    if(!root){root=document.createElement('div');root.id='modalRoot';document.body.appendChild(root)}
-    root.innerHTML=`<div class="modal-backdrop"><div class="modal confirm-modal" role="dialog" aria-modal="true"><div class="modal-head"><div><h2>⚠️ ${esc(title)}</h2><div class="sub">${esc(message)}</div></div><button class="close" data-confirm-cancel aria-label="Close">×</button></div><div class="toolbar end"><button class="btn btn-ghost" data-confirm-cancel>Cancel</button><button class="btn btn-primary" data-confirm-ok>${esc(confirmLabel)}</button></div></div></div>`;
-    const done=v=>{root.innerHTML='';resolve(v)};
-    root.querySelectorAll('[data-confirm-cancel]').forEach(e=>e.onclick=()=>done(false));
-    root.querySelector('[data-confirm-ok]')?.addEventListener('click',()=>done(true));
-  });
-}
-function syncQuestionSelectionUI(){const selected=state.selectedQuestionIds.size;$$('[data-question-selection-count]').forEach(el=>el.textContent=`${selected} selected`);const deleteBtn=$('[data-question-bulk-delete]');if(deleteBtn)deleteBtn.disabled=!selected;const allSelected=state.questions.length>0&&state.questions.every(q=>state.selectedQuestionIds.has(String(q.id)));const all=$('[data-question-select-all]');if(all){all.checked=allSelected;all.indeterminate=!allSelected&&selected>0;}}
-function toggleQuestionSelection(id){const key=String(id);state.selectedQuestionIds.has(key)?state.selectedQuestionIds.delete(key):state.selectedQuestionIds.add(key);syncQuestionSelectionUI();}
-function toggleAllQuestions(checked){state.selectedQuestionIds=checked?new Set(state.questions.map(q=>String(q.id))):new Set();$$('[data-question-select]').forEach(el=>{el.checked=checked});syncQuestionSelectionUI();}
-async function bulkDeleteQuestions(){
-  const ids=[...state.selectedQuestionIds]; if(!ids.length)return toast('Select at least one question.');
-  if(!await appConfirm('Delete selected questions?',`${ids.length} question${ids.length===1?'':'s'} will be permanently removed from the Question Bank.`,'Delete selected'))return;
-  try{const r=await api('question-bulk-delete',{method:'POST',body:{ids}});state.selectedQuestionIds.clear();await refreshAdmin(`${r.removed||0} question${Number(r.removed)===1?'':'s'} deleted`);}catch(e){toast(e.message)}
-}
-const api=async(action,{method='GET',query={},body,timeoutMs=0,feedback='auto'}={})=>{
-  const u=new URL(API,location.origin);u.searchParams.set('action',action);Object.entries(query||{}).forEach(([k,v])=>u.searchParams.set(k,v));
-  const h={'content-type':'application/json','accept':'application/json'};if(auth.token)h.authorization=`Bearer ${auth.token}`;if(studentAuth.token)h['x-student-session']=studentAuth.token;const activationActions=['resource-access-status','result-access','public-library','public-quiz','feedback-submit','question-media','attempt-study-feedback','attempt-study-ai','attempt-start','attempt','leaderboard','public-pool','pool-session-start','pool-study-answer'];const activationCodes=activationActions.includes(action)?getStoredResourceActivationCodes():[];if(activationCodes.length)h['x-gb-activation-codes']=JSON.stringify(activationCodes);if(['result-access','public-library','public-quiz','attempt-start','attempt','question-media','leaderboard','public-pool','pool-session-start','pool-study-answer','pool-study-ai','pool-study-position','pool-study-reset','pool-practice-submit','challenge-submit','biltz-public','biltz-register','biltz-leaderboard','boost-public','boost-register','boost-start','boost-submit'].includes(action))h['x-device-id']=getDeviceId();
-  const safeToRetry=['GET','HEAD'].includes(String(method).toUpperCase()) || action==='attempt';
-  const maxAttempts=safeToRetry?(action==='attempt'?2:action==='challenge-result'?2:3):1;
-  let lastError=null;
-  for(let attempt=1;attempt<=maxAttempts;attempt++){
-    let r,text;
-    const controller=timeoutMs>0?new AbortController():null;
-    const timer=controller?setTimeout(()=>controller.abort(),timeoutMs):null;
-    try{
-      r=await fetch(u,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body),...(controller?{signal:controller.signal}:{}),...(feedback!=='auto'?{gbFeedback:feedback}:{})});
-      text=await r.text();
-    }catch(error){
-      lastError=error;
-      if(attempt<maxAttempts){await new Promise(resolve=>setTimeout(resolve,350*Math.pow(2,attempt-1)));continue;}
-      const timedOut=error?.name==='AbortError';
-      const e=new Error(timedOut?'The result server took too long to respond. Your submission is safe. Tap Retry to check again.':'Unable to connect to the Gifted Brainz server. Check your network or try again.');e.status=0;throw gbStudentSafeError(e);
-    }finally{if(timer)clearTimeout(timer);}
-    let d={};
-    try{d=text?JSON.parse(text):{};}catch{d={error:text?.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim()||`Request failed (${r.status})`};}
-    if(r.status===401&&auth.token&&action!=='login'&&!action.startsWith('admin-')){storage.remove('gb_admin_token');auth.token='';state.authRecovery=false;render();}
-    if(r.status===401&&studentAuth.token&&(['student-dashboard','student-logout'].includes(action)||/^(sign in to your gifted brainz account|your student session has expired)/i.test(String(d.error||'')))){storage.remove('gb_student_token');studentAuth.token='';state.studentAccount=null;state.studentAccountData=null;state.studentPortalError='Your sign-in session has expired. Please sign in again.';state.studentPortalPage='login';render();}
-    if(r.ok)return d;
-    lastError=new Error(d.error||`Request failed (${r.status})`);lastError.status=r.status;lastError.payload=d;
-    if(safeToRetry&&[408,429,500,502,503,504,520,521,522,524].includes(r.status)&&attempt<maxAttempts){
-      const retryAfter=Number(r.headers.get('retry-after'));
-      const wait=Number.isFinite(retryAfter)?Math.min(5000,Math.max(250,retryAfter*1000)):350*Math.pow(2,attempt-1);
-      await new Promise(resolve=>setTimeout(resolve,wait));continue;
-    }
-    throw gbStudentSafeError(lastError);
-  }
-  throw gbStudentSafeError(lastError||new Error('Request failed.'));
-};
-function formatDateTime(value){try{const d=new Date(value);return Number.isNaN(d.getTime())?'Recently':d.toLocaleString(undefined,{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});}catch{return 'Recently';}}
-function pageName(){return {dashboard:'Dashboard',portal:'Portal Manager',academy:'Academy Learning',students:'Students & Access',operations:'Engagement & Operations',intelligence:'Intelligence Centre',quizzes:'Quiz Management',questions:'Question Bank',challenges:'Theory Questions',ai:'AI Question Studio',results:'Student Results',libraries:'CBT Libraries',pools:'Question Pools',analytics:'Performance Analytics',feedback:'Student Feedback',settings:'Settings'}[state.page]||'Gifted Brainz';}
-function shell(content){
-  const item=(page,icon,label)=>`<button type="button" class="${state.page===page?'active':''}" aria-current="${state.page===page?'page':'false'}" onclick="nav('${page}')"><span class="ic" aria-hidden="true">${window.gb62Icon?window.gb62Icon(icon,18):''}</span><span>${label}</span></button>`;
-  const group=(name,items)=>`<div class="nav-group"><div class="nav-group-title">${name}</div>${items.join('')}</div>`;
-  return `<div class="app-shell"><aside class="sidebar" id="sidebar" aria-label="Assessment Hub administrator navigation">
-    <div class="brand"><img src="assets/icon-light.png" alt="Gifted Brainz"><div><strong>GIFTED BRAINZ</strong><small>ASSESSMENT HUB</small></div><button class="hub-side-close" aria-label="Close menu" type="button" onclick="document.getElementById('sidebar').classList.remove('open')">×</button></div>
-    <nav class="nav" aria-label="Admin sections">
-      ${group('OVERVIEW',[item('dashboard','house','Dashboard'),item('analytics','chart','Analytics')])}
-      ${group('PLATFORM',[item('portal','globe','Portal Manager'),item('academy','graduation','Academy Learning'),item('students','users','Students & Access'),item('operations','megaphone','Engagement & Operations'),item('intelligence','trend','Intelligence Centre')])}
-      ${group('ASSESSMENTS',[item('quizzes','clipboard','CBT Tests'),item('questions','book','Question Bank'),item('challenges','pen','Theory Questions'),item('ai','sparkles','AI Question Studio')])}
-      ${group('STUDENT ACTIVITY',[item('results','trophy','Results & Leaderboards'),item('feedback','message','Student Feedback')])}
-      ${group('LEARNING LIBRARIES',[item('libraries','library','CBT Libraries'),item('pools','brain','Question Pools')])}
-      ${group('ACCOUNT',[item('settings','settings','Settings')])}
-    </nav>
-    <div class="sidebar-footer">No cramming, just understanding.<br>Gifted Brainz • Assessment Hub</div>
-  </aside>
-  <button id="hubMenuScrim" class="hub-menu-scrim" type="button" aria-label="Close navigation" onclick="document.getElementById('sidebar').classList.remove('open')"></button>
-  <main class="main"><header class="topbar"><div class="top-left"><button type="button" class="mobile-menu" aria-label="Open navigation" onclick="document.getElementById('sidebar').classList.toggle('open')">${window.gb62Icon?window.gb62Icon('menu',16):''}<span>Menu</span></button><span class="crumb">${esc(pageName())}</span></div>
-    <div class="user-chip"><span class="admin-label">Administrator</span><button class="mini hub-signout" onclick="logoutAdmin()" title="Sign out">Sign out</button></div></header>
-  <section class="content">${state.bootstrapWarnings?.length?`<div class="system-warning" role="status"><div><strong>Some dashboard data is temporarily unavailable.</strong><div>${state.bootstrapWarnings.slice(0,3).map(w=>`<span>${esc(w)}</span>`).join('')}</div></div><button class="mini" onclick="retryAdminLoad()">↻ Retry</button></div>`:''}${content}</section></main></div>`;
-}
-// ------------------------- Public portal and academy catalogue -------------------------
-function portalGo(page,selection={}){state.studentPortalPage='';state.portalPage=page;state.portalSelection=selection;render();window.scrollTo({top:0,behavior:'smooth'});}
-function openAdminLogin(){state.studentPortalPage='';state.adminRequested=true;render();if(!state.healthChecked)checkHealth();}
-function portalPublicExams(){return (state.portalConfig?.exams||[]).filter(x=>x.status==='published');}
-function portalPublicProgrammes(){return (state.portalConfig?.programmes||[]).filter(x=>x.status==='published');}
-function portalQuizById(id){return (state.portalQuizzes||[]).find(q=>String(q.id)===String(id));}
-function portalBrand(){return state.portalConfig?.brand||PORTAL_DEFAULT_CONFIG.brand;}
-function portalHeader(){const b=portalBrand();return `<header class="gb-portal-header"><button class="gb-portal-brand" onclick="portalGo('home')"><img src="assets/icon.png" alt="Gifted Brainz logo"><span><strong>${esc(b.name)}</strong><small>${esc(b.subtitle)}</small></span></button><nav class="gb-portal-nav"><button class="${state.portalPage==='home'?'active':''}" onclick="portalGo('home')">Home</button><button class="${['assessments','exam','subject'].includes(state.portalPage)?'active':''}" onclick="portalGo('assessments')">Assessment Centre</button><button class="${['academy','programme','course'].includes(state.portalPage)?'active':''}" onclick="portalGo('academy')">Academy</button></nav><div class="gb-portal-actions"><button class="gb-portal-student" onclick="openStudentAccount()">${studentAuth.token?'My dashboard':'Student sign in'}</button><button class="gb-portal-admin" onclick="openAdminLogin()">Administrator ↗</button></div></header>`;}
-function portalFooter(){const b=portalBrand();return `<footer class="gb-portal-footer"><span>© ${new Date().getFullYear()} ${esc(b.name)}.</span><span>${esc(b.tagline)}</span></footer>`;}
-function portalShell(content){
-  const workspacePages=['dashboard','dashboard-error','assessments','libraries','pools','my-academy','results','services','profile','course'];
-  const studentWorkspace=Boolean(studentAuth.token&&workspacePages.includes(state.studentPortalPage));
-  if(!studentWorkspace)return `<div class="gb-portal">${portalHeader()}<main class="gb-portal-main">${content}</main>${portalFooter()}</div>`;
-  const student=state.studentAccountData?.student||state.studentAccount||{};
-  const fullName=String(student.fullName||'Student').trim()||'Student';
-  const initials=fullName.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part.charAt(0).toUpperCase()).join('')||'S';
-  const pageTitles={dashboard:'Dashboard','dashboard-error':'Dashboard',assessments:'Assessments',libraries:'CBT Library',pools:'Question Pools','my-academy':'My Academy',results:'Results',services:'Student Support',profile:'My Profile',course:'Course Workspace'};
-  const title=pageTitles[state.studentPortalPage]||'Student Workspace';
-  const today=new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
-  return `<div class="gb-portal gb61-student-shell">${portalHeader()}<div class="gb61-main-column"><header class="gb61-topbar"><div class="gb61-topbar-title"><h1>${title}</h1><p>${state.studentPortalPage==='dashboard'?'Your learning overview':esc(today)}</p></div><div class="gb61-topbar-account"><div class="gb61-avatar">${esc(initials)}</div><div class="gb61-topbar-user"><strong>${esc(fullName)}</strong><small>Student account</small></div><button type="button" class="gb61-signout" onclick="studentAccountLogout()">Sign out</button></div></header><main class="gb-portal-main gb61-content">${content}</main></div></div>`;
-}
-function portalExamCard(exam){const subjects=(exam.subjects||[]).filter(x=>(x.quizIds||[]).some(id=>portalQuizById(id)));const accent=escAttr(exam.accent||'#D7A944');return `<button class="gb-portal-card gb-exam-card" style="--card-accent:${accent}" onclick="portalGo('exam',{examId:'${escAttr(exam.id)}'})"><span class="gb-card-logo">${exam.logoUrl?`<img src="${escAttr(exam.logoUrl)}" alt="">`:'<span>✦</span>'}</span><span class="gb-card-content"><strong>${esc(exam.name)}</strong><small>${esc(exam.description||'Explore available subjects and assessments.')}</small><em>${subjects.length} subject${subjects.length===1?'':'s'} available</em></span><span class="gb-card-arrow">↗</span></button>`;}
-function portalProgrammeCard(programme){return `<button class="gb-portal-card gb-programme-card" onclick="portalGo('programme',{programmeId:'${escAttr(programme.id)}'})"><span class="gb-programme-image">${programme.imageUrl?`<img src="${escAttr(programme.imageUrl)}" alt="">`:'<span>✧</span>'}</span><span class="gb-card-content"><strong>${esc(programme.name)}</strong><small>${esc(programme.description||'Explore this learning programme.')}</small><em>${esc(programme.duration||'Structured learning programme')}</em></span><span class="gb-card-arrow">↗</span></button>`;}
-function portalHome(){
-  if(window.gb60RenderPublicHome){window.gb60RenderPublicHome();return '';}
-  // The public homepage bundle is loaded before app.js. If its renderer is
-  // absent here, this is a failed asset/startup condition, not an operation
-  // that can finish by waiting. Show a useful recovery action instead of an
-  // indefinite animated loading screen.
-  return '<main class="gb63-loader-screen"><section class="gb63-loader-card"><div class="gb63-loader-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div><span class="gb63-loader-brand">GIFTED BRAINZ</span><h1 class="gb63-loader-title">The academy homepage could not be opened.</h1><p class="gb63-loader-subtitle">Please refresh the page to try again.</p><button class="startup-retry" type="button" onclick="window.location.reload()">Try again</button></section></main>';
-}
-function portalPage(){switch(state.portalPage){case'assessments':return portalAssessments();case'exam':return portalExamDetail();case'subject':return portalSubjectDetail();case'academy':return portalAcademy();case'programme':return portalProgrammeDetail();case'course':return portalCourseDetail();default:return portalHome();}}
-// ------------------------- Academy LMS: public courses and student learning space -------------------------
-function portalCourseCard(course){
-  return `<button class="gb-portal-card gb-programme-card gb-course-card" onclick="portalGo('course',{courseId:'${escAttr(course.id)}'})"><span class="gb-programme-image">${course.cover_image_url?`<img src="${escAttr(course.cover_image_url)}" alt="">`:'<span>▤</span>'}</span><span class="gb-card-content"><strong>${esc(course.title)}</strong><small>${esc(course.description||'Structured online course with guided lessons and assignments.')}</small><em>${Number(course.moduleCount)||0} modules · ${Number(course.lessonCount)||0} lessons${course.duration?' · '+esc(course.duration):''}</em></span><span class="gb-card-arrow">↗</span></button>`;
-}
-function portalCourseDetail(){
-  const course=(state.academyPublicCourses||[]).find(x=>String(x.id)===String(state.portalSelection.courseId));
-  if(!course)return portalAcademy();
-  const enrolled=(state.studentAcademyData?.courses||[]).find(x=>String(x.id)===String(course.id));
-  const action=enrolled?`<button class="gb-btn gb-btn-gold" onclick="studentAccountOpenCourse('${escAttr(course.id)}')">Continue learning →</button>`:(studentAuth.token&&!state.studentAcademyData)?`<button class="gb-btn gb-btn-outline" onclick="openStudentAccount()">Check my enrolment →</button>`:course.enrollment_mode==='open'?`<button class="gb-btn gb-btn-gold" onclick="portalCourseStartEnrol('${escAttr(course.id)}')">${studentAuth.token?'Enrol in this course':'Sign in to enrol'} →</button>`:`<span class="gb-programme-note">Administrator-assigned enrolment. Contact Gifted Brainz for access.</span>`;
-  return portalShell(`<div class="gb-portal-page-head"><button class="gb-back-link" onclick="portalGo('academy')">← Gifted Brainz Academy</button><span class="gb-portal-kicker">ONLINE COURSE</span><h1>${esc(course.title)}</h1><p>${esc(course.description||'A structured learning course from Gifted Brainz Academy.')}</p></div><article class="gb-programme-detail gb-course-public-detail"><div class="gb-programme-detail-image">${course.cover_image_url?`<img src="${escAttr(course.cover_image_url)}" alt="">`:'<span>▤</span>'}</div><div class="gb-programme-detail-copy"><span class="gb-portal-kicker">COURSE OVERVIEW</span><h2>${esc(course.duration||'Self-paced learning')}</h2><p>${esc(course.description||'Follow structured lessons, complete learning activities and monitor your progress.')}</p><div class="gb-course-stat-row"><span><strong>${Number(course.moduleCount)||0}</strong> Modules</span><span><strong>${Number(course.lessonCount)||0}</strong> Lessons</span></div><div class="gb-programme-action">${action}</div></div></article>`);
-}
-async function portalCourseStartEnrol(courseId){
-  if(!studentAuth.token){state.studentEnrolAfterLogin=courseId;state.portalPage='course';state.portalSelection={courseId};openStudentAccount();return;}
-  try{await api('student-academy-enrol',{method:'POST',body:{courseId}});await loadStudentAccountDashboard();studentAccountOpenCourse(courseId);toast('You are enrolled in this course.');}
-  catch(error){toast(error.message||'Course enrolment could not be completed.');}
-}
-
-// ------------------------- Academy LMS: student course workspace -------------------------
-function studentCourseById(courseId){return (state.studentAcademyData?.courses||[]).find(c=>String(c.id)===String(courseId));}
-function studentAccountOpenCourse(courseId){
-  if(!studentAuth.token){state.studentPortalPage='login';render();return;}
-  const course=studentCourseById(courseId);
-  if(!course){toast('This course is not currently assigned to your account.');return;}
-  state.studentCourseId=String(courseId);
-  state.studentLessonId=course.modules?.flatMap(m=>m.lessons||[]).find(l=>l.progress?.status!=='completed')?.id||course.modules?.[0]?.lessons?.[0]?.id||'';
-  state.studentPortalPage='course';render();
-}
-function studentCourseWorkspace(){
-  const course=studentCourseById(state.studentCourseId);
-  if(!course)return portalShell(`<section class="gb-account-page"><div class="gb-account-login-card"><h1>Course not found</h1><p>This course is no longer assigned to your account.</p><button class="gb-btn gb-btn-navy" onclick="studentAccountNavigate('my-academy')">Return to My Academy</button></div></section>`);
-  const allLessons=(course.modules||[]).flatMap(m=>m.lessons||[]);
-  let lesson=allLessons.find(l=>String(l.id)===String(state.studentLessonId));
-  if(!lesson&&allLessons.length){lesson=allLessons[0];state.studentLessonId=lesson.id;}
-  const done=lesson?.progress?.status==='completed';
-  const media=lesson?.media_url||'',resource=lesson?.resource_url||'';
-  const quiz=lesson?.linkedQuiz;
-  const lessonContent=lesson?`<article class="gb-learning-lesson"><div class="gb-learning-lesson-top"><div><span class="gb-portal-kicker">${esc(String(lesson.lesson_type||'lesson').toUpperCase())} LESSON</span><h2>${esc(lesson.title)}</h2><p>${esc(lesson.description||'Work through this lesson carefully before moving to the next activity.')}</p></div><span class="gb-learning-status ${done?'completed':'pending'}">${done?'Completed':'In progress'}</span></div>${lesson.content?`<div class="gb-learning-content">${esc(lesson.content).replace(/\n/g,'<br>')}</div>`:''}${media?`<div class="gb-learning-link-card"><span>▶</span><div><strong>${lesson.lesson_type==='live'?'Join live class':'Watch lesson'}</strong><small>Opens the lesson media in a new tab.</small></div><a class="gb-btn gb-btn-outline" href="${escAttr(media)}" target="_blank" rel="noopener noreferrer">Open lesson ↗</a></div>`:''}${resource?`<div class="gb-learning-link-card"><span>↧</span><div><strong>Learning material</strong><small>Open the supplementary resource.</small></div><a class="gb-btn gb-btn-outline" href="${escAttr(resource)}" target="_blank" rel="noopener noreferrer">Open resource ↗</a></div>`:''}${quiz?`<div class="gb-learning-link-card"><span>▤</span><div><strong>Knowledge check</strong><small>${esc(quiz.title)}</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenAssessment('${escAttr(quiz.slug)}')">Take assessment →</button></div>`:''}<div class="gb-learning-lesson-actions"><span>${Number(lesson.duration_minutes)||0} minute${Number(lesson.duration_minutes)===1?'':'s'} ${done?'· Progress saved':''}</span><button class="gb-btn gb-btn-gold" ${done?'disabled':''} onclick="studentMarkLessonComplete('${escAttr(lesson.id)}')">${done?'✓ Lesson completed':'Mark lesson as complete'}</button></div></article>`:`<div class="gb-portal-empty"><span>▤</span><strong>No published lessons yet</strong><p>Your instructor will add course lessons here.</p></div>`;
-  const lessonNav=(course.modules||[]).map((module,index)=>`<section class="gb-learning-module-nav"><div class="gb-learning-module-heading"><small>MODULE ${index+1}</small><strong>${esc(module.title)}</strong></div>${(module.lessons||[]).map(item=>`<button class="gb-learning-lesson-link ${String(item.id)===String(lesson?.id)?'active':''} ${item.progress?.status==='completed'?'done':''}" onclick="state.studentLessonId='${escAttr(item.id)}';render()"><span>${item.progress?.status==='completed'?'✓':'○'}</span><span><strong>${esc(item.title)}</strong><small>${esc(item.lesson_type)}${item.duration_minutes?' · '+item.duration_minutes+' min':''}</small></span></button>`).join('')||'<small class="gb-learning-empty">Lessons will appear here.</small>'}</section>`).join('');
-  const assignmentCards=(course.assignments||[]).map(a=>{const submission=a.submission;const late=a.due_at&&Date.parse(a.due_at)<Date.now();return `<article class="gb-learning-assignment"><div class="gb-learning-assignment-head"><div><span class="gb-portal-kicker">ASSIGNMENT · MAX ${Number(a.max_score)||100} MARKS</span><h3>${esc(a.title)}</h3></div><span class="gb-learning-status ${submission?.status==='graded'?'completed':submission?'pending':'pending'}">${submission?.status==='graded'?'Graded':submission?'Submitted':late?'Deadline passed':'Not submitted'}</span></div><p>${esc(a.instructions||'Complete the assignment and submit your written response.')}</p>${a.due_at?`<small class="gb-learning-due">Due: ${esc(formatDateTime(a.due_at))}</small>`:''}${submission?`<div class="gb-learning-submission"><strong>Your submission</strong><p>${esc(submission.response_text||'Response submitted')}</p>${submission.status==='graded'?`<div class="gb-learning-grade"><strong>${Number(submission.score)||0} / ${Number(a.max_score)||100}</strong><span>${esc(submission.feedback||'No additional feedback.')}</span></div>`:`<small>Submitted ${esc(formatDateTime(submission.submitted_at))}. Awaiting marking.</small>`}</div>`:late?'<div class="gb-learning-empty">The deadline has passed. Contact your instructor if an extension is required.</div>':`<div class="gb-learning-submit-form"><label for="gbAssignment_${escAttr(a.id)}">Your response</label><textarea id="gbAssignment_${escAttr(a.id)}" rows="5" maxlength="20000" placeholder="Type your assignment response here…"></textarea><button class="gb-btn gb-btn-navy" onclick="studentSubmitAcademyAssignment('${escAttr(a.id)}')">Submit assignment →</button></div>`}</article>`;}).join('');
-  return portalShell(`<section class="gb-learning-workspace"><div class="gb-learning-course-head"><button class="gb-back-link" onclick="studentAccountNavigate('my-academy')">← My Academy</button><div class="gb-learning-course-title"><span class="gb-portal-kicker">GIFTED BRAINZ ACADEMY</span><h1>${esc(course.title)}</h1><p>${esc(course.description||'Your structured learning space.')}</p></div><div class="gb-learning-progress"><div><strong>${Number(course.progressPercent)||0}%</strong><small>COURSE PROGRESS</small></div><div class="gb-learning-progress-track"><span style="width:${Math.max(0,Math.min(100,Number(course.progressPercent)||0))}%"></span></div><small>${Number(course.completedLessons)||0} of ${Number(course.totalLessons)||0} lessons completed</small></div></div><div class="gb-learning-layout"><aside class="gb-learning-sidebar"><div class="gb-learning-sidebar-head"><strong>Course contents</strong><small>${allLessons.length} lessons</small></div>${lessonNav}</aside><div class="gb-learning-main">${lessonContent}<section class="gb-learning-assignments"><div class="gb-student-section-head"><div><span class="gb-portal-kicker">PUT YOUR LEARNING INTO PRACTICE</span><h2>Assignments</h2><p>Submit your work here and review your instructor's feedback.</p></div></div>${assignmentCards||'<div class="gb-learning-empty">There are no assignments for this course yet.</div>'}</section></div></div></section>`);
-}
-async function studentMarkLessonComplete(lessonId){try{await api('student-lesson-complete',{method:'POST',body:{lessonId}});await loadStudentAcademyData(false);toast('Lesson progress saved.');}catch(error){toast(error.message||'Progress could not be saved.');}}
-async function studentSubmitAcademyAssignment(assignmentId){const responseText=$(`#gbAssignment_${CSS.escape(assignmentId)}`)?.value||'';if(!responseText.trim())return toast('Write your response before submitting.');if(!await appConfirm('Submit this assignment?','After submission, your instructor will be able to review and mark your response.','Submit assignment'))return;try{await api('student-assignment-submit',{method:'POST',body:{assignmentId,responseText}});await loadStudentAcademyData(false);toast('Assignment submitted successfully.');}catch(error){toast(error.message||'Assignment could not be submitted.');}}
-async function loadStudentAcademyData(showLoading=true){
-  if(showLoading){state.studentAcademyLoading=true;render();}
-  try{const data=await api('student-academy',{feedback:showLoading?'auto':'none'});state.studentAcademyData=data;}
-  catch(error){state.studentAcademyError=gbStudentSafeError(error).message;if(error.status===401){studentAuth.token='';storage.remove('gb_student_token');state.studentPortalPage='login';}}
-  finally{state.studentAcademyLoading=false;if(!showLoading&&state.studentPortalPage==='course')render();}
-}
-
-// ------------------------- Administrator: Academy LMS management -------------------------
-async function loadAcademyAdminData(silent=false){
-  if(state.academyAdminRequestInFlight)return;state.academyAdminRequestInFlight=true;state.academyAdminLoading=!silent;if(!silent)render();
-  try{const data=await api('admin-academy',{feedback:silent?'none':'auto'});state.academyAdminData=data;state.academyAdminError='';state.academyAdminLoaded=true;if(!state.academySelectedCourseId&&data.courses?.length)state.academySelectedCourseId=data.courses[0].id;}
-  catch(error){state.academyAdminError=error.message||'Academy management data could not be loaded.';}
-  finally{state.academyAdminRequestInFlight=false;state.academyAdminLoading=false;render();}
-}
-function academyAdminData(){return state.academyAdminData||{courses:[],modules:[],lessons:[],assignments:[],enrollments:[],submissions:[],students:[],groups:[],memberships:[],quizzes:[],programmes:[],programmeResources:[],pools:[]};}
-function academySelectedProgramme(){return academyAdminData().programmes.find(p=>String(p.id)===String(state.academySelectedProgrammeId))||null;}
-function academyProgrammeCourses(programmeId){return academyAdminData().courses.filter(c=>String(c.portal_programme_id||'')===String(programmeId));}
-function academySelectedCourse(){return academyAdminData().courses.find(c=>String(c.id)===String(state.academySelectedCourseId)&&(!state.academySelectedProgrammeId||String(c.portal_programme_id||'')===String(state.academySelectedProgrammeId)))||null;}
-async function loadAcademyAdminData(silent=false){
-  if(state.academyAdminRequestInFlight)return;
-  state.academyAdminRequestInFlight=true;state.academyAdminLoading=!silent;
-  if(!silent)render();
-  try{
-    const data=await api('admin-academy',{feedback:silent?'none':'auto'});
-    state.academyAdminData=data;state.academyAdminError='';state.academyAdminLoaded=true;
-    const programmes=data.programmes||[];
-    if(!programmes.some(p=>String(p.id)===String(state.academySelectedProgrammeId)))state.academySelectedProgrammeId=programmes[0]?.id||'';
-    const courses=academyProgrammeCourses(state.academySelectedProgrammeId);
-    if(!courses.some(c=>String(c.id)===String(state.academySelectedCourseId)))state.academySelectedCourseId=courses[0]?.id||'';
-  }catch(error){state.academyAdminError=error.message||'Academy management data could not be loaded.';}
-  finally{state.academyAdminRequestInFlight=false;state.academyAdminLoading=false;render();}
-}
-function academySelectProgramme(id){
-  state.academySelectedProgrammeId=String(id||'');
-  const courses=academyProgrammeCourses(state.academySelectedProgrammeId);
-  state.academySelectedCourseId=courses[0]?.id||'';
-  state.academyAdminTab='modules';
-  render();
-}
-function academySelectCourse(id){state.academySelectedCourseId=String(id||'');state.academyAdminTab='modules';render();}
-function academyAdminPage(){
-  const data=academyAdminData(),programmes=data.programmes||[],programme=academySelectedProgramme();
-  const courses=academyProgrammeCourses(programme?.id),course=academySelectedCourse();
-  const topics=(data.modules||[]).filter(m=>courses.some(c=>String(c.id)===String(m.course_id)));
-  const lessons=(data.lessons||[]).filter(l=>topics.some(m=>String(m.id)===String(l.module_id)));
-  const activeEnrollments=(data.enrollments||[]).filter(e=>e.status==='active');
-  const pending=(data.submissions||[]).filter(s=>s.status==='submitted');
-  const privateText=programme?.access_mode==='private'?'<span class="tag gold">Private programme</span>':'<span class="tag green">Public programme</span>';
-  return shell(`<div class="section-head"><div><h1 class="page-title">Gifted Brainz Academy</h1><div class="page-sub">Manage programmes, subjects, topics, learning resources and programme access.</div></div><div class="toolbar"><button class="btn btn-ghost" onclick="window.open(location.pathname+'?portal=1','_blank')">↗ Preview Academy</button><button class="btn btn-primary" onclick="academyOpenModal('programme')">＋ Create programme</button></div></div>
-    ${state.academyAdminError?`<div class="system-warning"><strong>${esc(state.academyAdminError)}</strong><button class="mini" onclick="loadAcademyAdminData()">Retry</button></div>`:''}
-    <div class="grid stats gb-academy-stats">
-      <div class="stat"><div class="label">PROGRAMMES</div><div class="value">${programmes.length}</div><div class="delta">Public and private learning programmes</div></div>
-      <div class="stat"><div class="label">SUBJECTS</div><div class="value">${data.courses?.length||0}</div><div class="delta">Across all programmes</div></div>
-      <div class="stat"><div class="label">TOPICS & RESOURCES</div><div class="value">${topics.length} / ${lessons.length}</div><div class="delta">Curriculum and learning materials</div></div>
-      <div class="stat"><div class="label">ACTIVE ENROLMENTS</div><div class="value">${activeEnrollments.length}</div><div class="delta">${pending.length} submissions awaiting marking</div></div>
-    </div>
-    <section class="card gb-academy-programme-toolbar">
-      <div class="field"><label for="gbAcProgrammeSelect">Select programme</label><select id="gbAcProgrammeSelect" onchange="academySelectProgramme(this.value)"><option value="">Choose a programme</option>${programmes.map(p=>`<option value="${escAttr(p.id)}" ${String(p.id)===String(programme?.id)?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
-      <div class="gb-academy-programme-actions">${programme?privateText:''}<button class="btn btn-ghost" ${!programme?'disabled':''} onclick="academyOpenModal('programme','${escAttr(programme?.id||'')}')">Edit programme</button><button class="btn btn-ghost" ${!programme?'disabled':''} onclick="academyOpenModal('programme-resources')">Assign CBTs / Question Pools</button><button class="btn btn-ghost" ${!programme?'disabled':''} onclick="academyOpenModal('programme-enrolment')">Enrol by student code</button><button class="btn btn-primary" ${!programme?'disabled':''} onclick="academyOpenModal('course')">＋ Add subject</button></div>
-    </section>
-    ${programme?`<div class="gb-academy-programme-summary"><div><span class="gb-portal-kicker">SELECTED PROGRAMME</span><h2>${esc(programme.name)}</h2><p>${esc(programme.description||'No programme description yet.')}</p></div><div class="gb-academy-programme-terms">${programme.access_mode==='private'?`<strong>₦${(Number(programme.price_kobo||0)/100).toLocaleString('en-NG')}</strong><small>${Number(programme.subscription_days)||0} days access</small>`:'<strong>Free access</strong><small>Public programme</small>'}</div></div>`:''}
-    <div class="gb-academy-admin-layout">
-      <aside class="card gb-academy-course-list">
-        <div class="section-head"><div><h2>Subjects</h2><div class="sub">Choose a subject to manage its topics and resources.</div></div></div>
-        ${state.academyAdminLoading?'<div class="empty">Loading Academy…</div>':!programme?'<div class="empty">Create or select a programme to begin.</div>':courses.map(c=>`<button class="gb-academy-course-choice ${String(c.id)===String(course?.id)?'active':''}" onclick="academySelectCourse('${escAttr(c.id)}')"><span class="gb-academy-course-choice-icon">${c.cover_image_url?`<img src="${escAttr(c.cover_image_url)}" alt="">`:'▤'}</span><span><strong>${esc(c.title)}</strong><small>${esc(c.status)} · ${topics.filter(m=>String(m.course_id)===String(c.id)).length} topics</small></span><b>›</b></button>`).join('')||'<div class="empty">No subjects in this programme yet. Add your first subject.</div>'}
-      </aside>
-      <section class="card gb-academy-admin-workspace">
-        ${course?academyAdminCoursePanel(course):'<div class="gb-academy-empty-workspace"><span class="gb63-empty-illustration">'+(window.gb62Icon?window.gb62Icon('book-open',34):'')+'</span><h2>Build your programme</h2><p>Add subjects, organise topics and place videos, notes and other learning materials under each topic.</p><button class="btn btn-primary" onclick="academyOpenModal(\\'course\\')">＋ Add subject</button></div>'}
-      </section>
-    </div>
-    ${state.academyModal?academyModalHtml():''}`);
-}
-function academyAdminCoursePanel(course){
-  const data=academyAdminData(),modules=(data.modules||[]).filter(m=>String(m.course_id)===String(course.id)).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));
-  const moduleIds=new Set(modules.map(m=>String(m.id)));
-  const lessons=(data.lessons||[]).filter(l=>moduleIds.has(String(l.module_id))).sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));
-  const assignments=(data.assignments||[]).filter(a=>String(a.course_id)===String(course.id));
-  const enrollments=(data.enrollments||[]).filter(e=>String(e.course_id)===String(course.id));
-  const submissions=(data.submissions||[]).filter(s=>assignments.some(a=>String(a.id)===String(s.assignment_id)));
-  const tabs=[['modules','Topics & resources'],['assignments','Assignments'],['enrolments','Subject enrolments'],['submissions','Submissions']];
-  let content='';
-  if(state.academyAdminTab==='assignments')content=`<div class="gb-academy-list-head"><div><h3>Subject assignments</h3><p>Publish written tasks and set submission deadlines.</p></div><button class="btn btn-primary" onclick="academyOpenModal('assignment')">＋ Add assignment</button></div>${assignments.map(a=>`<article class="gb-academy-admin-row"><span class="gb-academy-row-icon">✍</span><div><strong>${esc(a.title)}</strong><small>${a.due_at?'Due '+esc(formatDateTime(a.due_at)):'No deadline'} · Max ${Number(a.max_score)||100} marks · ${esc(a.status)}</small></div><button class="mini" onclick="academyOpenModal('assignment','${escAttr(a.id)}')">Edit</button><button class="mini danger" onclick="academyDeleteItem('assignment','${escAttr(a.id)}')">Delete</button></article>`).join('')||'<div class="empty">No assignments added to this subject.</div>'}`;
-  else if(state.academyAdminTab==='enrolments')content=`<div class="gb-academy-list-head"><div><h3>Student enrolments</h3><p>Review subject-level enrolments. Private-programme access is controlled by programme subscriptions.</p></div><button class="btn btn-primary" onclick="academyOpenModal('enrolment')">＋ Assign students</button></div>${enrollments.map(e=>{const st=data.students.find(s=>String(s.id)===String(e.student_id));return `<article class="gb-academy-admin-row"><span class="gb-academy-row-icon">👤</span><div><strong>${esc(st?.full_name||'Student')}</strong><small>${esc(st?.student_code||'')} · ${esc(st?.email||'')} · ${esc(e.status)} · ${esc(formatDateTime(e.enrolled_at))}</small></div>${e.status==='active'?`<button class="mini danger" onclick="academyRevokeStudent('${escAttr(e.student_id)}')">Revoke</button>`:'<span class="tag red">Revoked</span>'}</article>`;}).join('')||'<div class="empty">No individual subject enrolments recorded.</div>'}`;
-  else if(state.academyAdminTab==='submissions')content=`<div class="gb-academy-list-head"><div><h3>Assignment submissions</h3><p>Read submitted work and enter marks with feedback.</p></div><span class="tag ${submissions.some(s=>s.status==='submitted')?'gold':'green'}">${submissions.filter(s=>s.status==='submitted').length} awaiting marking</span></div>${submissions.map(s=>{const a=assignments.find(x=>String(x.id)===String(s.assignment_id)),st=data.students.find(x=>String(x.id)===String(s.student_id));return `<article class="gb-academy-submission-row"><div><strong>${esc(st?.full_name||'Student')} · ${esc(a?.title||'Assignment')}</strong><small>${esc(formatDateTime(s.submitted_at))} · ${esc(s.status)}${s.status==='graded'?' · Score '+Number(s.score||0)+' / '+Number(a?.max_score||100):''}</small><p>${esc((s.response_text||'').slice(0,450))}${(s.response_text||'').length>450?'…':''}</p></div><button class="mini" onclick="academyOpenModal('grade','${escAttr(s.id)}')">${s.status==='graded'?'Edit mark':'Mark submission'}</button></article>`;}).join('')||'<div class="empty">No submissions have been received for this subject.</div>'}`;
-  else content=`<div class="gb-academy-list-head"><div><h3>Subject curriculum</h3><p>Each topic can contain several learning resources. Topic completion is controlled by the administrator.</p></div><button class="btn btn-primary" onclick="academyOpenModal('module')">＋ Add topic</button></div>${modules.map((m,index)=>{const resources=lessons.filter(l=>String(l.module_id)===String(m.id));return `<article class="gb-academy-module-card"><div class="gb-academy-module-top"><div><small>TOPIC ${index+1} · ORDER ${Number(m.sort_order)||0}</small><h3>${esc(m.title)}</h3><p>${esc(m.description||'No topic description.')}</p><span class="gb-academy-muted">${resources.length} learning resource(s) · ${esc(m.status)}</span><div class="gb-academy-topic-admin-status ${m.is_completed?'completed':'pending'}">${m.is_completed?'✓ Topic completed':'Topic not yet completed'}</div></div><div class="gb-academy-inline-actions"><button class="mini" onclick="academyToggleTopicCompletion('${escAttr(m.id)}',${m.is_completed?'false':'true'})">${m.is_completed?'Undo completion':'Mark completed'}</button><button class="mini" onclick="academyOpenModal('module','${escAttr(m.id)}')">Edit topic</button><button class="mini danger" onclick="academyDeleteItem('module','${escAttr(m.id)}')">Delete</button></div></div><div class="gb-academy-module-lessons">${resources.map(l=>`<div class="gb-academy-lesson-row"><span>${l.lesson_type==='video'?'▶':l.lesson_type==='live'?'◉':l.lesson_type==='resource'?'↧':'▤'}</span><div><strong>${esc(l.title)}</strong><small>${esc(l.lesson_type)} · ${Number(l.duration_minutes)||0} min · ${esc(l.status)}</small></div><button class="mini" onclick="academyOpenModal('lesson','${escAttr(l.id)}')">Edit</button><button class="mini danger" onclick="academyDeleteItem('lesson','${escAttr(l.id)}')">Delete</button></div>`).join('')||'<small class="gb-academy-muted">No learning resources under this topic yet.</small>'}</div><button class="gb-academy-add-lesson" onclick="academyOpenModal('lesson','','${escAttr(m.id)}')">＋ Add learning resource</button></article>`;}).join('')||'<div class="empty">Create the first topic for this subject.</div>'}`;
-  return `<div class="gb-academy-course-panel-head"><div><span class="gb-portal-kicker">SUBJECT WORKSPACE</span><h2>${esc(course.title)}</h2><p>${esc(course.description||'No subject description.')}</p><div class="gb-academy-course-badges"><span class="tag ${course.status==='published'?'green':'red'}">${esc(course.status)}</span><span class="tag">${course.enrollment_mode==='open'?'Open access':'Programme-controlled access'}</span><span class="tag">${enrollments.filter(e=>e.status==='active').length} individual enrolments</span></div></div><div class="gb-academy-course-actions"><button class="mini" onclick="academyOpenModal('course','${escAttr(course.id)}')">Edit subject</button><button class="mini danger" onclick="academyDeleteItem('course','${escAttr(course.id)}')">Delete subject</button></div></div><div class="gb-academy-tabs">${tabs.map(([key,label])=>`<button class="${state.academyAdminTab===key?'active':''}" onclick="state.academyAdminTab='${key}';render()">${label}${key==='modules'?' · '+modules.length:''}${key==='assignments'?' · '+assignments.length:''}${key==='enrolments'?' · '+enrollments.length:''}${key==='submissions'?' · '+submissions.length:''}</button>`).join('')}</div><div class="gb-academy-panel-content">${content}</div>`;
-}
-async function academyToggleTopicCompletion(topicId,isCompleted){
-  try{await api('admin-academy-topic-complete',{method:'POST',body:{topicId,isCompleted}});await loadAcademyAdminData(true);toast(isCompleted?'Topic marked as completed.':'Topic completion was removed.');}
-  catch(error){toast(error.message||'Topic completion could not be updated.');}
-}
-function academyOpenModal(type,id='',moduleId=''){
-  const d=academyAdminData(),course=academySelectedCourse();let item={};
-  if(type==='course')item=id?d.courses.find(x=>String(x.id)===String(id))||{}:{title:'',description:'',duration:'',cover_image_url:'',portal_programme_id:'',enrollment_mode:'assigned_only',status:'draft'};
-  if(type==='module')item=id?d.modules.find(x=>String(x.id)===String(id))||{}:{course_id:course?.id||'',title:'',description:'',sort_order:(d.modules||[]).filter(m=>String(m.course_id)===String(course?.id)).length+1,status:'published'};
-  if(type==='lesson')item=id?d.lessons.find(x=>String(x.id)===String(id))||{}:{module_id:moduleId||d.modules.find(m=>String(m.course_id)===String(course?.id))?.id||'',title:'',description:'',lesson_type:'article',content:'',media_url:'',resource_url:'',duration_minutes:0,linked_quiz_id:'',sort_order:1,status:'published'};
-  if(type==='assignment')item=id?d.assignments.find(x=>String(x.id)===String(id))||{}:{course_id:course?.id||'',module_id:'',title:'',instructions:'',due_at:'',max_score:100,status:'published'};
-  if(type==='grade')item=d.submissions.find(x=>String(x.id)===String(id))||{};
-  state.academyModal={type,id,item};render();
-}
-function academyLocalDateTime(value){if(!value)return '';try{const d=new Date(value);const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d);const get=k=>p.find(x=>x.type===k)?.value||'00';return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;}catch{return '';}}
 function academyModalHtml(){
   const m=state.academyModal||{},i=m.item||{},d=academyAdminData(),course=academySelectedCourse(),close=`state.academyModal=null;render()`;
   const field=(label,id,value='',type='text',extra='')=>`<div class="field"><label>${label}</label><input id="${id}" type="${type}" value="${escAttr(value??'')}" ${extra}></div>`;
@@ -542,6 +15,92 @@ function academyModalHtml(){
     title='Enrol students';saveLabel='Enrol selected';body=`<p class="gb-academy-modal-help">Select individual students or learning groups. Students in selected groups will be included automatically.</p><div class="field"><label>Learning groups</label><div class="gb-academy-check-grid">${d.groups.filter(g=>g.status==='active').map(g=>`<label><input type="checkbox" data-academy-group="${escAttr(g.id)}"><span>${esc(g.name)}</span></label>`).join('')||'<small>No active groups are available.</small>'}</div></div><div class="field"><label>Individual students</label><div class="gb-academy-check-grid gb-academy-student-checks">${d.students.filter(s=>s.status==='active').map(s=>`<label><input type="checkbox" data-academy-student="${escAttr(s.id)}"><span>${esc(s.full_name)} <small>${esc(s.student_code)}</small></span></label>`).join('')||'<small>No active students are available.</small>'}</div></div>`;
   }else if(m.type==='grade'){
     const assignment=d.assignments.find(a=>String(a.id)===String(i.assignment_id)),student=d.students.find(s=>String(s.id)===String(i.student_id));title='Mark assignment submission';saveLabel='Release mark';body=`<div class="gb-academy-mark-context"><strong>${esc(student?.full_name||'Student')} · ${esc(assignment?.title||'Assignment')}</strong><p>${esc(i.response_text||'')}</p></div><div class="field"><label>Score (maximum ${Number(assignment?.max_score)||100})</label><input id="gbAcScore" type="number" min="0" max="${Number(assignment?.max_score)||100}" step="0.01" value="${i.score??''}"></div><div class="field"><label>Feedback for student</label><textarea id="gbAcFeedback" rows="5" maxlength="5000">${esc(i.feedback||'')}</textarea></div>`;
+  }
+  return `<div class="modal-backdrop gb-academy-modal-backdrop" onclick="if(event.target===this){state.academyModal=null;render()}"><div class="modal modal-wide gb-academy-modal"><div class="modal-head"><div><h2>${title}</h2><div class="sub">Changes are saved securely to the Academy database.</div></div><button class="close" onclick="${close}" aria-label="Close">×</button></div><div class="gb-academy-modal-body"><div class="gb-academy-form-grid">${body}</div></div><div class="modal-actions"><button class="btn btn-ghost" onclick="${close}">Cancel</button><button class="btn btn-primary" onclick="academySaveModal()">${saveLabel}</button></div></div></div>`;
+}
+function academyModalHtml(){
+  const m=state.academyModal||{},i=m.item||{},d=academyAdminData(),programme=academySelectedProgramme(),course=academySelectedCourse();
+  const close="state.academyModal=null;render()";
+  const field=(label,id,value='',type='text',extra='')=>`<div class="field"><label>${label}</label><input id="${id}" type="${type}" value="${escAttr(value??'')}" ${extra}></div>`;
+  let title='',body='',saveLabel='Save';
+  if(m.type==='programme'){
+    const isPrivate=i.access_mode==='private';
+    title=m.id?'Edit programme':'Create Academy programme';saveLabel='Save programme';
+    body=`${field('Programme name','gbAcTitle',i.name,'text','maxlength="120" required')}
+      <div class="field"><label>Access type</label><select id="gbAcAccessMode" onchange="document.getElementById('gbAcPrivateTerms').hidden=this.value!=='private'"><option value="public" ${!isPrivate?'selected':''}>Public · Free</option><option value="private" ${isPrivate?'selected':''}>Private · Paid subscription</option></select></div>
+      <div id="gbAcPrivateTerms" class="gb-academy-private-terms" ${isPrivate?'':'hidden'}>${field('Price (NGN)','gbAcPrice',Number(i.price_kobo||0)/100,'number','min="1" step="1"')}${field('Subscription duration (days)','gbAcDays',Number(i.subscription_days)||30,'number','min="1" max="3650"')}</div>
+      ${field('Display duration / label','gbAcDurationLabel',i.duration_label||'')}
+      ${field('Programme image URL (HTTPS or uploaded image)','gbAcCover',i.image_url||'')}
+      <div class="field gb-academy-span"><label>Short description</label><textarea id="gbAcDescription" rows="3" maxlength="2500">${esc(i.description||'')}</textarea></div>
+      <div class="field gb-academy-span"><label>Programme details</label><textarea id="gbAcDetails" rows="5" maxlength="12000">${esc(i.details||'')}</textarea></div>
+      ${field('Enrolment / contact button label','gbAcCtaLabel',i.cta_label||'Enrolment information')}
+      ${field('Contact / enrolment link (optional)','gbAcCtaUrl',i.cta_url||'')}
+      <div class="field"><label>Publication status</label><select id="gbAcStatus"><option value="draft" ${i.status==='draft'?'selected':''}>Draft</option><option value="published" ${i.status==='published'?'selected':''}>Published</option><option value="archived" ${i.status==='archived'?'selected':''}>Archived</option></select></div>
+      <p class="gb-academy-modal-help">Changing the price or subscription period after payments or subscriptions exist is intentionally restricted to protect existing student access records.</p>`;
+  }else if(m.type==='programme-resources'){
+    const links=(d.programmeResources||[]).filter(r=>String(r.programme_id)===String(programme?.id));
+    const subjectId=String(i.subjectCourseId||'');
+    const selected=(type,id)=>links.some(r=>String(r.subject_course_id||'')===subjectId&&r.resource_type===type&&String(r.resource_id)===String(id));
+    title='Assign programme resources';saveLabel='Save assignments';
+    body=`<div class="field"><label>Programme</label><strong>${esc(programme?.name||'Select a programme')}</strong></div>
+      <div class="field"><label>Apply these assignments to</label><select id="gbAcResourceSubject"><option value="">All programme subjects</option>${academyProgrammeCourses(programme?.id).map(c=>`<option value="${escAttr(c.id)}" ${String(c.id)===subjectId?'selected':''}>${esc(c.title)}</option>`).join('')}</select></div>
+      <div class="field gb-academy-span"><label>CBT assessments</label><div class="gb-academy-check-grid">${(d.quizzes||[]).filter(q=>q.status==='published').map(q=>`<label><input type="checkbox" data-programme-resource="assessment" data-resource-id="${escAttr(q.id)}" ${selected('assessment',q.id)?'checked':''}><span>${esc(q.title)}</span></label>`).join('')||'<small>No published CBTs available.</small>'}</div></div>
+      <div class="field gb-academy-span"><label>Question Pools</label><div class="gb-academy-check-grid">${(d.pools||[]).map(q=>`<label><input type="checkbox" data-programme-resource="question_pool" data-resource-id="${escAttr(q.id)}" ${selected('question_pool',q.id)?'checked':''}><span>${esc(q.name)}</span></label>`).join('')||'<small>No Question Pools available.</small>'}</div></div>
+      <div class="field gb-academy-span"><label>Question Bank</label><label class="gb56-check-label"><input type="checkbox" data-programme-resource="question_bank" data-resource-id="all" ${selected('question_bank','all')?'checked':''}> Give this programme access to the reusable Question Bank.</label></div>
+      <p class="gb-academy-modal-help">Only checked resources are assigned to the selected subject or programme. Existing assignments to other subjects are preserved.</p>`;
+  }else if(m.type==='programme-enrolment'){
+    title='Enrol student in private programme';saveLabel='Create enrolment / payment';
+    body=`<div class="field"><label>Programme</label><strong>${esc(programme?.name||'')}</strong><small>₦${(Number(programme?.price_kobo||0)/100).toLocaleString('en-NG')} · ${Number(programme?.subscription_days)||0} days</small></div>
+      ${field('Gifted Brainz student code','gbAcStudentCode','','text','required placeholder="e.g. GB-XXXXXXX"')}
+      <div class="field"><label>Payment method</label><select id="gbAcPaymentMethod"><option value="bank_transfer">Bank transfer · Pending verification</option><option value="cash">Cash · Pending verification</option><option value="pos">POS · Pending verification</option><option value="complimentary">Complimentary · Activate immediately</option><option value="scholarship">Scholarship · Activate immediately</option></select></div>
+      ${field('Payment reference (optional)','gbAcPaymentReference')}
+      <div class="field gb-academy-span"><label>Notes</label><textarea id="gbAcPaymentNotes" rows="3"></textarea></div>
+      <p class="gb-academy-modal-help">Bank transfer, cash and POS records remain pending until an administrator verifies payment. Complimentary and scholarship grants activate immediately.</p>`;
+  }else if(m.type==='course'){
+    title=m.id?'Edit subject':'Create subject';saveLabel='Save subject';
+    body=`${field('Subject name','gbAcTitle',i.title,'text','maxlength="140" required')}
+      <div class="field"><label>Programme</label><select id="gbAcProgramme"><option value="">Choose programme</option>${(d.programmes||[]).map(p=>`<option value="${escAttr(p.id)}" ${String(p.id)===String(i.portal_programme_id||programme?.id)?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
+      <div class="field gb-academy-span"><label>Subject description</label><textarea id="gbAcDescription" rows="4" maxlength="2500">${esc(i.description||'')}</textarea></div>
+      ${field('Cover image URL (HTTPS)','gbAcCover',i.cover_image_url)}
+      <div class="field"><label>Access policy</label><select id="gbAcMode"><option value="assigned_only" ${i.enrollment_mode!=='open'?'selected':''}>Controlled by programme enrolment</option><option value="open" ${i.enrollment_mode==='open'?'selected':''}>Open self-enrolment (public programmes only)</option></select></div>
+      <div class="field"><label>Publication status</label><select id="gbAcStatus"><option value="draft" ${i.status==='draft'?'selected':''}>Draft</option><option value="published" ${i.status==='published'?'selected':''}>Published</option><option value="archived" ${i.status==='archived'?'selected':''}>Archived</option></select></div>`;
+  }else if(m.type==='module'){
+    title=m.id?'Edit topic':'Add topic';saveLabel='Save topic';
+    body=`<div class="field"><label>Subject</label><select id="gbAcCourse">${academyProgrammeCourses(programme?.id).map(c=>`<option value="${escAttr(c.id)}" ${String(c.id)===String(i.course_id||course?.id)?'selected':''}>${esc(c.title)}</option>`).join('')}</select></div>
+      ${field('Topic title','gbAcTitle',i.title)}
+      <div class="field gb-academy-span"><label>Topic description</label><textarea id="gbAcDescription" rows="3">${esc(i.description||'')}</textarea></div>
+      ${field('Display order','gbAcOrder',i.sort_order??1,'number','min="0" max="10000"')}
+      <div class="field"><label>Status</label><select id="gbAcStatus"><option value="published" ${i.status!=='draft'?'selected':''}>Published</option><option value="draft" ${i.status==='draft'?'selected':''}>Draft</option></select></div>`;
+  }else if(m.type==='lesson'){
+    title=m.id?'Edit learning resource':'Add learning resource';saveLabel='Save resource';
+    body=`<div class="field"><label>Topic</label><select id="gbAcModule">${d.modules.filter(x=>String(x.course_id)===String(course?.id||i.course_id||d.modules.find(m=>String(m.id)===String(i.module_id))?.course_id)).map(x=>`<option value="${escAttr(x.id)}" ${String(x.id)===String(i.module_id)?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div>
+      ${field('Resource title','gbAcTitle',i.title)}${field('Short description','gbAcDescription',i.description)}
+      <div class="field"><label>Resource type</label><select id="gbAcLessonType">${[['article','Reading / text'],['video','Recorded video'],['resource','Document / downloadable resource'],['live','Live class / meeting']].map(([v,l])=>`<option value="${v}" ${i.lesson_type===v?'selected':''}>${l}</option>`).join('')}</select></div>
+      <div class="field gb-academy-span"><label>Content / notes</label><textarea id="gbAcContent" rows="7" maxlength="30000">${esc(i.content||'')}</textarea></div>
+      ${field('Video / live-class URL (HTTPS)','gbAcMedia',i.media_url)}${field('Document / resource URL (HTTPS)','gbAcResource',i.resource_url)}
+      ${field('Duration (minutes, optional)','gbAcDuration',i.duration_minutes||0,'number','min="0" max="10000')}
+      ${field('Display order','gbAcOrder',i.sort_order||1,'number','min="0" max="10000')}
+      <div class="field"><label>Optional linked CBT knowledge check</label><select id="gbAcQuiz"><option value="">No linked CBT</option>${(d.quizzes||[]).filter(q=>q.status==='published').map(q=>`<option value="${escAttr(q.id)}" ${String(q.id)===String(i.linked_quiz_id)?'selected':''}>${esc(q.title)}</option>`).join('')}</select></div>
+      <div class="field"><label>Status</label><select id="gbAcStatus"><option value="published" ${i.status!=='draft'?'selected':''}>Published</option><option value="draft" ${i.status==='draft'?'selected':''}>Draft</option></select></div>`;
+  }else if(m.type==='assignment'){
+    title=m.id?'Edit assignment':'Create assignment';saveLabel='Save assignment';
+    body=`${field('Assignment title','gbAcTitle',i.title)}
+      <div class="field"><label>Topic (optional)</label><select id="gbAcModule"><option value="">Subject-wide assignment</option>${d.modules.filter(x=>String(x.course_id)===String(course?.id||i.course_id)).map(x=>`<option value="${escAttr(x.id)}" ${String(x.id)===String(i.module_id)?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div>
+      <div class="field gb-academy-span"><label>Instructions</label><textarea id="gbAcInstructions" rows="5" maxlength="10000">${esc(i.instructions||'')}</textarea></div>
+      ${field('Submission deadline (Nigeria time)','gbAcDue',academyLocalDateTime(i.due_at),'datetime-local')}
+      ${field('Maximum score','gbAcMaxScore',i.max_score??100,'number','min="1" max="1000000')}
+      <div class="field"><label>Status</label><select id="gbAcStatus"><option value="published" ${i.status!=='draft'?'selected':''}>Published</option><option value="draft" ${i.status==='draft'?'selected':''}>Draft</option></select></div>`;
+  }else if(m.type==='enrolment'){
+    title='Assign students to subject';saveLabel='Assign selected';
+    body=`<p class="gb-academy-modal-help">Programme subscription access is managed separately. This form maintains legacy individual or group subject assignment.</p>
+      <div class="field"><label>Learning groups</label><div class="gb-academy-check-grid">${d.groups.filter(g=>g.status==='active').map(g=>`<label><input type="checkbox" data-academy-group="${escAttr(g.id)}"><span>${esc(g.name)}</span></label>`).join('')||'<small>No active groups.</small>'}</div></div>
+      <div class="field"><label>Individual students</label><div class="gb-academy-check-grid gb-academy-student-checks">${d.students.filter(st=>st.status==='active').map(st=>`<label><input type="checkbox" data-academy-student="${escAttr(st.id)}"><span>${esc(st.full_name)} <small>${esc(st.student_code)}</small></span></label>`).join('')||'<small>No active students.</small>'}</div></div>`;
+  }else if(m.type==='grade'){
+    const assignment=d.assignments.find(a=>String(a.id)===String(i.assignment_id)),student=d.students.find(st=>String(st.id)===String(i.student_id));
+    title='Mark assignment submission';saveLabel='Release mark';
+    body=`<div class="gb-academy-mark-context"><strong>${esc(student?.full_name||'Student')} · ${esc(assignment?.title||'Assignment')}</strong><p>${esc(i.response_text||'')}</p></div>
+      <div class="field"><label>Score (maximum ${Number(assignment?.max_score)||100})</label><input id="gbAcScore" type="number" min="0" max="${Number(assignment?.max_score)||100}" step="0.01" value="${i.score??''}"></div>
+      <div class="field"><label>Feedback for student</label><textarea id="gbAcFeedback" rows="5" maxlength="5000">${esc(i.feedback||'')}</textarea></div>`;
   }
   return `<div class="modal-backdrop gb-academy-modal-backdrop" onclick="if(event.target===this){state.academyModal=null;render()}"><div class="modal modal-wide gb-academy-modal"><div class="modal-head"><div><h2>${title}</h2><div class="sub">Changes are saved securely to the Academy database.</div></div><button class="close" onclick="${close}" aria-label="Close">×</button></div><div class="gb-academy-modal-body"><div class="gb-academy-form-grid">${body}</div></div><div class="modal-actions"><button class="btn btn-ghost" onclick="${close}">Cancel</button><button class="btn btn-primary" onclick="academySaveModal()">${saveLabel}</button></div></div></div>`;
 }

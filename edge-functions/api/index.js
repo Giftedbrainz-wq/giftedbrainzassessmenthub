@@ -3391,10 +3391,18 @@ async function handler(context) {
         }
 
         const publishedIds=new Set();
+        let publishedQuizCount=0,privateCbtSkippedCount=0;
         for(let offset=0;offset<uniqueQuizIds.length;offset+=100){
           const chunk=uniqueQuizIds.slice(offset,offset+100);
-          const publishedRows=await sb(context,'quizzes',{query:'select=id&status=eq.published&id=in.('+chunk.map(enc).join(',')+')&limit=100'});
-          for(const row of publishedRows||[])publishedIds.add(String(row.id));
+          const publishedRows=await sb(context,'quizzes',{query:'select=id,access_mode&status=eq.published&id=in.('+chunk.map(enc).join(',')+')&limit=100'});
+          for(const row of publishedRows||[]){
+            publishedQuizCount++;
+            if(row.access_mode==='private'&&programme.access_mode!=='private'){
+              privateCbtSkippedCount++;
+              continue;
+            }
+            publishedIds.add(String(row.id));
+          }
         }
 
         const subjectKey=subjectCourseId||'';
@@ -3420,12 +3428,12 @@ async function handler(context) {
         const validItemCount=rawQuizIds.filter(isUuid).length;
         return json({
           ok:true,programmeId:programmeId,programmeName:programme.name,libraryId:libraryId,libraryName:library.name,
-          totalLibraryItems:(libraryItems||[]).length,uniqueQuizCount:uniqueQuizIds.length,publishedQuizCount:publishedIds.size,
-          importedCount:importedCount,alreadyAssignedCount:alreadyAssignedCount,
-          unpublishedOrMissingCount:uniqueQuizIds.length-publishedIds.size,
+          totalLibraryItems:(libraryItems||[]).length,uniqueQuizCount:uniqueQuizIds.length,publishedQuizCount:publishedQuizCount,
+          importedCount:importedCount,alreadyAssignedCount:alreadyAssignedCount,privateCbtSkippedCount:privateCbtSkippedCount,
+          unpublishedOrMissingCount:uniqueQuizIds.length-publishedQuizCount,
           duplicateLibraryItemCount:validItemCount-uniqueQuizIds.length,invalidItemCount:rawQuizIds.length-validItemCount,
           resourceCount:Number(saved&&saved.resource_count)||resources.length,
-          message:'Imported '+importedCount+' published CBT assessment(s) from "'+library.name+'". Existing programme assignments and the source library were preserved.'
+          message:'Imported '+importedCount+' CBT assessment(s) from "'+library.name+'"; '+alreadyAssignedCount+' were already assigned, '+privateCbtSkippedCount+' private CBT(s) were skipped for public-programme safety, and '+(uniqueQuizIds.length-publishedQuizCount)+' unpublished or missing CBT(s) were skipped. Existing programme assignments and the source library were preserved.'
         });
       }
 

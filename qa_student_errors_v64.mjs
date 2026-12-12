@@ -189,6 +189,14 @@ assert.equal(canAccessProgrammeResource(['unknown'],programmeAccessRows,[]),fals
 
 const programmeGateSource = api.slice(programmeAccessStart,api.indexOf('async function hmacSha512Hex',programmeAccessStart));
 assert.match(programmeGateSource,/programmeResourceAccessAllowed\(programmeIds, programmes, activeProgrammeIds\)/);
+assert.match(programmeGateSource,/privateProgrammeLinked/);
+assert.match(programmeGateSource,/privateProgrammeAuthorized/);
+const quizAccessGate = api.slice(api.indexOf('async function checkStudentQuizAccess'),api.indexOf('const loginFailures'));
+assert.match(quizAccessGate,/if \(programmeGate\.privateProgrammeAuthorized\)/);
+assert.doesNotMatch(quizAccessGate,/if \(programmeGate\.linked\)/);
+assert.match(api,/pool\.access_mode==='private'&&!programmeGate\.privateProgrammeAuthorized/);
+assert.match(api,/poolRows\[0\]\.access_mode==='private'&&!programmeGate\.privateProgrammeAuthorized/);
+
 assert.match(api,/const programmeGate = await programmeResourceGate\(context, request, 'assessment', quizId\)/);
 assert.ok((api.match(/programmeResourceGate\(context,request,'question_pool'/g)||[]).length>=7);
 

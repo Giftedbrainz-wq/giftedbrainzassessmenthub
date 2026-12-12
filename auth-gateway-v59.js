@@ -6,7 +6,6 @@ function gb59LoginMarkup(){
  return '<main class="gb60-student-login">'+
    '<header class="gb60-login-nav">'+
      '<a class="gb60-brand" href="'+location.pathname+'"><img src="assets/logo-full.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>ASSESSMENT HUB · EXAMINATION &amp; ACADEMY</small></span></a>'+
-     window.gb60ThemeToggleButton()+
    '</header>'+
    '<section class="gb60-login-main"><div class="gb60-login-card">'+
      '<div class="gb60-login-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div>'+

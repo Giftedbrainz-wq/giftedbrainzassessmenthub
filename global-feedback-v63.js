@@ -306,7 +306,10 @@
   }
   function begin(details){
     var id=++sequence;
-    var fullPage=isFullPageOperation(details);
+    var candidateReady=Boolean(controlCandidate&&candidateAllowed(controlCandidate.node)&&Date.now()-controlCandidate.time<2500);
+    // When a handler has already replaced its button before the request starts,
+    // use the central loader rather than leaving an operation without visible feedback.
+    var fullPage=isFullPageOperation(details)||!candidateReady;
     tickets.set(id,{fullPage:fullPage,action:details.action,startedAt:Date.now()});
     if(fullPage){
       fullPageActive++;

@@ -375,3 +375,12 @@ html[data-gb-theme="dark"] .academy-welcome{color:#fff}
 html[data-gb-theme="dark"] .academy-welcome p{color:#e0eaf5}
 html[data-gb-theme="dark"] .academy-loading h1{color:#e6edf7}
 html[data-gb-theme="dark"] .academy-loading p{color:#a8b6c9}
+
+
+/* Student email/password fields in dark appearance mode. */
+html[data-gb-theme="dark"] .academy-email-auth-card .academy-auth-form label{color:#c6d3e4}
+html[data-gb-theme="dark"] .academy-email-auth-card .academy-auth-form input{
+  background:#0c1929;color:#e6edf7;border-color:#344862;
+}
+html[data-gb-theme="dark"] .academy-email-auth-card .academy-auth-form input::placeholder{color:#7f91a8}
+html[data-gb-theme="dark"] .academy-email-auth-card .academy-auth-note{color:#9aaac0}

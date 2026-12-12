@@ -521,7 +521,7 @@ async function studentAccountRegisterSubmit(){
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254){state.studentPortalError='Enter a valid email address.';render();return;}
   if(password.length<8||password.length>128){state.studentPortalError='Your password must contain between 8 and 128 characters.';render();return;}
   if(password!==confirmPassword){state.studentPortalError='The passwords do not match. Please check and try again.';render();return;}
-  state.authBusy=true;state.studentPortalError='';gb59VerificationNotice='';renderStudentAccountPage();
+  state.authBusy=true;state.studentPortalError='';gb59VerificationNotice='';
   try{
     await api('student-send-email-code',{method:'POST',body:{fullName,email,password}});
     gb59VerificationEmail=email;
@@ -567,7 +567,7 @@ async function studentAccountResendEmailCode(){
   if(state.authBusy)return;
   const email=String(gb59VerificationEmail||'').trim().toLowerCase();
   if(!email){state.studentPortalError='Start the account registration process again.';gb59AuthMode='signup';render();return;}
-  state.authBusy=true;state.studentPortalError='';renderStudentAccountPage();
+  state.authBusy=true;state.studentPortalError='';
   try{
     await api('student-resend-email-code',{method:'POST',body:{email}});
     state.authBusy=false;

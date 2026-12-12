@@ -1673,7 +1673,7 @@ async function handler(context) {
       const email = cleanText(body.email).toLowerCase();
       const password = String(body.password || '');
       const fullName = cleanText(body.fullName).slice(0, 100);
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) return bad('Enter a valid email address.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return bad('Enter a valid email address.');
       if (password.length < 8 || password.length > 72) return bad('Use a password between 8 and 72 characters.');
       if (!fullName) return bad('Enter your full name.');
       if (!academySignupAllowed(clientIp(request))) return bad('Too many account-creation attempts. Please try again in 15 minutes.', 429);

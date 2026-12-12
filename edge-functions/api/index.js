@@ -626,6 +626,24 @@ async function checkStudentQuizAccess(context, request, quizId) {
 
 const loginFailures = new Map();
 const studentSignupAttempts = new Map();
+const studentPasswordResetAttempts = new Map();
+function studentPasswordResetAllowed(ip, now = Date.now()) {
+  const key = String(ip || 'unknown').slice(0, 200);
+  const current = studentPasswordResetAttempts.get(key);
+  if (!current || now - current.windowStart >= 15 * 60 * 1000) {
+    studentPasswordResetAttempts.set(key, { windowStart: now, count: 1 });
+    return true;
+  }
+  if (current.count >= 5) return false;
+  current.count += 1;
+  if (studentPasswordResetAttempts.size > 2000) {
+    for (const [storedIp, record] of studentPasswordResetAttempts) {
+      if (now - record.windowStart >= 15 * 60 * 1000) studentPasswordResetAttempts.delete(storedIp);
+    }
+  }
+  return true;
+}
+
 function studentSignupAllowed(ip, now = Date.now()) {
   const key = String(ip || 'unknown').slice(0, 200);
   const current = studentSignupAttempts.get(key);
@@ -3037,6 +3055,91 @@ async function handler(context) {
     // Retired verification-code actions remain disabled for older cached clients.
     if (['student-send-email-code', 'student-resend-email-code', 'student-verify-email-code'].includes(action) && request.method === 'POST') {
       return bad('Email verification codes are not used. Create your account with your email address and password.', 410);
+    }
+
+    // Password recovery uses a high-entropy, single-use link. This is separate
+    // from account creation, which never sends a verification code or email.
+    if (action === 'student-password-reset-request' && request.method === 'POST') {
+      const genericMessage = 'If an active account matches that email address, a password reset link has been sent.';
+      const ip = clientIp(request), now = Date.now();
+      if (!studentPasswordResetAllowed(ip, now)) return json({ ok: true, message: genericMessage });
+      const origin = String(request.headers.get('origin') || '');
+      if (origin && origin !== new URL(request.url).origin) return bad('Password reset could not be completed.', 403);
+      const email = cleanText(body.email).toLowerCase().slice(0, 254);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ ok: true, message: genericMessage });
+      if (!env(context, 'RESEND_API_KEY') || !env(context, 'RESEND_FROM_EMAIL')) {
+        return bad('Password reset is temporarily unavailable. Please contact the administrator.', 503);
+      }
+      try {
+        const rows = await sb(context, 'gb_students', {
+          query: `select=id,full_name,email,status&email=eq.${enc(email)}&limit=1`
+        });
+        const student = rows?.[0];
+        if (student && student.status === 'active') {
+          const token = randomToken(64);
+          const tokenHash = await sha256Hex(token);
+          const expiresAt = new Date(now + 30 * 60 * 1000).toISOString();
+          await sb(context, 'gb_students', {
+            method: 'PATCH',
+            query: `id=eq.${enc(student.id)}`,
+            body: { password_reset_token_hash: tokenHash, password_reset_expires_at: expiresAt },
+            headers: { prefer: 'return=minimal' }
+          });
+          const resetUrl = new URL('/?student=1&reset=' + encodeURIComponent(token), request.url).href;
+          const sent = await sendPortalEmail(
+            context,
+            student.email,
+            'Reset your Gifted Brainz student password',
+            `Hello ${student.full_name || 'Student'},\n\nUse the secure link below to create a new password for your Gifted Brainz student account. The link expires in 30 minutes and can be used only once.\n\n${resetUrl}\n\nIf you did not request this, you can ignore this email. Your current password will remain unchanged.`,
+            `<p>Hello ${htmlEscape(student.full_name || 'Student')},</p><p>Use the secure link below to create a new password for your Gifted Brainz student account.</p><p><a href="${htmlEscape(resetUrl)}" style="display:inline-block;padding:12px 20px;background:#0b2d5c;color:#fff;text-decoration:none;border-radius:8px;font-weight:700">Reset my password</a></p><p>This link expires in <strong>30 minutes</strong> and can be used only once.</p><p>If you did not request this, you can ignore this email. Your current password will remain unchanged.</p><p>Gifted Brainz Tutorial</p>`
+          );
+          if (!sent.sent) {
+            await sb(context, 'gb_students', {
+              method: 'PATCH',
+              query: `id=eq.${enc(student.id)}&password_reset_token_hash=eq.${enc(tokenHash)}`,
+              body: { password_reset_token_hash: null, password_reset_expires_at: null },
+              headers: { prefer: 'return=minimal' }
+            }).catch(() => {});
+          }
+        }
+      } catch (error) {
+        console.error('Student password reset request failed:', error?.message || error);
+      }
+      return json({ ok: true, message: genericMessage });
+    }
+
+    if (action === 'student-password-reset-confirm' && request.method === 'POST') {
+      const token = String(body.token || '').trim();
+      const password = String(body.password || '');
+      if (!/^[A-Za-z0-9]{40,100}$/.test(token) || password.length < 8 || password.length > 128) {
+        return bad('The password reset link is invalid or has expired. Request a new link.', 410);
+      }
+      const tokenHash = await sha256Hex(token);
+      const rows = await sb(context, 'gb_students', {
+        query: `select=id,student_code,full_name,email,status,password_reset_expires_at&password_reset_token_hash=eq.${enc(tokenHash)}&limit=1`
+      });
+      const student = rows?.[0];
+      const expiry = Date.parse(student?.password_reset_expires_at || '');
+      if (!student || student.status !== 'active' || !Number.isFinite(expiry) || expiry <= Date.now()) {
+        return bad('The password reset link is invalid or has expired. Request a new link.', 410);
+      }
+      const derived = await deriveStudentPassword(context, password);
+      // Consume the reset token before changing the password. If the atomic
+      // password/session update fails, the learner can request a fresh link.
+      const consumed = await sb(context, 'gb_students', {
+        method: 'PATCH',
+        query: `id=eq.${enc(student.id)}&password_reset_token_hash=eq.${enc(tokenHash)}&select=id`,
+        body: { password_reset_token_hash: null, password_reset_expires_at: null },
+        headers: { prefer: 'return=representation' }
+      });
+      if (!consumed?.length) return bad('The password reset link is invalid or has expired. Request a new link.', 410);
+      const reset = await sbRpc(context, 'gb_admin_reset_student_password', {
+        p_student_id: student.id,
+        p_password_salt: derived.salt,
+        p_password_hash: derived.hash
+      });
+      if (!reset?.ok) return bad('The student account could not be updated. Request a new reset link.', 409);
+      return json({ ok: true, message: 'Your password has been updated. Sign in with your new password.', sessionsRevoked: Number(reset.sessions_revoked) || 0 });
     }
 
     // Student sign-in and student-facing account dashboard.

@@ -466,7 +466,7 @@ async function studentSessionForRequest(context, request) {
   const tokenHash = await sha256Hex(token);
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
-  const sessions = await sb(context, 'gb_student_sessions', { query: `select=id,student_id,expires_at,last_seen_at,created_at&token_hash=eq.${enc(tokenHash)}&revoked_at=is.null&expires_at=gt.${enc(nowIso)}&limit=1` });
+  const sessions = await sb(context, 'gb_student_sessions', { query: `select=id,student_id,expires_at,last_seen_at,created_at&token_hash=eq.${enc(tokenHash)}&revoked_at=is.null&limit=1` });
   if (!sessions?.length) return null;
   const session = sessions[0];
   const lastSeen = Date.parse(session.last_seen_at || session.created_at || '');
@@ -527,6 +527,13 @@ async function hmacSha512Hex(secret, message) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(secret)), { name: 'HMAC', hash: 'SHA-512' }, false, ['sign']);
   const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(String(message)));
   return Array.from(new Uint8Array(signature), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+function safeHexEqual(a, b) {
+  const left = String(a || ''), right = String(b || '');
+  if (left.length !== right.length) return false;
+  let diff = 0;
+  for (let i = 0; i < left.length; i++) diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return diff === 0;
 }
 async function sendPortalEmail(context, to, subject, textBody, htmlBody = '') {
   const apiKey = String(env(context, 'RESEND_API_KEY') || '').trim();
@@ -2974,11 +2981,11 @@ async function handler(context) {
     if (action === 'student-send-email-code' && request.method === 'POST') {
       const ip = `student-email-send:${clientIp(request)}`, now = Date.now();
       if (loginBlocked(ip, now)) return bad('Too many verification requests. Please try again later.', 429);
-      const fullName = cleanText(body.fullName).replace(/\\s+/g, ' ').slice(0, 160);
+      const fullName = cleanText(body.fullName).replace(/\s+/g, ' ').slice(0, 160);
       const email = cleanText(body.email).toLowerCase().slice(0, 254);
       const password = String(body.password || '');
       if (fullName.length < 2) return bad('Enter your full name.');
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return bad('Enter a valid email address.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Enter a valid email address.');
       if (password.length < 8 || password.length > 128) return bad('Your password must contain between 8 and 128 characters.');
       const sessionSecret = String(env(context, 'SESSION_SECRET') || '').trim();
       if (!sessionSecret || !env(context, 'RESEND_API_KEY') || !env(context, 'RESEND_FROM_EMAIL')) {
@@ -3014,7 +3021,7 @@ async function handler(context) {
       });
       const sent = await sendPortalEmail(
         context, email, 'Verify your Gifted Brainz student account',
-        `Hello ${fullName},\\n\\nYour Gifted Brainz Tutorial verification code is: ${code}\\n\\nThis code expires in 10 minutes. Do not share it with anyone. If you did not request this code, you can ignore this email.`,
+        `Hello ${fullName},\n\nYour Gifted Brainz Tutorial verification code is: ${code}\n\nThis code expires in 10 minutes. Do not share it with anyone. If you did not request this code, you can ignore this email.`,
         `<p>Hello ${htmlEscape(fullName)},</p><p>Use this verification code to create your Gifted Brainz student account:</p><p style="font-size:30px;font-weight:800;letter-spacing:8px;color:#0b2d5c">${code}</p><p>This code expires in <strong>10 minutes</strong>. Do not share it with anyone.</p><p>If you did not request this code, you can ignore this email.</p><p>Gifted Brainz Tutorial</p>`
       );
       if (!sent.sent) {
@@ -3029,7 +3036,7 @@ async function handler(context) {
       const ip = `student-email-resend:${clientIp(request)}`, now = Date.now();
       if (loginBlocked(ip, now)) return bad('Too many verification requests. Please try again later.', 429);
       const email = cleanText(body.email).toLowerCase().slice(0, 254);
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return bad('Enter the email address used to create the account.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Enter the email address used to create the account.');
       const sessionSecret = String(env(context, 'SESSION_SECRET') || '').trim();
       const rows = await sb(context, 'gb_student_email_verifications', { query: `select=email,full_name,send_count,send_window_started_at,last_sent_at&email=eq.${enc(email)}&limit=1` });
       const pending = rows?.[0];
@@ -3047,7 +3054,7 @@ async function handler(context) {
       await sb(context, 'gb_student_email_verifications', { method: 'PATCH', query: `email=eq.${enc(email)}`, body: { code_hash: codeHash, expires_at: expiresAt, attempts: 0, send_count: sendCount + 1, send_window_started_at: inSendWindow ? pending.send_window_started_at : new Date(now).toISOString(), last_sent_at: new Date(now).toISOString() }, headers: { prefer: 'return=minimal' } });
       const sent = await sendPortalEmail(
         context, email, 'Your Gifted Brainz verification code',
-        `Your new Gifted Brainz Tutorial verification code is: ${code}\\n\\nIt expires in 10 minutes. Do not share it with anyone.`,
+        `Your new Gifted Brainz Tutorial verification code is: ${code}\n\nIt expires in 10 minutes. Do not share it with anyone.`,
         `<p>Your new Gifted Brainz Tutorial verification code is:</p><p style="font-size:30px;font-weight:800;letter-spacing:8px;color:#0b2d5c">${code}</p><p>This code expires in <strong>10 minutes</strong>. Do not share it with anyone.</p><p>Gifted Brainz Tutorial</p>`
       );
       if (!sent.sent) return bad('The verification email could not be sent. Please try again later.', 503);
@@ -3060,8 +3067,8 @@ async function handler(context) {
       if (loginBlocked(ip, now)) return bad('Too many verification attempts. Please try again later.', 429);
       const email = cleanText(body.email).toLowerCase().slice(0, 254);
       const code = String(body.code || '').trim();
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return bad('Enter the email address used to create the account.');
-      if (!/^\\d{6}$/.test(code)) return bad('Enter the six-digit verification code.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Enter the email address used to create the account.');
+      if (!/^\d{6}$/.test(code)) return bad('Enter the six-digit verification code.');
       const rows = await sb(context, 'gb_student_email_verifications', { query: `select=email,full_name,password_salt,password_hash,code_hash,expires_at,attempts&email=eq.${enc(email)}&limit=1` });
       const pending = rows?.[0];
       if (!pending) return bad('Your registration request has expired. Request a new verification code.', 404);
@@ -3073,7 +3080,7 @@ async function handler(context) {
       const secret = String(env(context, 'SESSION_SECRET') || '').trim();
       if (!secret) return bad('Email verification is not configured. Contact the administrator.', 503);
       const suppliedHash = await hmacSha512Hex(secret, `student-email-verification:${email}:${code}`);
-      if (suppliedHash !== pending.code_hash) {
+      if (!safeHexEqual(suppliedHash, pending.code_hash)) {
         const attempts = Number(pending.attempts || 0) + 1;
         await sb(context, 'gb_student_email_verifications', { method: 'PATCH', query: `email=eq.${enc(email)}`, body: { attempts }, headers: { prefer: 'return=minimal' } });
         recordLoginFailure(ip, now);

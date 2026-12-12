@@ -170,22 +170,38 @@
       'public-library','public-pool','certificate-verify'
     ].indexOf(details.action)>=0;
   }
-  function makeOverlay(){
-    if(indicator)return indicator;
-    indicator=document.createElement('main');
-    indicator.className='gb63-loader-overlay';
-    indicator.setAttribute('role','status');
-    indicator.setAttribute('aria-live','polite');
-    indicator.setAttribute('aria-atomic','true');
-    var entryTitle=isAdmin()?'Opening your administrator portal…':isStudent()?'Opening your student portal…':'Please wait…';
-    indicator.innerHTML=
-      '<section class="gb63-loader-card">'+
-        '<div class="gb63-loader-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div>'+
-        '<span class="gb63-loader-brand">GIFTED BRAINZ</span>'+
-        '<h1 class="gb63-loader-title">'+entryTitle+'</h1>'+
-        '<div class="gb63-loader-progress" aria-hidden="true"><i></i></div>'+
-      '</section>';
-    (document.body||document.documentElement).appendChild(indicator);
+  function makeOverlay(action){
+    if(!indicator){
+      indicator=document.createElement('main');
+      indicator.className='gb63-loader-overlay';
+      indicator.setAttribute('role','status');
+      indicator.setAttribute('aria-live','polite');
+      indicator.setAttribute('aria-atomic','true');
+      indicator.innerHTML=
+        '<section class="gb63-loader-card">'+
+          '<div class="gb63-loader-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div>'+
+          '<span class="gb63-loader-brand">GIFTED BRAINZ</span>'+
+          '<h1 class="gb63-loader-title">Please wait…</h1>'+
+          '<div class="gb63-loader-progress" aria-hidden="true"><i></i></div>'+
+        '</section>';
+      (document.body||document.documentElement).appendChild(indicator);
+    }
+    var title='Please wait…';
+    if(['public-quiz','attempt-start','attempt','attempt-submit'].indexOf(action)>=0){
+      title='Preparing your examination…';
+    }else if(['public-pool','pool-session-start'].indexOf(action)>=0){
+      title='Opening your Question Pool…';
+    }else if(['student-dashboard','student-google-login','student-login'].indexOf(action)>=0){
+      title='Opening your student portal…';
+    }else if(['login','bootstrap','bootstrapAdmin','health'].indexOf(action)>=0&&isAdmin()){
+      title='Opening your administrator portal…';
+    }else if(isAdmin()){
+      title='Opening your administrator portal…';
+    }else if(isStudent()){
+      title='Opening your student portal…';
+    }
+    var titleNode=indicator.querySelector('.gb63-loader-title');
+    if(titleNode)titleNode.textContent=title;
     return indicator;
   }
   function makeCompactIndicator(){
@@ -274,7 +290,7 @@
       if(showTimer)clearTimeout(showTimer);
       showTimer=setTimeout(function(){
         if(!fullPageActive)return;
-        var node=makeOverlay();
+        var node=makeOverlay(details.action);
         node.classList.add('is-visible');
       },0);
     }else if(compact){

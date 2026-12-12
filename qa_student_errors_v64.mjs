@@ -57,6 +57,13 @@ assert.match(dashboardHydration, /api\('academy-public',\{feedback:'full'\}\)/);
 assert.match(dashboardHydration, /api\('student-academy',\{feedback:'full'\}\)/);
 assert.match(dashboardHydration, /api\('student-engagement',\{feedback:'full'\}\)/);
 assert.match(app, /api\('academy-public',\{feedback:'none'\}\)/);
+assert.match(app, /feedback:silent\?'none':'auto'/);
+assert.match(app, /feedback:showLoading\?'compact':'none'/);
+assert.match(app, /api\('student-academy',\{feedback:'full'\}\)/);
+assert.match(feedback, /compactActive\+\+/);
+assert.match(feedback, /else if\(inline\)/);
+assert.match(feedback, /else if\(compact\)/);
+
 assert.match(loadingCss, /\.gb63-compact-indicator\.is-visible/);
 assert.match(loadingCss, /width:min\(460px,100%\);min-height:0/);
 assert.match(loadingCss, /font-size:clamp\(18px,2\.2vw,22px\)/);

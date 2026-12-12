@@ -3064,7 +3064,7 @@ async function handler(context) {
       const groups = groupPages.flatMap(rows => rows || []);
       const recentResults = await withConcurrency(attemptRows || [], async a => {
         const resultQuiz = resultQuizMap.get(String(a.quiz_id));
-        const resultAvailable = Boolean(resultQuiz?.status === 'published' && resultQuiz?.result_released === true);
+        const resultAvailable = Boolean(['published','archived'].includes(resultQuiz?.status) && resultQuiz?.result_released === true);
         const resultToken = resultAvailable ? await ensureAttemptResultToken(context, a) : '';
         return {
           ...a,
@@ -3106,7 +3106,7 @@ async function handler(context) {
       const quizMap = new Map(quizRows.map(row => [String(row.id), row]));
       const results = await withConcurrency(pageAttempts, async attempt => {
         const quiz = quizMap.get(String(attempt.quiz_id));
-        const resultAvailable = Boolean(quiz?.status === 'published' && quiz?.result_released === true);
+        const resultAvailable = Boolean(['published','archived'].includes(quiz?.status) && quiz?.result_released === true);
         const resultToken = resultAvailable ? await ensureAttemptResultToken(context, attempt) : '';
         return {
           ...attempt,
@@ -4384,7 +4384,7 @@ async function handler(context) {
           if (!linkedBiltzParticipant || linkedBiltzParticipant.status !== 'approved') return bad('This challenge result is no longer available to this participant.', 403);
           if (linkedBiltzChallenge.access_mode === 'private' && (!deviceId || String(deviceId) !== String(linkedBiltzLink.device_id))) return bad('This private challenge result must be opened on the registered device.', 403);
         }
-        const qRows = await sb(context, 'quizzes', { query: `select=id,slug,title,settings,pass_mark,duration,result_released,access_mode&status=eq.published&id=eq.${enc(tokenAttempt.quiz_id)}&limit=1` });
+        const qRows = await sb(context, 'quizzes', { query: `select=id,slug,title,settings,pass_mark,duration,result_released,access_mode&status=in.(published,archived)&id=eq.${enc(tokenAttempt.quiz_id)}&limit=1` });
         if (!qRows.length) return bad('Result link is invalid.', 404);
         quiz = qRows[0];
       } else {

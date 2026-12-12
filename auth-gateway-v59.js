@@ -2,34 +2,24 @@
 var gb59AuthMode='signin';
 function gb59SetAuthMode(mode){if(state.authBusy)return;gb59AuthMode=mode==='signup'?'signup':'signin';state.studentPortalError='';renderStudentAccountPage();}
 function gb59LoginMarkup(){
- var signup=gb59AuthMode==='signup';
- var errorHtml=state.studentPortalError?'<div class="gb-account-error" role="alert">'+esc(state.studentPortalError)+'</div>':'';
- var emailButton=state.authBusy?(signup?'Creating account…':'Signing you in…'):(signup?'Create account':'Sign in with email');
- var emailFields=(signup?'<div class="gb-account-field"><label for="gbStudentFullName">Full name</label><input id="gbStudentFullName" name="name" type="text" autocomplete="name" maxlength="160" placeholder="Enter your full name" required></div>':'')+
- '<div class="gb-account-field"><label for="gbStudentEmail">Email address</label><input id="gbStudentEmail" name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required></div>'+
- '<div class="gb-account-field"><label for="gbStudentPassword">Password</label><input id="gbStudentPassword" name="password" type="password" autocomplete="'+(signup?'new-password':'current-password')+'" minlength="8" maxlength="128" placeholder="'+(signup?'At least 8 characters':'Enter your password')+'" required></div>'+
- (signup?'<div class="gb-account-field"><label for="gbStudentConfirmPassword">Confirm password</label><input id="gbStudentConfirmPassword" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Enter your password again" required></div>':'');
- var submitHandler=signup?'studentAccountRegisterSubmit()':'studentAccountLoginSubmit()';
- var helper=signup?'Already have a Gifted Brainz account? <button type="button" class="gb59-inline-link" onclick="gb59SetAuthMode(&quot;signin&quot;)">Sign in</button>':'New to Gifted Brainz? <button type="button" class="gb59-inline-link" onclick="gb59SetAuthMode(&quot;signup&quot;)">Create an account</button>';
- return '<main class="gb59-auth-page"><div class="gb59-auth-shell">'+
- '<header class="gb59-auth-brand"><img src="assets/logo-full.png" alt="Gifted Brainz Assessment Hub"><span><strong>GIFTED BRAINZ</strong><small>ASSESSMENT HUB · EXAMINATION & ACADEMY</small></span></header>'+
- '<div class="gb59-auth-grid"><section class="gb59-auth-card"><span class="gb59-auth-kicker">YOUR LEARNING SPACE</span>'+
- '<h1>'+(signup?'Create your account':'Welcome to Gifted Brainz Assessment Hub')+'</h1>'+
- '<p class="gb59-auth-intro">'+(signup?'Create your learner account to access examinations, assessments, learning programmes and your personal progress.':'Sign in to access examinations, assessments, learning programmes and your personal progress dashboard.')+'</p>'+
- '<div class="gb59-auth-tabs" role="tablist" aria-label="Account access">'+
- '<button type="button" role="tab" aria-selected="'+(!signup)+'" class="'+(!signup?'is-active':'')+'" onclick="gb59SetAuthMode(&quot;signin&quot;)" '+(state.authBusy?'disabled':'')+'>Sign In</button>'+
- '<button type="button" role="tab" aria-selected="'+signup+'" class="'+(signup?'is-active':'')+'" onclick="gb59SetAuthMode(&quot;signup&quot;)" '+(state.authBusy?'disabled':'')+'>Create Account</button></div>'+errorHtml+
- '<div class="gb59-google-section"><div id="gbGoogleButton" class="gb59-google-button"></div><p id="gbGoogleStatus" class="gb59-google-status" aria-live="polite">Connecting to Google sign-in…</p></div>'+
- '<div class="gb59-auth-divider"><span>OR '+(signup?'CREATE AN ACCOUNT':'SIGN IN')+' WITH EMAIL</span></div>'+
- '<form class="gb59-email-form" onsubmit="event.preventDefault();'+submitHandler+'">'+emailFields+
- '<button class="gb-btn gb-btn-navy gb-account-submit" type="submit" '+(state.authBusy?'disabled':'')+'>'+emailButton+' <span>→</span></button></form>'+
- '<div class="gb59-auth-help"><strong>'+(signup?'Welcome to Gifted Brainz':'New to Gifted Brainz?')+'</strong><span>'+(signup?'You can also create your learner profile using Google. Your account will be ready as soon as registration is complete.':'Create an account with your name, email and password, or continue with Google. Existing students can sign in with their registered details.')+'</span></div>'+
- '<p class="gb59-auth-switch">'+helper+'</p><p class="gb59-auth-privacy">Your account keeps your assessments, results and learning progress together. Sign out whenever you use a shared device.</p></section>'+
- '<aside class="gb59-auth-aside"><div class="gb59-auth-aside-mark">✦</div><span class="gb59-auth-kicker">LEARN · PRACTISE · GROW</span><h2>One account. Your complete learning journey.</h2>'+
- '<div class="gb59-auth-benefit"><span>01</span><div><strong>Assessment Centre</strong><small>Find published examinations and subject-based practice.</small></div></div>'+
- '<div class="gb59-auth-benefit"><span>02</span><div><strong>Gifted Brainz Academy</strong><small>Explore courses, lessons and guided learning.</small></div></div>'+
- '<div class="gb59-auth-benefit"><span>03</span><div><strong>Your progress</strong><small>Return to recent assessments and review your results.</small></div></div></aside></div>'+
- '<footer class="gb59-auth-footer">© '+new Date().getFullYear()+' Gifted Brainz Assessment Hub · No cramming, just understanding.</footer></div></main>';
+ var errorHtml=state.studentPortalError?'<div class="gb60-login-error" role="alert">'+esc(state.studentPortalError)+'</div>':'';
+ return '<main class="gb60-student-login">'+
+   '<header class="gb60-login-nav">'+
+     '<a class="gb60-brand" href="'+location.pathname+'"><img src="assets/logo-full.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>ASSESSMENT HUB · EXAMINATION &amp; ACADEMY</small></span></a>'+
+     window.gb60ThemeToggleButton()+
+   '</header>'+
+   '<section class="gb60-login-main"><div class="gb60-login-card">'+
+     '<div class="gb60-login-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div>'+
+     '<span class="gb60-login-kicker">STUDENT PORTAL</span>'+
+     '<h1>Student Login</h1>'+
+     '<p>Sign in securely with your Google account to access your examinations and learning workspace.</p>'+
+     errorHtml+
+     '<div id="gbGoogleButton" class="gb59-google-button gb60-google-button"></div>'+
+     '<p id="gbGoogleStatus" class="gb59-google-status" aria-live="polite">Connecting to Google sign-in…</p>'+
+     '<a class="gb60-back-home" href="'+location.pathname+'">← Back to homepage</a>'+
+   '</div></section>'+
+   '<footer class="gb60-login-footer">Gifted Brainz Assessment Examination Academy</footer>'+
+ '</main>';
 }
 function gb59CreateGoogleNonce() {
   var bytes = crypto.getRandomValues(new Uint8Array(24));
@@ -50,7 +40,7 @@ function gb59PrepareGoogleSignIn() {
       var status = Number(error && error.status) || 0;
       var detail = status ? ' (HTTP ' + status + ')' : (error && error.message ? ' (' + String(error.message).slice(0, 140) + ')' : '');
       state.googleClientId = '';
-      state.googleAuthConfigError = 'Google sign-in configuration could not be loaded' + detail + '. Check that the latest API is deployed to this same website environment. Email sign-in remains available.';
+      state.googleAuthConfigError = 'Google sign-in configuration could not be loaded' + detail + '. Please ask the administrator to check the sign-in configuration.';
     }).finally(function () {
       state.googleAuthConfigLoaded = true;
       state.googleAuthConfigLoading = false;
@@ -70,7 +60,7 @@ function gb59MountGoogleButton() {
     return;
   }
   if (!state.googleClientId) {
-    if (status) status.textContent = state.googleAuthConfigError || 'Google sign-in has not been connected yet. Use your registered email and password.';
+    if (status) status.textContent = state.googleAuthConfigError || 'Google sign-in is not available yet. Please contact the administrator.';
     return;
   }
   if (!window.google || !window.google.accounts || !window.google.accounts.id) {

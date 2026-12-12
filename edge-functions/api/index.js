@@ -4167,7 +4167,7 @@ async function handler(context) {
         currentStudent?studentEntitledResourceIds(context,currentStudent.id,'programme'):Promise.resolve([])
       ]);
       const programmeLinks=quizzes.length?await sbAll(context,'gb_academy_programme_resources','select=programme_id,resource_id&resource_type=eq.assessment&resource_id=in.('+quizzes.map(q=>enc(q.id)).join(',')+')',800,50000):[];
-      const accessibleProgrammeIds=new Set((programmeRows||[]).filter(p=>p.access_mode==='public'||entitledProgrammeIds.includes(String(p.id))).map(p=>String(p.id)));
+      const activeProgrammeIdSet=new Set((entitledProgrammeIds||[]).map(String));
       const linksByQuiz=new Map();
       for(const link of programmeLinks||[]){
         const id=String(link.resource_id);
@@ -4176,7 +4176,7 @@ async function handler(context) {
       }
       const visibleQuizzes=quizzes.filter(q=>{
         const linked=linksByQuiz.get(String(q.id))||[];
-        return !linked.length||linked.some(programmeId=>accessibleProgrammeIds.has(programmeId));
+        return !linked.length||programmeResourceAccessAllowed(linked,programmeRows,activeProgrammeIdSet);
       });
       const byId=new Map(visibleQuizzes.map(q=>[String(q.id),q]));
       let engagement=new Map();
@@ -4487,10 +4487,10 @@ async function handler(context) {
       const biltzAttemptId=cleanText(url.searchParams.get('attemptId'));
       const biltzAccess=await validateBiltzQuizAccess(context,{quizId:quiz.id,challengeSlug:biltzSlug,deviceId,attemptId:biltzSlug?biltzAttemptId:''});
       if(!biltzAccess.ok)return bad(biltzAccess.message,biltzAccess.status);
-      if(!biltzAccess.challenge){
-        if(quiz.access_mode==='private'&&!studentGate.access?.programmeLinked&&!(await isResourceActivationCodeValid(context,'quiz',quiz.id,request)))return privateQuizDenied(quiz,await getAdministratorWhatsAppNumber(context));
+      if(!biltzAccess.challenge&&!studentGate.access?.programmeLinked){
+        if(quiz.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quiz.id,request)))return privateQuizDenied(quiz,await getAdministratorWhatsAppNumber(context));
         const restrictedLibrary=await privateLibraryForQuiz(context,quiz.id,request);
-        if(restrictedLibrary&&!studentGate.access?.programmeLinked)return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
+        if(restrictedLibrary)return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
         const paywall=await (await isPaidQuizAuthorized(context,quiz,request) ? null : privateQuizDenied(quiz, await getAdministratorWhatsAppNumber(context)));if(paywall)return paywall;
       }
       if(biltzAccess.challenge&&biltzAttemptId){
@@ -4632,10 +4632,12 @@ async function handler(context) {
       if(String(attempts[0].device_id)!==String(deviceIdForRequest(request,body)))return bad('Study session belongs to a different device.',403);
       const quizRows=await sb(context,'quizzes',{query:`select=id,settings,access_mode&status=eq.published&id=eq.${enc(quizId)}&limit=1`});
       if(!quizRows.length||normalizeSettings(quizRows[0].settings).assessmentMode!=='study')return bad('Immediate feedback is unavailable for this assessment.',403);
-      if(quizRows[0].access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return bad('Access to this CBT has been revoked.',403);
-      const restrictedLibrary=await privateLibraryForQuiz(context,quizId,request);
-      if(restrictedLibrary)return bad('Access to this CBT Library has been revoked.',403);
-      if(!(await isPaidQuizAuthorized(context,quizRows[0],request)))return bad('A valid activation code is required for this CBT.',403);
+      if(attempts[0].student_data?.__gbProgrammeLinkedAtStart!==true){
+        if(quizRows[0].access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return bad('Access to this CBT has been revoked.',403);
+        const restrictedLibrary=await privateLibraryForQuiz(context,quizId,request);
+        if(restrictedLibrary)return bad('Access to this CBT Library has been revoked.',403);
+        if(!(await isPaidQuizAuthorized(context,quizRows[0],request)))return bad('A valid activation code is required for this CBT.',403);
+      }
       const questionRows=await sb(context,'questions',{query:`select=id,section_id,answer,explanation&quiz_id=eq.${enc(quizId)}&id=eq.${enc(questionId)}&limit=1`});
       if(!questionsForStoredChoice(questionRows,normalizeSettings(quizRows[0].settings),attempts[0].student_data).length)return bad('This question is not in your selected subjects.',403);
       if(!questionRows.length)return bad('Question not found in this CBT.',404);
@@ -4707,10 +4709,12 @@ async function handler(context) {
         const phase=cbtSchedulePhase(settings);
         if(phase==='upcoming')return bad('This CBT has not opened yet. Please wait until its scheduled opening time.',409);
         if(phase==='closed')return bad('This CBT is closed. New attempts are no longer accepted.',409);
-        if(quiz.access_mode==='private'&&!studentGate.access?.programmeLinked&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return privateQuizDenied(quiz,await getAdministratorWhatsAppNumber(context));
-        const restrictedLibrary=await privateLibraryForQuiz(context,quizId,request);
-        if(restrictedLibrary&&!studentGate.access?.programmeLinked)return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
-        const paywall=await (await isPaidQuizAuthorized(context,quizRows[0],request) ? null : privateQuizDenied(quizRows[0], await getAdministratorWhatsAppNumber(context)));if(paywall)return paywall;
+        if(!studentGate.access?.programmeLinked){
+          if(quiz.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return privateQuizDenied(quiz,await getAdministratorWhatsAppNumber(context));
+          const restrictedLibrary=await privateLibraryForQuiz(context,quizId,request);
+          if(restrictedLibrary)return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
+          const paywall=await (await isPaidQuizAuthorized(context,quizRows[0],request) ? null : privateQuizDenied(quizRows[0], await getAdministratorWhatsAppNumber(context)));if(paywall)return paywall;
+        }
       }
       const effectiveDuration=Number(biltzAccess.challenge?.duration_minutes)||Number(quiz.duration);
       if(biltzAccess.challenge){
@@ -4727,6 +4731,7 @@ async function handler(context) {
         if (field.key !== 'full_name') studentData[field.key] = value;
       }
       const studentName = cleanText(studentGate.student?.full_name || supplied.full_name || body.studentName).slice(0, 200) || 'Student';
+      if(studentGate.access?.programmeLinked)studentData.__gbProgrammeLinkedAtStart=true;
       const allQuestionRows = await sbAll(context, 'questions', `select=id,section_id,marks&quiz_id=eq.${enc(quizId)}&order=position.asc,created_at.asc`, 100, 20000);
       if (!allQuestionRows.length) return bad('Quiz has no questions.', 400);
       const allSectionRows = await sbAll(context, 'quiz_sections', `select=id,title,marks&quiz_id=eq.${enc(quizId)}`, 100, 5000);
@@ -4844,7 +4849,7 @@ async function handler(context) {
         settingsForScoring.leaderboardEnabled = biltzAccess.challenge.leaderboard_enabled !== false;
         settingsForScoring.maxAttempts = Number(biltzAccess.challenge.attempt_limit) || 1;
       }
-      if(!biltzAccess.challenge){
+      if(!biltzAccess.challenge&&existingAttempt.student_data?.__gbProgrammeLinkedAtStart!==true){
         if(quiz.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return privateQuizDenied(quiz,await getAdministratorWhatsAppNumber(context));
         const restrictedLibrary = await privateLibraryForQuiz(context,quizId,request);
         if (restrictedLibrary) return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));

@@ -1,10 +1,25 @@
-# Gifted Brainz Assessment Hub — v64.4.0
+# Gifted Brainz Assessment Hub — v65.0.0
 
 **Canonical branch: `main`.** EdgeOne should deploy `main` only. The v58-preview line has been consolidated into main; archived branches are not deployment targets.
 
 ## Current application
 
 The mainline contains the upgraded public homepage, central loading experience, redesigned student workspace, student management, Academy LMS, engagement and operations tools, intelligence centre, global feedback, SVG icon system, examination and question-bank workflows, CBT libraries, question pools, study mode, and existing administrator features.
+
+## Academy programme model
+
+The Academy is organised as programmes → subjects → topics → learning resources. The administrator creates programmes, chooses public or private access, adds subjects, then adds topics and resources under each topic. Subject duration is not required. Topic completion is controlled by the administrator and shown to students as read-only programme progress.
+
+Private programmes have a programme-specific NGN price and subscription term. A student requests access through the student portal; the existing payment operations workflow records offline bank-transfer, cash or POS requests as pending. Access is activated only after an administrator verifies the payment, or immediately for a zero-value complimentary/scholarship grant. Renewal preserves the unused active term, and expired subscriptions no longer grant access. Existing progress and results are retained.
+
+Programme entitlements can include CBT assessments, Question Pools and the programme Question Bank. Programme-linked content is checked server-side on catalogue, direct-open and session-start routes. The standalone public CBT catalogue continues to show published public CBTs that are not restricted by an inaccessible private programme. Legacy CBT Library records and storage are retained for compatibility; they are not used as the programme's resource-assignment model.
+
+The deployed schema migrations for this model are:
+- `supabase/migrations/20261212182435_academy_programme_v65.sql`
+- `supabase/migrations/20261212194047_academy_programme_entitlement_ids_text_v66.sql`
+- `supabase/migrations/20261212195000_academy_plan_entitlement_text_cast_v67.sql`
+
+Migration v66 stores entitlement resource identifiers as text so human-readable programme IDs can share the entitlement table with UUID-backed assessments, subjects and Question Pools. Migration v67 keeps the existing paid-plan editor compatible by explicitly converting UUID resource IDs to text.
 
 ## Student authentication
 

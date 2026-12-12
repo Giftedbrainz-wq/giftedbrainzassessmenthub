@@ -34,6 +34,7 @@ Run:
 ```sh
 npm run check
 npm run test:auth
+npm run test:smoke
 npm run test:ux
 ```
 

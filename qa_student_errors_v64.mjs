@@ -171,7 +171,7 @@ assert.ok(programmeAccessStart >= 0 && programmeAccessEnd > programmeAccessStart
 const programmeAccessSource = api.slice(programmeAccessStart, programmeAccessEnd);
 const canAccessProgrammeResource = new Function(
   'linkedProgrammeIds', 'programmeRows', 'activeProgrammeIds',
-  programmeAccessSource + '\\nreturn programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, activeProgrammeIds);'
+  programmeAccessSource + '\nreturn programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, activeProgrammeIds);'
 );
 const programmeAccessRows = [
   {id:'public-one',status:'published',access_mode:'public'},

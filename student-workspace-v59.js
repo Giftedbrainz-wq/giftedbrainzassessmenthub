@@ -423,12 +423,18 @@
         var terms=privateProgramme?'₦'+(Number(programme.price_kobo||0)/100).toLocaleString('en-NG')+' · '+(Number(programme.subscription_days)||0)+' days':'Free public access';
         return '<article class="gb-student-course-card"><div class="gb-student-course-cover">🎓</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACADEMY PROGRAMME</span><h3>'+esc(programme.name)+'</h3><p>'+esc(programme.description||'Your programme learning space.')+'</p><div class="gb-student-course-progress"><span style="width:'+percent+'%"></span></div><small>'+programmeCourses.length+' subject(s) · '+complete+'/'+topics+' topics completed</small><small>'+esc(terms)+' · '+esc(statusLabel)+'</small><button type="button" class="gb-btn gb-btn-navy" onclick="openStudentAcademyProgramme(&quot;'+escAttr(programme.id)+'&quot;)">'+(active?'Open programme →':status==='pending'?'View payment status →':'Renew programme →')+'</button></div></article>';
       }).join('');
+      var visibleProgrammeIds=new Set(programmes.map(function(programme){return String(programme.id);}));
+      var subscriptionCards=subscriptions.filter(function(item){return item.programmeId&&!visibleProgrammeIds.has(String(item.programmeId));}).map(function(item){
+        var status=item.status||'pending';
+        var statusLabel=status==='pending'?'Awaiting payment verification':status==='expired'?'Subscription expired':status==='scheduled'?'Renewal scheduled':'Subscription status: '+status;
+        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">🎓</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">PROGRAMME SUBSCRIPTION</span><h3>'+esc(item.programmeName||item.planName||'Academy programme')+'</h3><p>'+esc(statusLabel)+'</p><small>'+(item.endsAt?'Ends '+esc(formatDateTime(item.endsAt)):'Access period pending')+'</small><button type="button" class="gb-btn gb-btn-outline" onclick="openStudentAcademyProgramme(&quot;'+escAttr(item.programmeId)+'&quot;)">'+(status==='expired'?'Renew programme →':status==='pending'?'View payment status →':'Open programme →')+'</button></div></article>';
+      }).join('');
       var legacyCourses=courses.filter(function(course){return !course.portal_programme_id;}).map(function(course){
         var completed=Number(course.completedTopics)||0,total=Number(course.totalTopics)||0;
         var percent=total?Math.round(completed/total*100):0;
         return '<article class="gb-student-course-card"><div class="gb-student-course-cover">'+(course.cover_image_url?'<img src="'+escAttr(course.cover_image_url)+'" alt="">':'🎓')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACADEMY COURSE</span><h3>'+esc(course.title)+'</h3><p>'+esc(course.description||'Continue your guided learning.')+'</p><div class="gb-student-course-progress"><span style="width:'+percent+'%"></span></div><small>'+completed+'/'+total+' topics completed</small><button type="button" class="gb-btn gb-btn-navy" onclick="studentOpenCourseFromAcademy(&quot;'+escAttr(course.id)+'&quot;)">Continue learning →</button></div></article>';
       }).join('');
-      content='<div class="gb-student-course-grid">'+programmeCards+legacyCourses+'</div>';
+      content='<div class="gb-student-course-grid">'+programmeCards+subscriptionCards+legacyCourses+'</div>';
     }else if(subscriptions.length){
       content='<div class="gb-student-course-grid">'+subscriptions.map(function(item){
         var status=item.status||'pending';

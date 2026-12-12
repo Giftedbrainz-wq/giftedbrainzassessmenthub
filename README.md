@@ -1,4 +1,4 @@
-# Gifted Brainz Assessment Hub — v64.0.0
+# Gifted Brainz Assessment Hub — v64.1.0
 
 **Canonical branch: `main`.** EdgeOne should deploy `main` only. The v58-preview line has been consolidated into main; archived branches are not deployment targets.
 
@@ -23,8 +23,8 @@ Page-level loading is handled by the central Gifted Brainz loading screen. If cr
 
 1. Use the repository's `main` branch in EdgeOne.
 2. Deploy the full static application and `edge-functions/api/index.js` together from the same main commit.
-3. Retain the existing server-side environment values, including `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (or legacy service-role alias), `SESSION_SECRET`, `ADMIN_PASSWORD`, and `GOOGLE_CLIENT_ID`.
-4. Retain the existing database schema, student password-hashing RPC and application integrations. This v64.0.0 consolidation does not require a new email-verification migration.
+3. Retain the existing server-side environment values, including `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (or legacy service-role alias), `SESSION_SECRET`, `ADMIN_PASSWORD`, and `GOOGLE_CLIENT_ID`. Keep `RESEND_API_KEY` and `RESEND_FROM_EMAIL` configured for password reset emails and other platform notifications.
+4. Retain the existing database schema, student password-hashing RPC and application integrations. The student password reset columns are added by `supabase/migrations/20261212144829_gb_student_password_reset_v64.sql` (applied to the connected Gifted Brainz Supabase project). No signup verification-table workflow is used.
 5. Do not use `v58-preview` or feature/backup branches as EdgeOne deployment targets.
 
 ## Verification

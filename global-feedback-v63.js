@@ -235,13 +235,47 @@
     (document.body||document.documentElement).appendChild(indicator);
     return indicator;
   }
+  function messageSteps(action){
+    var steps={
+      bootstrap:['Opening administrator portal…','Loading administrator dashboard data…','Preparing your administration workspace…'],
+      health:['Preparing administrator access…','Checking the application services…','Opening the administrator portal…'],
+      'student-dashboard':['Preparing your student portal…','Loading your profile and assessments…','Organising your learning progress…'],
+      'student-google-login':['Completing Google sign-in…','Verifying your student account…','Preparing your student portal…'],
+      'student-login':['Signing in to your student portal…','Checking your account details…','Preparing your student session…'],
+      'student-verify-email-code':['Verifying your email address…','Confirming your student account…','Preparing your student session…'],
+      'attempt-start':['Preparing your examination…','Loading your examination questions…','Setting up your examination workspace…'],
+      'attempt-submit':['Submitting your examination…','Processing your answers…','Saving your examination result…'],
+      attempt:['Saving your examination progress…','Synchronising your answers…','Updating your examination session…'],
+      'portal-public':['Loading the assessment catalogue…','Retrieving published examination categories…','Preparing the catalogue for you…'],
+      'student-library':['Opening your CBT Library…','Retrieving available collections…','Preparing your library…'],
+      'student-results':['Loading your results…','Retrieving your assessment history…','Preparing your performance summary…'],
+      'student-academy':['Opening your Academy…','Loading your enrolled courses…','Preparing your learning space…'],
+      bootstrapAdmin:['Opening administrator portal…','Loading administrator records…','Preparing your dashboard…'],
+      'admin-students':['Loading student records…','Retrieving student groups and access…','Preparing student management…'],
+      'admin-engagement':['Loading engagement and operations…','Retrieving announcements, messages and payments…','Preparing the operations workspace…'],
+      'admin-academy':['Opening Academy management…','Loading courses and learning records…','Preparing Academy management…'],
+      'student-send-email-code':['Sending your verification code…','Contacting the email service…','Preparing the verification step…'],
+      'student-resend-email-code':['Sending a new verification code…','Contacting the email service…','Updating your verification request…']
+    };
+    if(steps[action])return steps[action];
+    var first=labelFor(action);
+    if(action==='login')return [first,'Checking administrator credentials…','Preparing your administrator session…'];
+    if(action==='quiz-publish'||/^quiz-(create|update|publish|duplicate)/.test(action))return [first,'Saving assessment details…','Preparing the assessment update…'];
+    if(/^question-/.test(action)||/^builder-/.test(action))return [first,'Processing question data…','Saving your Question Bank changes…'];
+    if(/^upload|import/.test(action))return [first,'Uploading and processing your file…','Finishing the upload…'];
+    if(/^attempt/.test(action))return [first,'Processing examination data…','Preparing the next examination state…'];
+    return [first,'Retrieving the requested information…','Preparing the page for display…'];
+  }
   function setLoaderMessage(){
     if(!indicator||!fullPageActive)return;
-    var list=Array.from(tickets.values()).filter(function(ticket){return ticket.fullPage;}).map(function(ticket){return ticket.message;});
-    if(!list.length)return;
-    var message=list[(messageIndex++)%list.length]||list[list.length-1];
+    var activeTickets=Array.from(tickets.entries()).filter(function(entry){return entry[1].fullPage;}).sort(function(a,b){return a[0]-b[0];});
+    if(!activeTickets.length)return;
+    var ticket=activeTickets[activeTickets.length-1][1];
+    var steps=messageSteps(ticket.action);
+    var elapsed=Math.max(0,Date.now()-ticket.startedAt);
+    var index=Math.min(steps.length-1,Math.floor(elapsed/1900));
     var title=indicator.querySelector('.gb63-loader-title');
-    if(title)title.textContent=message;
+    if(title&&title.textContent!==steps[index])title.textContent=steps[index];
   }
   function candidateAllowed(node){
     if(!node||!node.isConnected||node.disabled||node.dataset.gb63NoLoader!==undefined)return false;
@@ -273,7 +307,7 @@
   function begin(details){
     var id=++sequence;
     var fullPage=isFullPageOperation(details);
-    tickets.set(id,{fullPage:fullPage,message:labelFor(details.action)});
+    tickets.set(id,{fullPage:fullPage,action:details.action,startedAt:Date.now()});
     if(fullPage){
       fullPageActive++;
       clearControls();

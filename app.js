@@ -415,9 +415,13 @@ async function requestAcademyProgrammeSubscription(programmeId){
     });
     const current=state.studentAcademyData||{courses:[],programmes:[],programmeSubscriptions:[]};
     const subscriptions=[...(current.programmeSubscriptions||[])];
+    const programme=portalPublicProgrammes().find(p=>String(p.id)===String(programmeId))||{};
     const item={
       id:result.subscription?.id||'',
-      planId:state.academyProgrammes?.find(p=>String(p.id)===String(programmeId))?.plan_id||'',
+      programmeId:String(programmeId),
+      programmeName:programme.name||'Academy programme',
+      planId:programme.plan_id||'',
+      planName:programme.name?programme.name+' access':'Academy programme access',
       status:result.subscription?.status||'pending',
       startsAt:result.subscription?.startsAt||null,
       endsAt:result.subscription?.endsAt||null,

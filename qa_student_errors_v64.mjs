@@ -15,6 +15,18 @@ assert.match(app, /throw gbStudentSafeError\(e\)/);
 assert.match(app, /throw gbStudentSafeError\(lastError\)/);
 assert.match(app, /function gbStudentSafeToastText/);
 assert.match(auth, /Google sign-in is temporarily unavailable\. Please contact the administrator\./);
+const googlePrepareStart = auth.indexOf('function gb59PrepareGoogleSignIn()');
+const googleMountStart = auth.indexOf('function gb59MountGoogleButton()', googlePrepareStart);
+assert.ok(googlePrepareStart >= 0 && googleMountStart > googlePrepareStart);
+const googlePrepare = auth.slice(googlePrepareStart, googleMountStart);
+assert.match(googlePrepare, /if \(state\.googleAuthConfigLoading\) return;/);
+assert.match(googlePrepare, /if \(state\.googleAuthConfigLoaded\) \{[\s\S]*?gb59MountGoogleButton\(\);[\s\S]*?return;/);
+assert.match(googlePrepare, /state\.googleAuthConfigLoading = true;/);
+const googleMountEnd = auth.indexOf('async function handleGoogleCredential', googleMountStart);
+const googleMount = auth.slice(googleMountStart, googleMountEnd);
+assert.match(googleMount, /if \(!state\.googleAuthConfigLoaded\)[\s\S]*?gb59PrepareGoogleSignIn\(\);[\s\S]*?return;/);
+assert.match(html, /auth-gateway-v59\.js\?v=64\.2\.0/);
+
 assert.ok(app.includes('state.studentAcademyError=gbStudentSafeError(error).message'));
 assert.ok((app.match(/esc\(gbStudentSafeError\(e\)\.message\)/g)||[]).length>=3);
 assert.ok(app.includes('status.textContent=gbStudentSafeError(error).message'));

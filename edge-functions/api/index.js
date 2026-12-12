@@ -3340,13 +3340,16 @@ async function handler(context) {
         if(subjectCourseId&&!isUuid(subjectCourseId))return bad('Choose a valid programme subject.');
 
         const [programmeRows,libraryRows,existingResources]=await Promise.all([
-          sb(context,'gb_academy_programmes',{query:'select=id,name,status&id=eq.'+enc(programmeId)+'&limit=1'}),
-          sb(context,'cbt_libraries',{query:'select=id,name&id=eq.'+enc(libraryId)+'&limit=1'}),
+          sb(context,'gb_academy_programmes',{query:'select=id,name,status,access_mode&id=eq.'+enc(programmeId)+'&limit=1'}),
+          sb(context,'cbt_libraries',{query:'select=id,name,access_mode&id=eq.'+enc(libraryId)+'&limit=1'}),
           sbAll(context,'gb_academy_programme_resources','select=subject_course_id,resource_type,resource_id&programme_id=eq.'+enc(programmeId)+'&order=created_at.asc',800,40000)
         ]);
         const programme=programmeRows&&programmeRows[0],library=libraryRows&&libraryRows[0];
         if(!programme||programme.status==='archived')return bad('Choose an existing, non-archived Academy programme.',404);
         if(!library)return bad('The selected CBT Library could not be found.',404);
+        if(library.access_mode==='private'&&programme.access_mode!=='private'){
+          return bad('This private CBT Library can only be imported into a private Academy programme. Set the programme access type to Private before importing.',409);
+        }
         if(subjectCourseId){
           const subjectRows=await sb(context,'gb_academy_courses',{query:'select=id,portal_programme_id,title&id=eq.'+enc(subjectCourseId)+'&limit=1'});
           if(!subjectRows||!subjectRows[0]||String(subjectRows[0].portal_programme_id)!==String(programmeId)){

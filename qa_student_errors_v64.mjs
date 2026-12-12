@@ -164,4 +164,79 @@ assert.match(programmeSchema, /gb_admin_save_academy_programme_resources/);
 assert.match(entitlementSchema, /ALTER COLUMN resource_id TYPE text/);
 assert.match(planCompatibilitySchema, /value::text/);
 
-console.log('Student-facing error regression checks passed.');
+
+const programmeAccessStart = api.indexOf('function programmeResourceAccessAllowed(');
+const programmeAccessEnd = api.indexOf('async function programmeResourceGate(', programmeAccessStart);
+assert.ok(programmeAccessStart >= 0 && programmeAccessEnd > programmeAccessStart);
+const programmeAccessSource = api.slice(programmeAccessStart, programmeAccessEnd);
+const canAccessProgrammeResource = new Function(
+  'linkedProgrammeIds', 'programmeRows', 'activeProgrammeIds',
+  programmeAccessSource + '\\nreturn programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, activeProgrammeIds);'
+);
+const programmeAccessRows = [
+  {id:'public-one',status:'published',access_mode:'public'},
+  {id:'private-one',status:'published',access_mode:'private'},
+  {id:'private-two',status:'published',access_mode:'private'},
+  {id:'archived-public',status:'archived',access_mode:'public'}
+];
+assert.equal(canAccessProgrammeResource(['public-one'],programmeAccessRows,[]),true);
+assert.equal(canAccessProgrammeResource(['private-one'],programmeAccessRows,[]),false);
+assert.equal(canAccessProgrammeResource(['public-one','private-one'],programmeAccessRows,[]),false);
+assert.equal(canAccessProgrammeResource(['public-one','private-one'],programmeAccessRows,['private-one']),true);
+assert.equal(canAccessProgrammeResource(['private-one','private-two'],programmeAccessRows,['private-two']),true);
+assert.equal(canAccessProgrammeResource(['archived-public'],programmeAccessRows,[]),false);
+assert.equal(canAccessProgrammeResource(['unknown'],programmeAccessRows,[]),false);
+
+const programmeGateSource = api.slice(programmeAccessStart,api.indexOf('async function hmacSha512Hex',programmeAccessStart));
+assert.match(programmeGateSource,/programmeResourceAccessAllowed\(programmeIds, programmes, activeProgrammeIds\)/);
+assert.match(api,/const programmeGate = await programmeResourceGate\(context, request, 'assessment', quizId\)/);
+assert.ok((api.match(/programmeResourceGate\(context,request,'question_pool'/g)||[]).length>=7);
+
+const studentDashboardApi = api.slice(api.indexOf("if (action === 'student-dashboard' && request.method === 'GET')"),api.indexOf("if (action === 'student-results' && request.method === 'GET')"));
+assert.match(studentDashboardApi,/publishedPublicQuizzes/);
+assert.match(studentDashboardApi,/privateProgrammeQuizIds/);
+assert.match(studentDashboardApi,/filter\(id=>!privateProgrammeQuizIds\.has\(id\)\)/);
+assert.match(studentDashboardApi,/excludedPrivateProgrammeQuizIds/);
+assert.match(studentDashboardApi,/programmeResourceAccessAllowed\(linkedProgrammeIds,programmeRows,activeProgrammeIdSet\)/);
+
+const studentCatalogueApi = api.slice(api.indexOf("if (action === 'student-learning-catalogue' && request.method === 'GET')"),api.indexOf('// Public Daily Challenge endpoints'));
+assert.match(studentCatalogueApi,/programmeResourceAccessAllowed\(linked,programmeRows,activeProgrammeIdSet\)/);
+assert.match(studentCatalogueApi,/libraries:\(libraries\|\|\[\]\)\.map\(library/);
+const publicLibraryApi = api.slice(api.indexOf("if (action === 'public-library' && request.method === 'GET')"),api.indexOf("if (action === 'public-pool' && request.method === 'GET')"));
+assert.match(publicLibraryApi,/programmeResourceAccessAllowed\(linked,programmeRows,activeProgrammeIdSet\)/);
+
+const attemptStartApi = api.slice(api.indexOf("if (action === 'attempt-start' && request.method === 'POST')"),api.indexOf("if (action === 'attempt' && request.method === 'POST')"));
+const attemptSubmitApi = api.slice(api.indexOf("if (action === 'attempt' && request.method === 'POST')"),api.indexOf("if (action === 'attempt-study-feedback' && request.method === 'POST')"));
+assert.match(attemptStartApi,/studentData\.__gbProgrammeLinkedAtStart=true/);
+assert.match(attemptStartApi,/if\(!studentGate\.access\?\.programmeLinked\)/);
+assert.match(attemptSubmitApi,/existingAttempt\.student_data\?\.__gbProgrammeLinkedAtStart!==true/);
+assert.match(attemptSubmitApi,/if\(!biltzAccess\.challenge&&existingAttempt\.student_data\?\.__gbProgrammeLinkedAtStart!==true\)/);
+assert.match(api,/attempts\[0\]\.student_data\?\.__gbProgrammeLinkedAtStart!==true/);
+
+assert.equal((app.match(/async function loadAcademyAdminData\(silent=false\)/g)||[]).length,1);
+assert.match(app,/Gifted Brainz Academy render failure/);
+assert.match(app,/Academy could not be displayed/);
+assert.match(app,/Reload Academy/);
+assert.match(app,/window\.__gb63EntryMode='admin'/);
+assert.match(app,/window\.__gb63EntryMode='student'/);
+assert.match(feedback,/window\.__gb63EntryMode==='admin'/);
+assert.match(feedback,/window\.__gb63EntryMode==='student'/);
+
+const academyModalSource = app.slice(app.indexOf('function academyModalHtml()'),app.indexOf('function academySaveModal()'));
+const subjectModalSource = academyModalSource.slice(academyModalSource.indexOf("}else if(m.type==='course'){"),academyModalSource.indexOf("}else if(m.type==='module'){"));
+assert.match(academyModalSource,/Private · Paid subscription/);
+assert.match(academyModalSource,/Subscription duration \(days\)/);
+assert.match(academyModalSource,/Gifted Brainz student code/);
+assert.match(subjectModalSource,/Subject name/);
+assert.doesNotMatch(subjectModalSource,/duration/i);
+assert.match(academyModalSource,/data-programme-resource="assessment"/);
+assert.match(academyModalSource,/data-programme-resource="question_pool"/);
+assert.match(academyModalSource,/data-programme-resource="question_bank"/);
+const topicAdminSource = app.slice(app.indexOf('async function academyToggleTopicCompletion'),app.indexOf('function academyOpenModal'));
+assert.match(topicAdminSource,/admin-academy-topic-complete/);
+assert.match(app,/Completed by administrator/);
+assert.match(studentWorkspace,/Upcoming topic/);
+assert.doesNotMatch(studentWorkspace,/Mark topic as completed|Complete this topic/i);
+
+console.log('Gifted Brainz Academy and programme-access regression checks passed.');
+

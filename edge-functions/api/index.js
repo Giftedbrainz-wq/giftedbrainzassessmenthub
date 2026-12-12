@@ -3272,7 +3272,7 @@ async function handler(context) {
     if (action.startsWith('admin-academy')) {
       if (!(await isAdmin(context, request))) return bad('Administrator authentication required.', 401);
       if (action === 'admin-academy' && request.method === 'GET') {
-        const [courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, allSubscriptions, allPayments] = await Promise.all([
+        const [courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, allSubscriptions, allPayments, libraries, libraryItems] = await Promise.all([
           sbAll(context, 'gb_academy_courses', 'select=*&order=created_at.desc', 100, 10000),
           sbAll(context, 'gb_academy_modules', 'select=*&order=sort_order.asc', 200, 30000),
           sbAll(context, 'gb_academy_lessons', 'select=*&order=sort_order.asc', 300, 50000),
@@ -3287,7 +3287,9 @@ async function handler(context) {
           sbAll(context, 'gb_academy_programme_resources', 'select=*&order=created_at.asc', 800, 40000),
           sbAll(context, 'question_pools', 'select=id,slug,name,description,access_mode&order=name.asc', 200, 10000),
           sbAll(context, 'gb_subscriptions', 'select=id,student_id,plan_id,plan_name,amount_kobo,currency,status,starts_at,ends_at,created_at,updated_at&order=created_at.desc', 200, 30000),
-          sbAll(context, 'gb_payments', 'select=id,student_id,subscription_id,amount_kobo,currency,payment_method,reference,status,paid_at,verified_at,created_at&order=created_at.desc', 200, 30000)
+          sbAll(context, 'gb_payments', 'select=id,student_id,subscription_id,amount_kobo,currency,payment_method,reference,status,paid_at,verified_at,created_at&order=created_at.desc', 200, 30000),
+          sbAll(context, 'cbt_libraries', 'select=id,name,description,slug,access_mode&order=name.asc', 100, 10000),
+          sbAll(context, 'cbt_library_items', 'select=library_id,quiz_id,position&order=position.asc,created_at.asc', 500, 50000)
         ]);
         const programmePlanIds = new Set((programmes||[]).map(p=>String(p.plan_id||'')).filter(Boolean));
         const studentMap = new Map((students||[]).map(student=>[String(student.id),student]));
@@ -3321,8 +3323,81 @@ async function handler(context) {
               }:null
             };
           });
-        return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, programmeSubscriptions });
+        const libraryItemCounts=new Map();
+        for(const item of libraryItems||[]){
+          const key=String(item.library_id||'');
+          libraryItemCounts.set(key,(libraryItemCounts.get(key)||0)+1);
+        }
+        const academyLibraries=(libraries||[]).map(library=>({...library,item_count:libraryItemCounts.get(String(library.id))||0}));
+        return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, libraries:academyLibraries, programmeSubscriptions });
       }
+      if (action === 'admin-academy-library-migrate' && request.method === 'POST') {
+        const programmeId=cleanText(body.programmeId).slice(0,100);
+        const libraryId=cleanText(body.libraryId);
+        const subjectCourseId=cleanText(body.subjectCourseId);
+        if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,99}$/.test(programmeId))return bad('Choose a valid Academy programme.');
+        if(!isUuid(libraryId))return bad('Choose a valid CBT Library.');
+        if(subjectCourseId&&!isUuid(subjectCourseId))return bad('Choose a valid programme subject.');
+
+        const [programmeRows,libraryRows,existingResources]=await Promise.all([
+          sb(context,'gb_academy_programmes',{query:'select=id,name,status&id=eq.'+enc(programmeId)+'&limit=1'}),
+          sb(context,'cbt_libraries',{query:'select=id,name&id=eq.'+enc(libraryId)+'&limit=1'}),
+          sbAll(context,'gb_academy_programme_resources','select=subject_course_id,resource_type,resource_id&programme_id=eq.'+enc(programmeId)+'&order=created_at.asc',800,40000)
+        ]);
+        const programme=programmeRows&&programmeRows[0],library=libraryRows&&libraryRows[0];
+        if(!programme||programme.status==='archived')return bad('Choose an existing, non-archived Academy programme.',404);
+        if(!library)return bad('The selected CBT Library could not be found.',404);
+        if(subjectCourseId){
+          const subjectRows=await sb(context,'gb_academy_courses',{query:'select=id,portal_programme_id,title&id=eq.'+enc(subjectCourseId)+'&limit=1'});
+          if(!subjectRows||!subjectRows[0]||String(subjectRows[0].portal_programme_id)!==String(programmeId)){
+            return bad('The selected subject does not belong to this programme.',400);
+          }
+        }
+
+        const libraryItems=await sbAll(context,'cbt_library_items','select=quiz_id,position&library_id=eq.'+enc(libraryId)+'&order=position.asc,created_at.asc',500,50000);
+        const rawQuizIds=(libraryItems||[]).map(item=>String(item.quiz_id||'').trim());
+        const uniqueQuizIds=[...new Set(rawQuizIds.filter(isUuid))];
+        if(!uniqueQuizIds.length){
+          return json({ok:true,libraryName:library.name,totalLibraryItems:(libraryItems||[]).length,uniqueQuizCount:0,
+            publishedQuizCount:0,importedCount:0,alreadyAssignedCount:0,unpublishedOrMissingCount:0,
+            duplicateLibraryItemCount:0,invalidItemCount:rawQuizIds.length,
+            message:'This library does not contain any valid CBT assessment links to import.'});
+        }
+
+        const publishedIds=new Set();
+        for(let offset=0;offset<uniqueQuizIds.length;offset+=100){
+          const chunk=uniqueQuizIds.slice(offset,offset+100);
+          const publishedRows=await sb(context,'quizzes',{query:'select=id&status=eq.published&id=in.('+chunk.map(enc).join(',')+')&limit=100'});
+          for(const row of publishedRows||[])publishedIds.add(String(row.id));
+        }
+
+        const subjectKey=subjectCourseId||'';
+        const keyFor=(subject,type,id)=>String(subject||'')+'|'+String(type||'')+'|'+String(id||'');
+        const resources=[...(existingResources||[])];
+        const existingKeys=new Set(resources.filter(row=>row.resource_type==='assessment')
+          .map(row=>keyFor(row.subject_course_id,row.resource_type,row.resource_id)));
+        let importedCount=0,alreadyAssignedCount=0;
+        for(const quizId of publishedIds){
+          const key=keyFor(subjectKey,'assessment',quizId);
+          if(existingKeys.has(key)){alreadyAssignedCount++;continue;}
+          resources.push({subjectCourseId:subjectKey,resourceType:'assessment',resourceId:quizId});
+          existingKeys.add(key);
+          importedCount++;
+        }
+        if(resources.length>800)return bad('This programme already has too many assigned resources for a safe import. Import a smaller library or review obsolete assignments.',413);
+        const saved=await sbRpc(context,'gb_admin_save_academy_programme_resources',{p_programme_id:programmeId,p_resources:resources});
+        const validItemCount=rawQuizIds.filter(isUuid).length;
+        return json({
+          ok:true,programmeId:programmeId,programmeName:programme.name,libraryId:libraryId,libraryName:library.name,
+          totalLibraryItems:(libraryItems||[]).length,uniqueQuizCount:uniqueQuizIds.length,publishedQuizCount:publishedIds.size,
+          importedCount:importedCount,alreadyAssignedCount:alreadyAssignedCount,
+          unpublishedOrMissingCount:uniqueQuizIds.length-publishedIds.size,
+          duplicateLibraryItemCount:validItemCount-uniqueQuizIds.length,invalidItemCount:rawQuizIds.length-validItemCount,
+          resourceCount:Number(saved&&saved.resource_count)||resources.length,
+          message:'Imported '+importedCount+' published CBT assessment(s) from "'+library.name+'". Existing programme assignments and the source library were preserved.'
+        });
+      }
+
       if (action === 'admin-academy-programme-delete' && request.method === 'POST') {
         const id = cleanText(body.id || body.programmeId).slice(0,100);
         if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,99}$/.test(id)) return bad('Choose a valid Academy programme.');

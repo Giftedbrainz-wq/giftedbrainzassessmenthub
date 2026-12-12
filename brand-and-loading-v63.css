@@ -6,7 +6,7 @@
 .gb63-loader-overlay,.gb63-loader-screen{
   position:fixed;z-index:50000;inset:0;width:100%;min-height:100svh;
   display:grid;place-items:center;padding:26px 18px;
-  background:rgba(243,247,252,.985);
+  background:#f3f7fc;
   color:#173654;font-family:"Plus Jakarta Sans",Arial,sans-serif;
   opacity:0;visibility:hidden;pointer-events:none;
   transition:opacity .18s ease,visibility .18s;

@@ -505,7 +505,21 @@ async function academyRevokeStudent(studentId){if(!await appConfirm('Revoke this
 
 
 // ------------------------- Student accounts and dashboard (v53) -------------------------
-function openStudentAccount(){state.studentPortalPage='loading';render();if(studentAuth.token)loadStudentAccountDashboard();else{state.studentPortalPage='login';render();}}
+function openStudentAccount(){
+  const params=new URLSearchParams(location.search);
+  const resetToken=String(params.get('reset')||'').trim();
+  if(resetToken){
+    studentAuth.token='';storage.remove('gb_student_token');
+    state.studentAccount=null;state.studentAccountData=null;state.studentAcademyData=null;
+    state.passwordResetToken=resetToken;state.studentPortalError='';state.studentPortalNotice='';
+    state.studentPortalPage='login';gb59AuthMode='reset';renderStudentAccountPage();return;
+  }
+  state.passwordResetToken='';
+  state.studentPortalNotice='';
+  state.studentPortalPage='loading';render();
+  if(studentAuth.token)loadStudentAccountDashboard();
+  else{state.studentPortalPage='login';render();}
+}
 function renderStudentAccountPage(){
   if(state.studentPortalPage==='loading'){
     app.innerHTML=`<div class="gb-portal-loading"><img src="assets/icon.png" alt=""><span>Opening your student dashboard…</span></div>`;return;
@@ -564,6 +578,47 @@ async function studentAccountRegisterSubmit(){
     state.studentPortalPage='login';
     gb59AuthMode='signup';
     renderStudentAccountPage();
+  }
+}
+async function studentAccountPasswordResetRequest(){
+  if(state.authBusy)return;
+  const email=$('#gbPasswordResetEmail')?.value?.trim().toLowerCase()||'';
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254){
+    state.studentPortalError='Enter a valid email address.';state.studentPortalNotice='';renderStudentAccountPage();return;
+  }
+  state.authBusy=true;state.studentPortalError='';state.studentPortalNotice='';renderStudentAccountPage();
+  try{
+    const result=await api('student-password-reset-request',{method:'POST',body:{email}});
+    state.authBusy=false;
+    state.studentPortalNotice=result.message||'If an active account matches that email address, a password reset link has been sent.';
+    renderStudentAccountPage();
+  }catch(error){
+    state.authBusy=false;state.studentPortalError=error.message||'The password reset request could not be completed.';
+    state.studentPortalNotice='';renderStudentAccountPage();
+  }
+}
+async function studentAccountPasswordResetConfirm(){
+  if(state.authBusy)return;
+  const token=String(state.passwordResetToken||new URLSearchParams(location.search).get('reset')||'').trim();
+  const password=$('#gbStudentNewPassword')?.value||'';
+  const confirmPassword=$('#gbStudentConfirmNewPassword')?.value||'';
+  if(!token){state.studentPortalError='The password reset link is invalid or has expired.';state.studentPortalNotice='';renderStudentAccountPage();return;}
+  if(password.length<8||password.length>128){state.studentPortalError='Your new password must contain between 8 and 128 characters.';state.studentPortalNotice='';renderStudentAccountPage();return;}
+  if(password!==confirmPassword){state.studentPortalError='The passwords do not match.';state.studentPortalNotice='';renderStudentAccountPage();return;}
+  state.authBusy=true;state.studentPortalError='';state.studentPortalNotice='';renderStudentAccountPage();
+  try{
+    const result=await api('student-password-reset-confirm',{method:'POST',body:{token,password}});
+    state.authBusy=false;
+    storage.remove('gb_student_token');studentAuth.token='';
+    state.studentAccount=null;state.studentAccountData=null;state.studentAcademyData=null;state.studentEngagementData=null;
+    state.passwordResetToken='';state.studentPortalPage='login';state.studentPortalError='';
+    state.studentPortalNotice=result.message||'Your password has been updated. Sign in with your new password.';
+    gb59AuthMode='signin';
+    history.replaceState({},'',location.pathname+'?student=1');
+    renderStudentAccountPage();
+  }catch(error){
+    state.authBusy=false;state.studentPortalError=error.message||'The password could not be updated.';
+    state.studentPortalNotice='';renderStudentAccountPage();
   }
 }
 async function loadStudentAccountDashboard(){

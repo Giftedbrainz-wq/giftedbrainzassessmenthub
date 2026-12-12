@@ -15,7 +15,9 @@
     studentResultsHasMore:Boolean(state.studentResultsHasMore),
     studentResultsLoading:false,
     studentResultsError:'',
-    studentResultsLoaded:false
+    studentResultsLoaded:false,
+    studentResultsRequestId:Number(state.studentResultsRequestId)||0,
+    studentDashboardError:''
   });
 
   function workspaceHeader(){
@@ -29,12 +31,12 @@
       ['results','Results'],
       ['services','Support']
     ];
-    var workspacePages=['dashboard','assessments','libraries','pools','my-academy','results','services','profile','course'];
+    var workspacePages=['dashboard','dashboard-error','assessments','libraries','pools','my-academy','results','services','profile','course'];
     var active=Boolean(studentAuth.token&&workspacePages.indexOf(state.studentPortalPage)>=0);
     var nav='';
     if(active){
       nav='<nav class="gb-portal-nav gb-student-workspace-nav" aria-label="Student workspace navigation">'+pages.map(function(item){
-        var selected=state.studentPortalPage===item[0]||(state.studentPortalPage==='course'&&item[0]==='my-academy');
+        var selected=state.studentPortalPage===item[0]||(state.studentPortalPage==='dashboard-error'&&item[0]==='dashboard')||(state.studentPortalPage==='course'&&item[0]==='my-academy');
         return '<button type="button" class="'+(selected?'active':'')+'" '+(selected?'aria-current="page"':'')+' onclick="studentAccountNavigate(\''+item[0]+'\')">'+item[1]+'</button>';
       }).join('')+'</nav>';
     }else{
@@ -58,6 +60,39 @@
   function dataWarning(title,message,retry){
     return '<div class="gb-student-data-warning" role="alert"><strong>'+esc(title)+'</strong><p>'+esc(message)+'</p><button type="button" class="gb-btn gb-btn-outline" onclick="'+retry+'">Try again</button></div>';
   }
+  function resetStudentWorkspaceCache(){
+    state.studentResultsRequestId=(Number(state.studentResultsRequestId)||0)+1;
+    state.studentResultsRows=[];
+    state.studentResultsPage=0;
+    state.studentResultsHasMore=false;
+    state.studentResultsLoading=false;
+    state.studentResultsError='';
+    state.studentResultsLoaded=false;
+    state.studentLearningCatalogue=null;
+    state.studentLearningCatalogueLoading=false;
+    state.studentLearningCatalogueError='';
+    state.studentAcademyData=null;
+    state.studentAcademyLoading=false;
+    state.studentAcademyError='';
+    state.studentEngagementData=null;
+    state.studentEngagementLoading=false;
+    state.studentEngagementError='';
+    state.studentAccountData=null;
+    state.studentAccount=null;
+    state.studentPendingPage='';
+    state.studentDashboardError='';
+  }
+  function handleStudentSessionError(error){
+    if(Number(error&&error.status)!==401&&studentAuth.token)return false;
+    resetStudentWorkspaceCache();
+    studentAuth.token='';
+    storage.remove('gb_student_token');
+    state.studentPortalError='Your student session has expired. Please sign in again.';
+    state.studentPortalPage='login';
+    render();
+    return true;
+  }
+
   function openAssessmentPhase(q){
     var access=q&&q.access||{};
     var start=access.starts_at?Date.parse(access.starts_at):NaN;
@@ -76,7 +111,7 @@
       render();
       return;
     }
-    if(page==='dashboard'&&!state.studentAccountData){
+    if(page==='dashboard'&&(!state.studentAccountData||state.studentDashboardError)){
       state.studentPortalPage='loading';
       render();
       loadStudentAccountDashboard();
@@ -109,6 +144,7 @@
       state.studentLearningCatalogue=await api('student-learning-catalogue');
       state.studentLearningCatalogueError='';
     }catch(error){
+      if(handleStudentSessionError(error))return;
       state.studentLearningCatalogue=null;
       state.studentLearningCatalogueError=error.message||'The learning catalogue could not be loaded.';
     }finally{
@@ -126,6 +162,7 @@
       state.studentEngagementData=await api('student-engagement');
       state.studentEngagementError='';
     }catch(error){
+      if(handleStudentSessionError(error))return;
       state.studentEngagementData=null;
       state.studentEngagementError=error.message||'Student services could not be loaded.';
     }finally{
@@ -143,13 +180,9 @@
       state.studentAcademyData=await api('student-academy');
       state.studentAcademyError='';
     }catch(error){
+      if(handleStudentSessionError(error))return;
       state.studentAcademyData=null;
       state.studentAcademyError=error.message||'Academy information could not be loaded.';
-      if(error.status===401){
-        studentAuth.token='';
-        storage.remove('gb_student_token');
-        state.studentPortalPage='login';
-      }
     }finally{
       state.studentAcademyLoading=false;
       if(['course','my-academy','dashboard'].indexOf(state.studentPortalPage)>=0)render();
@@ -157,6 +190,7 @@
   }
 
   async function loadStudentAccountDashboard(){
+    state.studentDashboardError='';
     try{
       var data=await api('student-dashboard');
       state.studentAccountData=data;
@@ -178,6 +212,7 @@
         state.studentAcademyData=await api('student-academy');
         state.studentAcademyError='';
       }catch(academyError){
+        if(handleStudentSessionError(academyError))return;
         state.studentAcademyData=null;
         state.studentAcademyError=academyError.message||'Academy information could not be loaded.';
       }
@@ -185,6 +220,7 @@
         state.studentEngagementData=await api('student-engagement');
         state.studentEngagementError='';
       }catch(engagementError){
+        if(handleStudentSessionError(engagementError))return;
         state.studentEngagementData=null;
         state.studentEngagementError=engagementError.message||'Student services could not be loaded.';
       }
@@ -200,14 +236,9 @@
         setTimeout(function(){portalCourseStartEnrol(courseId);},0);
       }
     }catch(error){
-      studentAuth.token='';
-      storage.remove('gb_student_token');
-      state.studentAccount=null;
-      state.studentAccountData=null;
-      state.studentAcademyData=null;
-      state.studentEngagementData=null;
-      state.studentPortalError=error.message||'Please sign in again.';
-      state.studentPortalPage='login';
+      if(handleStudentSessionError(error))return;
+      state.studentDashboardError=error.message||'Your student dashboard could not be refreshed.';
+      state.studentPortalPage=state.studentAccountData?'dashboard':'dashboard-error';
       render();
     }
   }
@@ -250,12 +281,19 @@
           '<button type="button" onclick="studentAccountNavigate(\'services\')"><span>✉</span><strong>Student support</strong><small>Announcements, certificates and messages</small><b>Open →</b></button>'+
         '</div>'+
         studentDashboardDiscoveryBlocks()+
+        (state.studentDashboardError?dataWarning('Your dashboard could not be refreshed.',state.studentDashboardError,'studentAccountNavigate(\'dashboard\')'):'')+
         '<div class="gb-student-section-head"><div><span class="gb-portal-kicker">YOUR LEARNING</span><h2>Continue your courses</h2><p>Pick up where you left off in Gifted Brainz Academy.</p></div><button type="button" class="gb-text-link" onclick="studentAccountNavigate(\'my-academy\')">View all courses →</button></div>'+
         coursePanel+
         '<div class="gb-student-section-head gb-student-results-head"><div><span class="gb-portal-kicker">YOUR PERFORMANCE</span><h2>Latest results</h2><p>Open a released result to review your performance and corrections.</p></div><button type="button" class="gb-text-link" onclick="studentAccountNavigate(\'results\')">View results centre →</button></div>'+
         resultPanel+
       '</section>'
     );
+  }
+
+  function studentAccountDashboardError(){
+    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('STUDENT WORKSPACE','Your dashboard could not be loaded','Your account is still signed in. Check your connection and try loading your dashboard again.')+
+      dataWarning('Dashboard unavailable',state.studentDashboardError||'Your student information could not be loaded.','studentAccountNavigate(\'dashboard\')')+
+      '<button type="button" class="gb-btn gb-btn-outline" onclick="studentAccountLogout()">Sign out</button></section>');
   }
 
   function studentAccountAssessmentsPage(){
@@ -311,6 +349,8 @@
     if(state.studentResultsLoading)return;
     var targetPage=Math.max(0,Number(page)||0);
     var pageSize=20;
+    var requestId=(Number(state.studentResultsRequestId)||0)+1;
+    state.studentResultsRequestId=requestId;
     state.studentResultsPage=targetPage;
     state.studentResultsLoading=true;
     state.studentResultsError='';
@@ -318,18 +358,24 @@
     if(showLoading)render();
     try{
       var response=await api('student-results',{query:{offset:targetPage*pageSize,limit:pageSize}});
+      if(requestId!==state.studentResultsRequestId||!studentAuth.token)return;
       state.studentResultsRows=Array.isArray(response.results)?response.results:[];
       state.studentResultsHasMore=Boolean(response.hasMore);
       state.studentResultsLoaded=true;
     }catch(error){
+      if(requestId!==state.studentResultsRequestId)return;
+      if(handleStudentSessionError(error))return;
       state.studentResultsRows=[];
       state.studentResultsHasMore=false;
       state.studentResultsError=error.message||'Your results could not be loaded.';
     }finally{
-      state.studentResultsLoading=false;
-      if(state.studentPortalPage==='results')render();
+      if(requestId===state.studentResultsRequestId){
+        state.studentResultsLoading=false;
+        if(state.studentPortalPage==='results')render();
+      }
     }
   }
+
 
   function studentAccountResultsPage(){
     var rows=state.studentResultsRows||[];
@@ -387,6 +433,7 @@
       app.innerHTML='<div class="gb-portal-loading"><img src="assets/icon.png" alt=""><span>Opening your student workspace…</span></div>';
       return;
     }
+    if(state.studentPortalPage==='dashboard-error'){app.innerHTML=studentAccountDashboardError();renderMath(app);return;}
     if(state.studentPortalPage==='dashboard'&&state.studentAccountData){app.innerHTML=studentAccountDashboard();renderMath(app);return;}
     if(state.studentPortalPage==='assessments'){app.innerHTML=studentAccountAssessmentsPage();renderMath(app);return;}
     if(state.studentPortalPage==='libraries'||state.studentPortalPage==='pools'){app.innerHTML=studentAccountCataloguePage(state.studentPortalPage);renderMath(app);return;}
@@ -409,10 +456,19 @@
     location.assign(location.pathname+'?pool='+encodeURIComponent(slug));
   }
 
+  var originalStudentAccountLogout=studentAccountLogout;
+  async function studentWorkspaceLogout(){
+    resetStudentWorkspaceCache();
+    state.studentPortalError='';
+    return originalStudentAccountLogout();
+  }
+
   // Publish as browser functions for existing inline actions and the main app.
   window.portalHeader=workspaceHeader;
+  window.studentAccountLogout=studentWorkspaceLogout;
   window.renderStudentAccountPage=renderStudentAccountPage;
   window.studentAccountDashboard=studentAccountDashboard;
+  window.studentAccountDashboardError=studentAccountDashboardError;
   window.studentAccountNavigate=studentAccountNavigate;
   window.studentOpenLearningCatalogue=studentOpenLearningCatalogue;
   window.loadStudentLearningCatalogue=loadStudentLearningCatalogue;

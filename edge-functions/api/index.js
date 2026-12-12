@@ -2144,7 +2144,7 @@ async function handler(context) {
       ]);
       const programmeMap=new Map((programmes||[]).map(p=>[String(p.id),p]));
       const accessibleProgrammeIds=new Set((programmes||[]).filter(p=>
-        p.access_mode==='public'||entitledProgrammeIds.includes(String(p.id))
+        p.status==='published'&&(p.access_mode==='public'||(p.access_mode==='private'&&entitledProgrammeIds.includes(String(p.id))))
       ).map(p=>String(p.id)));
       const linksByPool=new Map();
       for(const link of links||[]){

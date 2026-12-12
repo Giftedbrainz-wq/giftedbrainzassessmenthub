@@ -1,6 +1,7 @@
-# Gifted Brainz Assessment Hub — v51.18.1
+# Gifted Brainz Assessment Examination Academy — v51.19.0
 
-**Current release:** v51.18.1. Public academy landing page, separate Google-only student login, existing administrator login route, and persistent light/dark appearance modes. See `RELEASE_NOTES_v51.18.1_PUBLIC_HOME_GOOGLE_LOGIN_THEMES.md` for the changes and deployment file list.
+**Current release:** v51.19.0. Student sign-in supports email/password and Google. New email/password accounts are confirmed securely on the server and do not require an email verification code; password-reset links remain available for account recovery. The public academy homepage, administrator login route and persistent light/dark appearance modes are retained. See `RELEASE_NOTES_v51.19.0_AUTH_EMAIL_PASSWORD.md` for deployment and verification details.
+
 
 Previous release details follow.
 

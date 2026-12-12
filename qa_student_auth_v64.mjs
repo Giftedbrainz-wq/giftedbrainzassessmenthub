@@ -43,5 +43,5 @@ const resetMigration = read('./supabase/migrations/20261212144829_gb_student_pas
 assert.match(resetMigration, /password_reset_token_hash/);
 assert.match(resetMigration, /REVOKE SELECT/);
 assert.match(html, /auth-gateway-v59\.js\?v=64\.2\.0/);
-assert.match(html, /app\.js\?v=65\.3\.0/);
+assert.match(html, /app\.js\?v=65\.4\.0/);
 console.log('Student authentication regression checks passed.');

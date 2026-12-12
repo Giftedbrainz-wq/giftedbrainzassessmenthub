@@ -245,14 +245,11 @@
     return Promise.resolve(result).then(function(response){
       if(!response)return response;
       try{
-        if(typeof response.text==='function'){
-          var originalText=response.text.bind(response);
-          response.text=function(){return Promise.resolve(originalText()).finally(complete);};
-        }
-        if(typeof response.json==='function'){
-          var originalJson=response.json.bind(response);
-          response.json=function(){return Promise.resolve(originalJson()).finally(complete);};
-        }
+        ['text','json','blob','arrayBuffer','formData'].forEach(function(method){
+          if(typeof response[method]!=='function')return;
+          var original=response[method].bind(response);
+          response[method]=function(){return Promise.resolve(original()).finally(complete);};
+        });
       }catch(error){complete();}
       return response;
     },function(error){complete();throw error;});

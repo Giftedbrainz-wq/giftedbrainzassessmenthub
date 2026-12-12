@@ -86,27 +86,35 @@ function gb59CreateGoogleNonce() {
   return Array.from(bytes, function (byte) { return byte.toString(16).padStart(2, '0'); }).join('');
 }
 function gb59PrepareGoogleSignIn() {
-  if (!state.googleAuthConfigLoaded && !state.googleAuthConfigLoading) {
-    state.googleAuthConfigLoading = true;
-    api('public-auth-config').then(function (config) {
-      if (config.authConfigApiVersion !== 'v59.2.0') {
-        throw new Error('Google sign-in is temporarily unavailable. Please contact the administrator.');
-      }
-      state.googleClientId = String(config.googleClientId || '');
-      state.googleAuthConfigError = state.googleClientId
-        ? ''
-        : 'Google sign-in is temporarily unavailable. Please contact the administrator.';
-    }).catch(function (error) {
-      state.googleClientId = '';
-      state.googleAuthConfigError = 'Google sign-in is temporarily unavailable. Please contact the administrator.';
-    }).finally(function () {
-      state.googleAuthConfigLoaded = true;
-      state.googleAuthConfigLoading = false;
-      gb59MountGoogleButton();
-    });
+  // Mount immediately only after the public auth configuration has finished.
+  if (state.googleAuthConfigLoaded) {
+    gb59MountGoogleButton();
     return;
   }
-  gb59MountGoogleButton();
+
+  // A second render can request Google sign-in while the first config request
+  // is still pending. Do not call the mount function from this branch:
+  // gb59MountGoogleButton() delegates back here while the config is pending,
+  // which previously created an unbounded synchronous recursion.
+  if (state.googleAuthConfigLoading) return;
+
+  state.googleAuthConfigLoading = true;
+  api('public-auth-config').then(function (config) {
+    if (config.authConfigApiVersion !== 'v59.2.0') {
+      throw new Error('Google sign-in is temporarily unavailable. Please contact the administrator.');
+    }
+    state.googleClientId = String(config.googleClientId || '');
+    state.googleAuthConfigError = state.googleClientId
+      ? ''
+      : 'Google sign-in is temporarily unavailable. Please contact the administrator.';
+  }).catch(function (error) {
+    state.googleClientId = '';
+    state.googleAuthConfigError = 'Google sign-in is temporarily unavailable. Please contact the administrator.';
+  }).finally(function () {
+    state.googleAuthConfigLoaded = true;
+    state.googleAuthConfigLoading = false;
+    if (document.getElementById('gbGoogleButton')) gb59MountGoogleButton();
+  });
 }
 function gb59MountGoogleButton() {
   var host = document.getElementById('gbGoogleButton');

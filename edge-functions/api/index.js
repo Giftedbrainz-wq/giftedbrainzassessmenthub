@@ -3060,7 +3060,7 @@ async function handler(context) {
     // Password recovery uses a high-entropy, single-use link. This is separate
     // from account creation, which never sends a verification code or email.
     if (action === 'student-password-reset-request' && request.method === 'POST') {
-      const genericMessage = 'If an active account matches that email address, a password reset link has been sent.';
+      const genericMessage = 'If an active account matches that email address, password reset instructions will be sent shortly.';
       const ip = clientIp(request), now = Date.now();
       if (!studentPasswordResetAllowed(ip, now)) return json({ ok: true, message: genericMessage });
       const origin = String(request.headers.get('origin') || '');

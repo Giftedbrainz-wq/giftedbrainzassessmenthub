@@ -4022,7 +4022,9 @@ async function handler(context) {
       const questionRows=await sb(context,'question_pools',{query:`select=id,slug,name,access_mode&slug=eq.${enc(poolSlug)}&limit=1`});
       if(!questionRows.length)return bad('Question Pool not found.',404);
       const pool=questionRows[0];
-      if(pool.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'pool',pool.id,request)))return privatePoolDenied(pool,await getAdministratorWhatsAppNumber(context));
+      const programmeGate=await programmeResourceGate(context,request,'question_pool',pool.id);
+      if(!programmeGate.ok)return json({error:programmeGate.message,studentAccountRequired:!!programmeGate.studentAccountRequired},programmeGate.status);
+      if(pool.access_mode==='private'&&!programmeGate.linked&&!(await isResourceActivationCodeValid(context,'pool',pool.id,request)))return privatePoolDenied(pool,await getAdministratorWhatsAppNumber(context));
       const progressRows=await sb(context,'pool_study_progress',{query:`select=question_ids,topic_ids,answers&pool_id=eq.${enc(pool.id)}&device_id=eq.${enc(deviceId)}&limit=1`});
       const progress=progressRows[0];
       if(!progress||!Array.isArray(progress.question_ids)||!progress.question_ids.includes(questionId))return bad('Start Study Mode for this question before using Ask AI.',403);
@@ -4092,8 +4094,11 @@ async function handler(context) {
       if(!poolSlug)return bad('Question Pool identifier is required.');
       const deviceId=deviceIdForRequest(request,body);
       if(!deviceId)return bad('A device identifier is required.',400);
-      const poolRows=await sb(context,'question_pools',{query:`select=id&slug=eq.${enc(poolSlug)}&limit=1`});
+      const poolRows=await sb(context,'question_pools',{query:`select=id,access_mode&slug=eq.${enc(poolSlug)}&limit=1`});
       if(!poolRows.length)return bad('Question Pool not found.',404);
+      const programmeGate=await programmeResourceGate(context,request,'question_pool',poolRows[0].id);
+      if(!programmeGate.ok)return json({error:programmeGate.message,studentAccountRequired:!!programmeGate.studentAccountRequired},programmeGate.status);
+      if(poolRows[0].access_mode==='private'&&!programmeGate.linked&&!(await isResourceActivationCodeValid(context,'pool',poolRows[0].id,request)))return privatePoolDenied(poolRows[0],await getAdministratorWhatsAppNumber(context));
       const index=validInteger(body.questionIndex,0,0,100000);
       const flags=Array.isArray(body.flags)?body.flags.map(cleanText).filter(isUuid).slice(0,2000):[];
       await sb(context,'pool_study_progress',{method:'PATCH',query:`pool_id=eq.${enc(poolRows[0].id)}&device_id=eq.${enc(deviceId)}`,body:{question_index:index,flags,updated_at:new Date().toISOString()},headers:{prefer:'return=minimal'}});
@@ -4105,8 +4110,11 @@ async function handler(context) {
       if(!poolSlug)return bad('Question Pool identifier is required.');
       const deviceId=deviceIdForRequest(request,body);
       if(!deviceId)return bad('A device identifier is required.',400);
-      const poolRows=await sb(context,'question_pools',{query:`select=id&slug=eq.${enc(poolSlug)}&limit=1`});
+      const poolRows=await sb(context,'question_pools',{query:`select=id,access_mode&slug=eq.${enc(poolSlug)}&limit=1`});
       if(!poolRows.length)return bad('Question Pool not found.',404);
+      const programmeGate=await programmeResourceGate(context,request,'question_pool',poolRows[0].id);
+      if(!programmeGate.ok)return json({error:programmeGate.message,studentAccountRequired:!!programmeGate.studentAccountRequired},programmeGate.status);
+      if(poolRows[0].access_mode==='private'&&!programmeGate.linked&&!(await isResourceActivationCodeValid(context,'pool',poolRows[0].id,request)))return privatePoolDenied(poolRows[0],await getAdministratorWhatsAppNumber(context));
       await sb(context,'pool_study_progress',{method:'DELETE',query:`pool_id=eq.${enc(poolRows[0].id)}&device_id=eq.${enc(deviceId)}`});
       return json({ok:true});
     }
@@ -4116,6 +4124,11 @@ async function handler(context) {
       const poolId=cleanText(body.poolId);
       if(!isUuid(attemptId)||!isUuid(poolId))return bad('Attempt and pool identifiers are required.');
       if(!(await verifyPoolAttemptToken(context,body.attemptToken,attemptId,poolId)))return bad('This practice session is invalid or has expired. Please restart.',401);
+      const poolRows=await sb(context,'question_pools',{query:`select=id,access_mode& id=eq.${enc(poolId)}&limit=1`.replace('& id','&id')});
+      if(!poolRows?.length)return bad('Question Pool not found.',404);
+      const programmeGate=await programmeResourceGate(context,request,'question_pool',poolId);
+      if(!programmeGate.ok)return json({error:programmeGate.message,studentAccountRequired:!!programmeGate.studentAccountRequired},programmeGate.status);
+      if(poolRows[0].access_mode==='private'&&!programmeGate.linked&&!(await isResourceActivationCodeValid(context,'pool',poolId,request)))return privatePoolDenied(poolRows[0],await getAdministratorWhatsAppNumber(context));
       const attemptRows=await sb(context,'pool_practice_attempts',{query:`select=*&id=eq.${enc(attemptId)}&pool_id=eq.${enc(poolId)}&limit=1`});
       if(!attemptRows.length)return bad('Practice attempt not found.',404);
       const attempt=attemptRows[0];

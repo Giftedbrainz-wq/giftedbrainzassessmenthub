@@ -62,7 +62,7 @@ assert.match(adminApp, /gb-academy-expiry-warning/);
 assert.match(adminApp, /daysToExpiry/);
 assert.match(adminApp, /Renewal payment submitted/);
 assert.match(adminApp, /active&&pending/);
-assert.match(api, /Your payment for '+programmeName+' has been verified/);
+assert.match(api, /Your Gifted Brainz programme payment has been verified/);
 assert.match(api, /sendPortalEmail\([\s\S]{0,500}programme access is now active/);
 assert.match(html, /academy-lms-v54\.css\?v=65\.6\.0/);
 assert.match(html, /student-workspace-v59\.js\?v=65\.6\.0/);

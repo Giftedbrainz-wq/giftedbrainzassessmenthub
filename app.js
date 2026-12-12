@@ -439,6 +439,67 @@ function studentAccountOpenCourse(courseId){
   state.studentLessonId=course.modules?.flatMap(m=>m.lessons||[]).find(l=>l.progress?.status!=='completed')?.id||course.modules?.[0]?.lessons?.[0]?.id||'';
   state.studentPortalPage='course';render();
 }
+async function studentOpenProgrammeQuestionBank(courseId){
+  state.studentProgrammeQuestionBankCourseId=String(courseId);
+  state.studentProgrammeQuestionBankLoading=true;
+  state.studentProgrammeQuestionBankError='';
+  state.studentProgrammeQuestionBank=null;
+  state.studentProgrammeQuestionBankFeedback={};
+  render();
+  try{
+    const result=await api('student-programme-question-bank',{query:{courseId:courseId,limit:50,offset:0},feedback:'compact'});
+    state.studentProgrammeQuestionBank=result.questions||[];
+  }catch(error){
+    state.studentProgrammeQuestionBankError=error.message||'The assigned Question Bank could not be opened.';
+  }finally{
+    state.studentProgrammeQuestionBankLoading=false;
+    render();
+  }
+}
+async function studentAnswerProgrammeQuestionBank(courseId,questionId,selected){
+  const current=state.studentProgrammeQuestionBankFeedback||{};
+  if(current[questionId])return;
+  state.studentProgrammeQuestionBankFeedback={...current,[questionId]:{loading:true}};
+  render();
+  try{
+    const result=await api('student-programme-question-bank-answer',{method:'POST',body:{courseId:courseId,questionId:questionId,selected:selected},feedback:'auto'});
+    state.studentProgrammeQuestionBankFeedback={...state.studentProgrammeQuestionBankFeedback,[questionId]:result};
+  }catch(error){
+    const next={...state.studentProgrammeQuestionBankFeedback};
+    delete next[questionId];
+    state.studentProgrammeQuestionBankFeedback=next;
+    toast(error.message||'Your answer could not be checked.');
+  }
+  render();
+}
+function studentProgrammeResourcesPanel(course){
+  const resources=course.programmeResources||[];
+  const assessments=resources.filter(r=>r.resource_type==='assessment'&&r.assessment);
+  const pools=resources.filter(r=>r.resource_type==='question_pool'&&r.questionPool);
+  const hasBank=resources.some(r=>r.resource_type==='question_bank');
+  if(!assessments.length&&!pools.length&&!hasBank)return '';
+  let html='<section class="gb-learning-assignments gb-learning-programme-resources"><div class="gb-student-section-head"><div><span class="gb-portal-kicker">PROGRAMME RESOURCES</span><h2>Assessments & question practice</h2><p>Resources assigned to this subject and its programme.</p></div></div>';
+  html+=assessments.map(r=>'<article class="gb-learning-link-card"><span>▤</span><div><strong>'+esc(r.assessment.title)+'</strong><small>Assigned CBT assessment</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenAssessment(&quot;'+escAttr(r.assessment.slug)+'&quot;)">Open CBT →</button></article>').join('');
+  html+=pools.map(r=>'<article class="gb-learning-link-card"><span>🧠</span><div><strong>'+esc(r.questionPool.name)+'</strong><small>Assigned Question Pool</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenPool(&quot;'+escAttr(r.questionPool.slug)+'&quot;)">Open Question Pool →</button></article>').join('');
+  if(hasBank){
+    html+='<article class="gb-learning-link-card"><span>📚</span><div><strong>Programme Question Bank</strong><small>Reusable questions for '+esc(course.title)+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentOpenProgrammeQuestionBank(&quot;'+escAttr(course.id)+'&quot;)">'+(state.studentProgrammeQuestionBankLoading?'Loading...':Array.isArray(state.studentProgrammeQuestionBank)&&String(state.studentProgrammeQuestionBankCourseId)===String(course.id)?'Refresh questions':'Open Question Bank →')+'</button></article>';
+    if(state.studentProgrammeQuestionBankError)html+='<div class="system-warning">'+esc(state.studentProgrammeQuestionBankError)+'</div>';
+    if(Array.isArray(state.studentProgrammeQuestionBank)&&String(state.studentProgrammeQuestionBankCourseId)===String(course.id)){
+      const answers=state.studentProgrammeQuestionBankFeedback||{};
+      html+='<div class="gb-programme-bank-questions">'+(state.studentProgrammeQuestionBank.length?state.studentProgrammeQuestionBank.map((q,index)=>{
+        const answer=answers[q.id];
+        const options=(q.options||[]).map((option,optionIndex)=>
+          '<button type="button" '+(answer?'disabled':'')+' onclick="studentAnswerProgrammeQuestionBank(&quot;'+escAttr(course.id)+'&quot;,&quot;'+escAttr(q.id)+'&quot;,'+optionIndex+')"><b>'+String.fromCharCode(65+optionIndex)+'.</b> '+esc(option)+'</button>'
+        ).join('');
+        let feedback='';
+        if(answer?.loading)feedback='<small>Checking answer...</small>';
+        else if(answer&&!answer.error)feedback='<div class="gb-programme-bank-feedback '+(answer.isCorrect?'correct':'incorrect')+'">'+(answer.isCorrect?'Correct.':'Not quite.')+' Correct answer: '+String.fromCharCode(65+Number(answer.correctAnswer))+'. '+esc(answer.explanation||'')+'</div>';
+        return '<article class="gb-programme-bank-question"><span class="gb-portal-kicker">QUESTION '+(index+1)+' · '+esc(q.topic||course.title)+'</span><h3>'+esc(q.text)+'</h3><div class="gb-programme-bank-options">'+options+'</div>'+feedback+'</article>';
+      }).join(''):'<div class="gb-learning-empty">No questions have been added to this subject in the Question Bank yet.</div>')+'</div>';
+    }
+  }
+  return html+'</section>';
+}
 function studentCourseWorkspace(){
   const course=studentCourseById(state.studentCourseId);
   if(!course)return portalShell(`<section class="gb-account-page"><div class="gb-account-login-card"><h1>Course not found</h1><p>This course is no longer assigned to your account.</p><button class="gb-btn gb-btn-navy" onclick="studentAccountNavigate('my-academy')">Return to My Academy</button></div></section>`);
@@ -449,9 +510,9 @@ function studentCourseWorkspace(){
   const media=lesson?.media_url||'',resource=lesson?.resource_url||'';
   const quiz=lesson?.linkedQuiz;
   const lessonContent=lesson?`<article class="gb-learning-lesson"><div class="gb-learning-lesson-top"><div><span class="gb-portal-kicker">${esc(String(lesson.lesson_type||'lesson').toUpperCase())} LESSON</span><h2>${esc(lesson.title)}</h2><p>${esc(lesson.description||'Work through this lesson carefully before moving to the next activity.')}</p></div><span class="gb-learning-status ${done?'completed':'pending'}">${done?'Completed':'In progress'}</span></div>${lesson.content?`<div class="gb-learning-content">${esc(lesson.content).replace(/\n/g,'<br>')}</div>`:''}${media?`<div class="gb-learning-link-card"><span>▶</span><div><strong>${lesson.lesson_type==='live'?'Join live class':'Watch lesson'}</strong><small>Opens the lesson media in a new tab.</small></div><a class="gb-btn gb-btn-outline" href="${escAttr(media)}" target="_blank" rel="noopener noreferrer">Open lesson ↗</a></div>`:''}${resource?`<div class="gb-learning-link-card"><span>↧</span><div><strong>Learning material</strong><small>Open the supplementary resource.</small></div><a class="gb-btn gb-btn-outline" href="${escAttr(resource)}" target="_blank" rel="noopener noreferrer">Open resource ↗</a></div>`:''}${quiz?`<div class="gb-learning-link-card"><span>▤</span><div><strong>Knowledge check</strong><small>${esc(quiz.title)}</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenAssessment('${escAttr(quiz.slug)}')">Take assessment →</button></div>`:''}<div class="gb-learning-lesson-actions"><span>${Number(lesson.duration_minutes)||0} minute${Number(lesson.duration_minutes)===1?'':'s'} ${done?'· Progress saved':''}</span><button class="gb-btn gb-btn-gold" ${done?'disabled':''} onclick="studentMarkLessonComplete('${escAttr(lesson.id)}')">${done?'✓ Lesson completed':'Mark lesson as complete'}</button></div></article>`:`<div class="gb-portal-empty"><span>▤</span><strong>No published lessons yet</strong><p>Your instructor will add course lessons here.</p></div>`;
-  const lessonNav=(course.modules||[]).map((module,index)=>`<section class="gb-learning-module-nav"><div class="gb-learning-module-heading"><small>MODULE ${index+1}</small><strong>${esc(module.title)}</strong></div>${(module.lessons||[]).map(item=>`<button class="gb-learning-lesson-link ${String(item.id)===String(lesson?.id)?'active':''} ${item.progress?.status==='completed'?'done':''}" onclick="state.studentLessonId='${escAttr(item.id)}';render()"><span>${item.progress?.status==='completed'?'✓':'○'}</span><span><strong>${esc(item.title)}</strong><small>${esc(item.lesson_type)}${item.duration_minutes?' · '+item.duration_minutes+' min':''}</small></span></button>`).join('')||'<small class="gb-learning-empty">Lessons will appear here.</small>'}</section>`).join('');
+  const lessonNav=(course.modules||[]).map((module,index)=>`<section class="gb-learning-module-nav"><div class="gb-learning-module-heading"><small>TOPIC ${index+1}</small><strong>${esc(module.title)}</strong><span class="gb-learning-status ${module.is_completed?'completed':'pending'}">${module.is_completed?'✓ Completed by administrator':'Upcoming topic'}</span></div>${(module.lessons||[]).map(item=>`<button class="gb-learning-lesson-link ${String(item.id)===String(lesson?.id)?'active':''} ${item.progress?.status==='completed'?'done':''}" onclick="state.studentLessonId='${escAttr(item.id)}';render()"><span>${item.progress?.status==='completed'?'✓':'○'}</span><span><strong>${esc(item.title)}</strong><small>${esc(item.lesson_type)}${item.duration_minutes?' · '+item.duration_minutes+' min':''}</small></span></button>`).join('')||'<small class="gb-learning-empty">Lessons will appear here.</small>'}</section>`).join('');
   const assignmentCards=(course.assignments||[]).map(a=>{const submission=a.submission;const late=a.due_at&&Date.parse(a.due_at)<Date.now();return `<article class="gb-learning-assignment"><div class="gb-learning-assignment-head"><div><span class="gb-portal-kicker">ASSIGNMENT · MAX ${Number(a.max_score)||100} MARKS</span><h3>${esc(a.title)}</h3></div><span class="gb-learning-status ${submission?.status==='graded'?'completed':submission?'pending':'pending'}">${submission?.status==='graded'?'Graded':submission?'Submitted':late?'Deadline passed':'Not submitted'}</span></div><p>${esc(a.instructions||'Complete the assignment and submit your written response.')}</p>${a.due_at?`<small class="gb-learning-due">Due: ${esc(formatDateTime(a.due_at))}</small>`:''}${submission?`<div class="gb-learning-submission"><strong>Your submission</strong><p>${esc(submission.response_text||'Response submitted')}</p>${submission.status==='graded'?`<div class="gb-learning-grade"><strong>${Number(submission.score)||0} / ${Number(a.max_score)||100}</strong><span>${esc(submission.feedback||'No additional feedback.')}</span></div>`:`<small>Submitted ${esc(formatDateTime(submission.submitted_at))}. Awaiting marking.</small>`}</div>`:late?'<div class="gb-learning-empty">The deadline has passed. Contact your instructor if an extension is required.</div>':`<div class="gb-learning-submit-form"><label for="gbAssignment_${escAttr(a.id)}">Your response</label><textarea id="gbAssignment_${escAttr(a.id)}" rows="5" maxlength="20000" placeholder="Type your assignment response here…"></textarea><button class="gb-btn gb-btn-navy" onclick="studentSubmitAcademyAssignment('${escAttr(a.id)}')">Submit assignment →</button></div>`}</article>`;}).join('');
-  return portalShell(`<section class="gb-learning-workspace"><div class="gb-learning-course-head"><button class="gb-back-link" onclick="studentAccountNavigate('my-academy')">← My Academy</button><div class="gb-learning-course-title"><span class="gb-portal-kicker">GIFTED BRAINZ ACADEMY</span><h1>${esc(course.title)}</h1><p>${esc(course.description||'Your structured learning space.')}</p></div><div class="gb-learning-progress"><div><strong>${Number(course.progressPercent)||0}%</strong><small>COURSE PROGRESS</small></div><div class="gb-learning-progress-track"><span style="width:${Math.max(0,Math.min(100,Number(course.progressPercent)||0))}%"></span></div><small>${Number(course.completedLessons)||0} of ${Number(course.totalLessons)||0} lessons completed</small></div></div><div class="gb-learning-layout"><aside class="gb-learning-sidebar"><div class="gb-learning-sidebar-head"><strong>Course contents</strong><small>${allLessons.length} lessons</small></div>${lessonNav}</aside><div class="gb-learning-main">${lessonContent}<section class="gb-learning-assignments"><div class="gb-student-section-head"><div><span class="gb-portal-kicker">PUT YOUR LEARNING INTO PRACTICE</span><h2>Assignments</h2><p>Submit your work here and review your instructor's feedback.</p></div></div>${assignmentCards||'<div class="gb-learning-empty">There are no assignments for this course yet.</div>'}</section></div></div></section>`);
+  return portalShell(`<section class="gb-learning-workspace"><div class="gb-learning-course-head"><button class="gb-back-link" onclick="studentAccountNavigate('my-academy')">← My Academy</button><div class="gb-learning-course-title"><span class="gb-portal-kicker">GIFTED BRAINZ ACADEMY</span><h1>${esc(course.title)}</h1><p>${esc(course.description||'Your structured learning space.')}</p></div><div class="gb-learning-progress"><div><strong>${Number(course.progressPercent)||0}%</strong><small>COURSE PROGRESS</small></div><div class="gb-learning-progress-track"><span style="width:${Math.max(0,Math.min(100,Number(course.progressPercent)||0))}%"></span></div><small>${Number(course.completedLessons)||0} of ${Number(course.totalLessons)||0} lessons completed</small></div></div><div class="gb-learning-layout"><aside class="gb-learning-sidebar"><div class="gb-learning-sidebar-head"><strong>Course contents</strong><small>${allLessons.length} lessons</small></div>${lessonNav}</aside><div class="gb-learning-main">${lessonContent}<section class="gb-learning-assignments"><div class="gb-student-section-head"><div><span class="gb-portal-kicker">PUT YOUR LEARNING INTO PRACTICE</span><h2>Assignments</h2><p>Submit your work here and review your instructor's feedback.</p></div></div>${studentProgrammeResourcesPanel(course)}${assignmentCards||'<div class="gb-learning-empty">There are no assignments for this course yet.</div>'}</section></div></div></section>`);
 }
 async function studentMarkLessonComplete(lessonId){try{await api('student-lesson-complete',{method:'POST',body:{lessonId}});await loadStudentAcademyData(false);toast('Lesson progress saved.');}catch(error){toast(error.message||'Progress could not be saved.');}}
 async function studentSubmitAcademyAssignment(assignmentId){const responseText=$(`#gbAssignment_${CSS.escape(assignmentId)}`)?.value||'';if(!responseText.trim())return toast('Write your response before submitting.');if(!await appConfirm('Submit this assignment?','After submission, your instructor will be able to review and mark your response.','Submit assignment'))return;try{await api('student-assignment-submit',{method:'POST',body:{assignmentId,responseText}});await loadStudentAcademyData(false);toast('Assignment submitted successfully.');}catch(error){toast(error.message||'Assignment could not be submitted.');}}

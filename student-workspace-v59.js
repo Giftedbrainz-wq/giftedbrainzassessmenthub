@@ -195,35 +195,51 @@
       var data=await api('student-dashboard');
       state.studentAccountData=data;
       state.studentAccount=data.student;
-      try{
-        var catalogue=await api('portal-public');
+
+      // These are independent reads. Run them together so the learner does not
+      // wait through four separate network round trips after the main account
+      // record is ready.
+      var optionalReads=await Promise.allSettled([
+        api('portal-public'),
+        api('academy-public'),
+        api('student-academy'),
+        api('student-engagement')
+      ]);
+      var catalogueResult=optionalReads[0];
+      var academyCatalogueResult=optionalReads[1];
+      var studentAcademyResult=optionalReads[2];
+      var engagementResult=optionalReads[3];
+
+      if(studentAcademyResult.status==='rejected'&&handleStudentSessionError(studentAcademyResult.reason))return;
+      if(engagementResult.status==='rejected'&&handleStudentSessionError(engagementResult.reason))return;
+
+      if(catalogueResult.status==='fulfilled'){
+        var catalogue=catalogueResult.value;
         state.portalConfig=portalNormalizeConfig(catalogue.config||PORTAL_DEFAULT_CONFIG);
         state.portalQuizzes=catalogue.quizzes||[];
         state.portalLoaded=true;
-      }catch(error){
+      }else{
         state.portalConfig=portalClone(PORTAL_DEFAULT_CONFIG);
         state.portalQuizzes=[];
       }
-      try{
-        var academyCatalogue=await api('academy-public');
-        state.academyPublicCourses=academyCatalogue.courses||[];
-      }catch(error){state.academyPublicCourses=[];}
-      try{
-        state.studentAcademyData=await api('student-academy');
+      state.academyPublicCourses=academyCatalogueResult.status==='fulfilled'
+        ?(academyCatalogueResult.value.courses||[]):[];
+
+      if(studentAcademyResult.status==='fulfilled'){
+        state.studentAcademyData=studentAcademyResult.value;
         state.studentAcademyError='';
-      }catch(academyError){
-        if(handleStudentSessionError(academyError))return;
+      }else{
         state.studentAcademyData=null;
-        state.studentAcademyError=academyError.message||'Academy information could not be loaded.';
+        state.studentAcademyError=studentAcademyResult.reason?.message||'Academy information could not be loaded.';
       }
-      try{
-        state.studentEngagementData=await api('student-engagement');
+      if(engagementResult.status==='fulfilled'){
+        state.studentEngagementData=engagementResult.value;
         state.studentEngagementError='';
-      }catch(engagementError){
-        if(handleStudentSessionError(engagementError))return;
+      }else{
         state.studentEngagementData=null;
-        state.studentEngagementError=engagementError.message||'Student services could not be loaded.';
+        state.studentEngagementError=engagementResult.reason?.message||'Student services could not be loaded.';
       }
+
       var pending=state.studentPendingPage||'';
       state.studentPendingPage='';
       state.studentPortalPage=pending||'dashboard';
@@ -242,7 +258,6 @@
       render();
     }
   }
-
   function studentAccountDashboard(){
     var data=state.studentAccountData||{};
     var student=data.student||{};

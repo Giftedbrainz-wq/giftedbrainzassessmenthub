@@ -356,6 +356,68 @@ async function googleSigningKey(kid, forceRefresh = false) {
   return key || null;
 }
 
+function googleBytesToBigInt(bytes) {
+  if (!(bytes instanceof Uint8Array) || !bytes.length) throw new Error('Google RSA key contains an invalid integer.');
+  let hex = '';
+  for (const byte of bytes) hex += byte.toString(16).padStart(2, '0');
+  return BigInt('0x' + hex);
+}
+function googleBigIntToBytes(value, length) {
+  let hex = value.toString(16);
+  if (hex.length > length * 2) throw new Error('Google RSA signature has an invalid length.');
+  hex = hex.padStart(length * 2, '0');
+  const bytes = new Uint8Array(length);
+  for (let i = 0; i < length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return bytes;
+}
+function googleModPow(base, exponent, modulus) {
+  if (modulus <= 0n || exponent < 0n) throw new Error('Google RSA key parameters are invalid.');
+  let result = 1n;
+  let factor = base % modulus;
+  let power = exponent;
+  while (power > 0n) {
+    if (power & 1n) result = (result * factor) % modulus;
+    power >>= 1n;
+    factor = (factor * factor) % modulus;
+  }
+  return result;
+}
+// Verify RS256 (RSA PKCS#1 v1.5 + SHA-256) without importing a JWK into
+// EdgeOne Web Crypto. Only Google's published public modulus/exponent are used.
+async function verifyGoogleRs256Signature(signingInput, signatureBytes, jwk) {
+  if (!jwk || jwk.kty !== 'RSA' || jwk.use !== 'sig' || (jwk.alg && jwk.alg !== 'RS256')) {
+    throw new Error('Google returned an unsupported RSA signing key.');
+  }
+  const modulusBytes = ub64u(jwk.n || '');
+  const exponentBytes = ub64u(jwk.e || '');
+  if (modulusBytes.length < 256 || modulusBytes.length > 1024 || !exponentBytes.length || exponentBytes.length > 8) {
+    throw new Error('Google returned invalid RSA signing-key parameters.');
+  }
+  const modulus = googleBytesToBigInt(modulusBytes);
+  const exponent = googleBytesToBigInt(exponentBytes);
+  const signature = signatureBytes instanceof Uint8Array ? signatureBytes : new Uint8Array(signatureBytes);
+  if (signature.length !== modulusBytes.length) return false;
+  const signatureValue = googleBytesToBigInt(signature);
+  if (signatureValue >= modulus) return false;
+
+  const encoded = googleBigIntToBytes(googleModPow(signatureValue, exponent, modulus), modulusBytes.length);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(signingInput)));
+  const digestInfoPrefix = new Uint8Array([
+    0x30,0x31,0x30,0x0d,0x06,0x09,0x60,0x86,0x48,0x01,
+    0x65,0x03,0x04,0x02,0x01,0x05,0x00,0x04,0x20
+  ]);
+  const digestInfo = new Uint8Array(digestInfoPrefix.length + digest.length);
+  digestInfo.set(digestInfoPrefix, 0);
+  digestInfo.set(digest, digestInfoPrefix.length);
+
+  const paddingLength = encoded.length - digestInfo.length - 3;
+  if (paddingLength < 8 || encoded[0] !== 0x00 || encoded[1] !== 0x01) return false;
+  let mismatch = 0;
+  for (let i = 0; i < paddingLength; i++) mismatch |= encoded[2 + i] ^ 0xff;
+  mismatch |= encoded[2 + paddingLength];
+  for (let i = 0; i < digestInfo.length; i++) mismatch |= encoded[3 + paddingLength + i] ^ digestInfo[i];
+  return mismatch === 0;
+}
 async function verifyGoogleIdToken(token, expectedClientId, expectedNonce) {
   const parts = String(token || '').split('.');
   if (parts.length !== 3 || parts.some(part => !part)) throw new Error('Google returned an invalid sign-in credential.');
@@ -367,8 +429,12 @@ async function verifyGoogleIdToken(token, expectedClientId, expectedNonce) {
   if (header.alg !== 'RS256' || !header.kid) throw new Error('Google sign-in credential uses an unsupported signature.');
   const jwk = await googleSigningKey(header.kid);
   if (!jwk) throw new Error('Google sign-in credential could not be verified.');
-  const publicKey = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
-  const signatureOk = await crypto.subtle.verify({ name: 'RSASSA-PKCS1-v1_5' }, publicKey, ub64u(parts[2]), te.encode(parts[0] + '.' + parts[1]));
+  let signatureOk;
+  try {
+    signatureOk = await verifyGoogleRs256Signature(parts[0] + '.' + parts[1], ub64u(parts[2]), jwk);
+  } catch (error) {
+    throw new Error('Google token signature verification could not be completed: ' + String(error?.message || 'invalid RSA parameters').slice(0, 120));
+  }
   if (!signatureOk) throw new Error('Google sign-in credential failed signature verification.');
   const now = Math.floor(Date.now() / 1000);
   const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];

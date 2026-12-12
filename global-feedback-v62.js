@@ -107,6 +107,21 @@
       login:'Signing in to the administrator portal…',
       bootstrap:'Opening administrator portal…',
       'admin-students':'Loading student records…',
+      'ai-generate':'Generating questions with AI…',
+      'ai-extract':'Extracting your uploaded content…',
+      'ai-save-batch':'Saving generated questions…',
+      'quiz-create':'Creating your assessment…',
+      'quiz-update':'Saving assessment settings…',
+      'quiz-publish':'Publishing your assessment…',
+      'question-save':'Saving question…',
+      'question-add':'Adding question…',
+      'question-media':'Loading question media…',
+      'student-assignment-submit':'Submitting your assignment…',
+      'student-message-create':'Sending your message…',
+      'student-message-reply':'Sending your reply…',
+      'student-lesson-complete':'Recording your lesson progress…',
+      'library-sync':'Synchronising your CBT Library…',
+      'pool-session-start':'Preparing your Question Pool session…',
       'student-dashboard':'Opening your student workspace…',
       'student-google-login':'Securing your student sign-in…',
       'public-auth-config':'Preparing secure Google sign-in…',
@@ -132,6 +147,12 @@
       'admin-student-password':'Updating student access…'
     };
     if(labels[action])return labels[action];
+    if(/^quiz-(create|update|publish|duplicate)/.test(action))return 'Saving your assessment…';
+    if(/^question-/.test(action)||/^builder-/.test(action))return 'Updating the Question Bank…';
+    if(/^library-/.test(action))return 'Updating CBT Library…';
+    if(/^pool-/.test(action))return 'Updating Question Pools…';
+    if(/^admin-engagement/.test(action))return 'Updating student engagement records…';
+    if(/^admin-academy/.test(action))return 'Updating Academy records…';
     if(/upload|import/i.test(action))return 'Uploading and processing your file…';
     if(/delete|remove|revoke/i.test(action))return 'Applying your changes…';
     if(/save|create|update|publish|assign|submit/i.test(action))return isAdmin()?'Saving administrator changes…':'Saving your progress…';
@@ -171,7 +192,7 @@
     var id=++sequence;
     messages.set(id,labelFor(action));
     if(hideTimer){clearTimeout(hideTimer);hideTimer=null;}
-    if(controlCandidate&&candidateAllowed(controlCandidate.node)&&Date.now()-controlCandidate.time<2500)setControlBusy(controlCandidate.node);
+    if(controlCandidate&&candidateAllowed(controlCandidate.node)&&Date.now()-controlCandidate.time<1600)setControlBusy(controlCandidate.node);
     if(showTimer)clearTimeout(showTimer);
     showTimer=setTimeout(function(){
       if(!active)return;
@@ -185,7 +206,13 @@
   function finish(id){
     active=Math.max(0,active-1);
     messages.delete(id);
-    if(active>0)return;
+    if(active>0){
+      if(indicator&&indicator.classList.contains('is-visible')){
+        var currentMessage=Array.from(messages.values()).slice(-1)[0]||'Working…';
+        indicator.querySelector('.gb62-operation-message').textContent=currentMessage;
+      }
+      return;
+    }
     if(showTimer){clearTimeout(showTimer);showTimer=null;}
     hideTimer=setTimeout(function(){
       if(active)return;

@@ -31,7 +31,7 @@ const signupFlow = api.slice(registerStart, resendStart);
 const resendFlow = api.slice(resendStart, verifyStart);
 const verifyFlow = api.slice(verifyStart, resetStart);
 assert.match(signupFlow, /gb_student_email_verifications/);
-assert.match(signupFlow, /deriveStudentPassword\(context, password\)/);
+assert.match(signupFlow, /deriveStudentPassword\(context,\s*password\)/);
 assert.match(signupFlow, /hmacSha512Hex\(verificationSecret/);
 assert.match(signupFlow, /sendPortalEmail\(/);
 assert.match(signupFlow, /10 \* 60 \* 1000/);

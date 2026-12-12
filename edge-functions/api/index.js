@@ -3368,11 +3368,44 @@ async function handler(context) {
       }
       const assigned = [...(own || []), ...groupAssignmentChunks];
       const assignedQuizIds = [...new Set(assigned.map(a => String(a.quiz_id)))];
-      const [loginRules, paidQuizIds] = await Promise.all([
+      const [loginRules, paidQuizIds, publishedPublicQuizzes, programmeIds, programmeRows, programmeQuizResources] = await Promise.all([
         sbAll(context, 'gb_assessment_access', 'select=quiz_id,access_mode,starts_at,ends_at,max_attempts&access_mode=eq.login_required', 200, 10000),
-        studentEntitledResourceIds(context, student.id, 'assessment')
+        studentEntitledResourceIds(context, student.id, 'assessment'),
+        sbAll(context, 'quizzes', 'select=id,slug,title,description,duration,pass_mark,status,access_mode&status=eq.published&access_mode=eq.public&order=created_at.desc', 250, 50000),
+        studentEntitledResourceIds(context, student.id, 'programme'),
+        sbAll(context,'gb_academy_programmes','select=id,status,access_mode&status=eq.published',100,10000),
+        sbAll(context,'gb_academy_programme_resources','select=programme_id,resource_id&resource_type=eq.assessment',800,50000)
       ]);
-      const allQuizIds = [...new Set([...assignedQuizIds, ...(loginRules || []).map(a => String(a.quiz_id)), ...paidQuizIds.map(String)])];
+      const programmeAccess = new Map((programmeRows||[]).map(p=>[String(p.id),p]));
+      const accessibleProgrammeIds = new Set((programmeRows||[]).filter(p =>
+        p.access_mode==='public' || programmeIds.includes(String(p.id))
+      ).map(p=>String(p.id)));
+      const programmesByQuiz = new Map();
+      for (const link of programmeQuizResources||[]) {
+        const quizId=String(link.resource_id), programmeId=String(link.programme_id);
+        if(!programmesByQuiz.has(quizId))programmesByQuiz.set(quizId,[]);
+        programmesByQuiz.get(quizId).push(programmeId);
+      }
+      const accessibleProgrammeQuizIds = new Set();
+      const excludedPrivateProgrammeQuizIds = new Set();
+      for (const [quizId, linkedProgrammeIds] of programmesByQuiz.entries()) {
+        const hasAccessible = linkedProgrammeIds.some(id=>accessibleProgrammeIds.has(id));
+        const hasInactivePrivate = linkedProgrammeIds.some(id=>{
+          const p=programmeAccess.get(id);
+          return p?.access_mode==='private'&&!programmeIds.includes(id);
+        });
+        if(hasAccessible)accessibleProgrammeQuizIds.add(quizId);
+        else if(hasInactivePrivate)excludedPrivateProgrammeQuizIds.add(quizId);
+      }
+      const generalPublicQuizIds = (publishedPublicQuizzes||[]).map(q=>String(q.id))
+        .filter(id=>!excludedPrivateProgrammeQuizIds.has(id));
+      const allQuizIds = [...new Set([
+        ...assignedQuizIds,
+        ...(loginRules || []).map(a => String(a.quiz_id)),
+        ...paidQuizIds.map(String),
+        ...generalPublicQuizIds,
+        ...accessibleProgrammeQuizIds
+      ])].filter(id=>!excludedPrivateProgrammeQuizIds.has(id));
       if (allQuizIds.length > 50000) throw new Error('Too many available assessments to display at once. Contact the administrator.');
       let quizzes = [], accessRows = [];
       const quizIdChunks = [];
@@ -3401,7 +3434,9 @@ async function handler(context) {
       const resultQuizMap = new Map(resultQuizPages.map(row => [String(row.id), row]));
       const assignmentCounts = new Map();
       for (const row of assigned) assignmentCounts.set(String(row.quiz_id), (assignmentCounts.get(String(row.quiz_id)) || 0) + 1);
-      const cards = quizzes.map(q => ({ ...q, access: accessMap.get(String(q.id)) || null, assignmentCount: assignmentCounts.get(String(q.id)) || 0 }));
+      const availableIdSet=new Set([...generalPublicQuizIds,...accessibleProgrammeQuizIds,...assignedQuizIds,...(loginRules||[]).map(a=>String(a.quiz_id)),...paidQuizIds.map(String)]);
+      const cards = quizzes.filter(q=>availableIdSet.has(String(q.id))&&!excludedPrivateProgrammeQuizIds.has(String(q.id)))
+        .map(q => ({ ...q, access: accessMap.get(String(q.id)) || null, programmeLinked:accessibleProgrammeQuizIds.has(String(q.id)), assignmentCount: assignmentCounts.get(String(q.id)) || 0 }));
       const groupChunks = [];
       for (let offset = 0; offset < groupIds.length; offset += 100) groupChunks.push(groupIds.slice(offset, offset + 100));
       const groupPages = await withConcurrency(groupChunks, idChunk => sb(context, 'gb_student_groups', { query: `select=id,name,description&status=eq.active&id=in.(${idChunk.map(enc).join(',')})&limit=100` }), 4);

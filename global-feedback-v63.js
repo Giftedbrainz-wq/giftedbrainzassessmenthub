@@ -154,6 +154,7 @@
     return [
       'health','bootstrap','bootstrapAdmin','login',
       'student-dashboard','student-google-login','student-login',
+      'public-quiz','public-pool','pool-session-start',
       'attempt-start','attempt','attempt-submit'
     ].indexOf(details.action)>=0;
   }

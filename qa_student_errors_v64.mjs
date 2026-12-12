@@ -18,6 +18,10 @@ assert.doesNotMatch(html, /EdgeOne deployment|check the EdgeOne|deployment setti
 assert.match(html, /window\.location\.reload\(\)/);
 assert.match(html, /20000/);
 for (const id of ['gbAppScript','gbAuthGatewayScript','gbPublicHomeScript','gbGlobalFeedbackScript','gbStudentWorkspaceScript']) assert.ok(html.includes(id));
+// v65.7.7: Ask AI must load its safe Markdown formatter, or app.js silently
+// falls back to escaped plain text and loses structure/maths formatting.
+assert.match(html, /study-ai-format-v51\.6\.js/);
+assert.ok(app.includes('window.GiftedStudyAiFormat'));
 assert.match(app, /GB_STUDENT_SUPPORT_MESSAGE/);
 assert.match(app, /function gbStudentSafeError/);
 assert.match(app, /throw gbStudentSafeError\(e\)/);
@@ -119,7 +123,7 @@ assert.match(certificateLoader, /gb63-loading-reserved/);
 
 assert.match(html, /student-workspace-v61\.css\?v=65\.0\.0/);
 assert.match(html, /student-workspace-v59\.js\?v=65\.7\.6/);
-assert.equal(packageJson.version, '65.7.6');
+assert.equal(packageJson.version, '65.7.7');
 const compactMarkup = feedback.slice(feedback.indexOf('function makeCompactIndicator'), feedback.indexOf('function setCompactMessage'));
 assert.match(compactMarkup, /gb63-compact-label.*Loading\.\.\./);
 const overlayMarkup = feedback.slice(feedback.indexOf('function makeOverlay(action)'), feedback.indexOf('function makeCompactIndicator'));

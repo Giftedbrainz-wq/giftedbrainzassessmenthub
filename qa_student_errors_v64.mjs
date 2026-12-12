@@ -133,7 +133,7 @@ assert.match(studentWorkspace, /workspacePages=\['dashboard','dashboard-error','
 assert.match(studentWorkspace, /\['libraries','book-open','CBT Library'\]/);
 assert.match(studentWorkspace, /studentAccountCataloguePage\('libraries'\)/);
 assert.match(api, /if \(action === 'public-library' && request.method === 'GET'\)/);
-assert.match(api, /libraries:\(libraries\|\|\)\.map\(library/);
+assert.match(api, /libraries:\(libraries\|\|\[\]\)\.map\(library/);
 assert.doesNotMatch(api, /The separate CBT Library has been retired/);
 
 const studentHydration = studentWorkspace.slice(studentWorkspace.indexOf('async function loadStudentAccountDashboard'), studentWorkspace.indexOf('function studentWorkspacePerformanceChart'));

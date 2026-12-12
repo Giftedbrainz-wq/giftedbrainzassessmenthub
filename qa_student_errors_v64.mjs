@@ -238,7 +238,7 @@ assert.match(app,/Completed by administrator/);
 assert.match(app,/const orderedModules=\[\.\.\.\(course\.modules\|\|\[\]\)\]/);
 assert.match(app,/const nextModuleId=orderedModules\.find\(module=>!module\.is_completed\)/);
 assert.match(app,/topicStatus==='next'\?'Up next'/);
-assert.match(app,/Upcoming topic/);
+assert.match(app,/\?'Up next':'Upcoming'/);
 assert.doesNotMatch(studentWorkspace,/Mark topic as completed|Complete this topic/i);
 
 console.log('Gifted Brainz Academy and programme-access regression checks passed.');

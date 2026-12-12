@@ -77,7 +77,8 @@
     },6500);
   }
   function themeControl(){
-    return '<button type="button" class="gb-theme-toggle academy-theme-toggle" onclick="toggleGbTheme()" aria-label="Toggle colour theme"><span class="gb-theme-icon" aria-hidden="true">◐</span><span class="gb-theme-label">Dark mode</span></button>';
+    const dark=document.documentElement&&document.documentElement.dataset.gbTheme==='dark';
+    return '<button type="button" class="gb-theme-toggle academy-theme-toggle" onclick="toggleGbTheme()" aria-label="'+(dark?'Switch to light mode':'Switch to dark mode')+'" aria-pressed="'+(dark?'true':'false')+'"><span class="gb-theme-icon" aria-hidden="true">'+(dark?'☀':'◐')+'</span><span class="gb-theme-label">'+(dark?'Light mode':'Dark mode')+'</span></button>';
   }
   function heroSlidesMarkup(){
     const backgrounds=[

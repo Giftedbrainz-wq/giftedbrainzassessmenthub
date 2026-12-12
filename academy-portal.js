@@ -255,7 +255,7 @@
     if(signout)signout.addEventListener('click',async function(){
       signout.disabled=true;signout.textContent='Signing out…';
       try{await state.client.auth.signOut();}catch(_){}
-      sync(null);authView('signin');
+      sync(null);history.replaceState({},'',location.pathname);landingView();
     });
     const subject=document.getElementById('academySubject');
     if(subject)subject.addEventListener('change',function(e){state.subject=e.target.value||'';refreshExplorer();});

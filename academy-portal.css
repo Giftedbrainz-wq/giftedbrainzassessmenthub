@@ -439,3 +439,17 @@
   .academy-hero-slide{transition:none;transform:none}
   .academy-homepage *{scroll-behavior:auto!important;transition-duration:.01ms!important}
 }
+
+
+/* Email/password authentication on the student portal. */
+.academy-email-auth-card{width:min(430px,100%);padding:34px 32px 29px}
+.academy-email-auth-card .academy-google-only-sub{margin-bottom:20px}
+.academy-email-auth-card .academy-auth-form{display:grid;gap:12px;text-align:left;margin:0}
+.academy-email-auth-card .academy-auth-form label{display:grid;gap:7px;text-align:left}
+.academy-email-auth-card .academy-auth-form input{box-sizing:border-box;width:100%;height:45px}
+.academy-email-auth-card .academy-auth-form .academy-primary-button{width:100%;margin-top:5px}
+.academy-auth-utility{display:flex;justify-content:flex-end;margin-top:10px}
+.academy-auth-switch{line-height:1.8}
+.academy-auth-switch .academy-text-button{display:inline;font-size:inherit}
+.academy-auth-note{margin:14px 0 0;color:#8996a7;font-size:9px;line-height:1.65}
+@media(max-width:480px){.academy-email-auth-card{padding:29px 21px 25px}}

@@ -1,71 +1,92 @@
-# Gifted Brainz Assessment Hub — v62.0.0 Preview
+# Gifted Brainz Assessment Hub — v63.0.0 Preview
 
-This release restores the photographic public homepage and adds application-wide operation feedback, a shared SVG icon system and stronger Gifted Brainz blue branding.
+This release consolidates the public homepage, authentication, loading, icon and brand improvements.
 
-## Public homepage
+## Public homepage and routes
 
-- The root URL now explicitly renders the photographic Gifted Brainz welcome page for signed-out visitors.
-- The previous catalogue-style “One platform. Many possibilities.” page is no longer used as the root homepage.
-- The page rotates through the existing student-focused study, CBT room, answer-sheet and books backgrounds.
-- The landing page provides only the two primary entry choices: Student Login and Administrator Login.
-- The student sign-in still uses the existing Google-only learner gateway; administrator sign-in remains separate.
-- The application will show an animated branded loading fallback rather than falling back to the old catalogue page if the homepage script is unavailable.
+- The root URL displays the photographic Gifted Brainz landing page with rotating student-focused academic backgrounds.
+- The only primary entry choices are Student Login and Administrator Login.
+- The earlier catalogue-style “One platform. Many possibilities.” page has been removed from the application homepage route.
+- The legacy `?portal=1` entry redirects to the public homepage instead of opening the old catalogue page.
+- `?admin=1` continues to open the administrator login/dashboard.
+- `?student=1` opens the Student Portal. If a student has a valid session, the portal prepares the dashboard directly; otherwise the sign-in page appears.
+- The carousel uses the existing female-student, CBT-room, answer-sheet and books image assets. The solo male and watermarked graduation images are excluded.
 
-## Application-wide loading feedback
+## Central loading system
 
-- Added a shared network-operation indicator by wrapping same-origin `/api?action=...` requests.
-- It covers the existing application API calls across both student and administrator experiences, including authentication, dashboard data, catalogue access, assessment actions, results, student records, Academy, question bank, pools, settings, publishing and file processing requests that use the API.
-- The top status indicator is delayed briefly to avoid flashing for very fast requests.
-- Action buttons receive an inline spinner and temporary disabled state while their API request is active.
-- Loading messages are contextual, e.g. opening the administrator portal, preparing the student workspace, publishing an assessment, saving questions, loading results, submitting an examination and uploading a file.
-- The existing student workspace animated skeleton and CBT loading experience are retained.
-- The administrator login, dashboard and data operations also receive the global feedback indicator.
+- Adds one full-screen, central Gifted Brainz loading screen for page-level API reads and sign-in/session operations.
+- The central screen uses an animated logo ring, one horizontal animated progress bar and a single contextual message that changes as concurrent work proceeds.
+- The old floating top loading pill and additional small loader indicators are hidden/not loaded.
+- The student dashboard no longer renders a second skeleton loader while the central loading screen is active.
+- Smaller POST mutations use a spinner on the initiating button instead of a full-page overlay.
+- Loading feedback covers the administrator and student API routes, including bootstrap, student dashboard, catalogue, results, library, academy, assessments, question bank, publishing, file uploads and examination actions.
+- The initial HTML boot fallback uses the same central loading design.
+- Reduced-motion preferences are respected by the loading animations.
 
-## Icons and visual identity
+## Student authentication
 
-- Replaced the administrator sidebar emoji icons with consistent inline SVG line icons.
-- Replaced the primary student sidebar and dashboard icons with the same SVG icon family.
-- Added a MutationObserver-based normaliser for decorative icon containers across public, student and administrator screens, so known standalone emoji/glyph icons are rendered as SVGs rather than mixed emoji.
-- Reinforced Gifted Brainz navy and royal blue across the student sidebar, active navigation, welcome panel, dashboard metrics, action icons and loading indicators.
-- Retained white surfaces, subtle blue-grey borders and restrained gold accents.
+- Student Login now has Sign In and Create Account tabs.
+- Sign In supports the existing Google Identity Services flow and existing email/password accounts.
+- Create Account collects the learner's name, email and password, then requests a six-digit email verification code.
+- The student enters the code before a student record and authenticated session are created.
+- Verification codes expire after 10 minutes. The server limits incorrect attempts to five and resend requests to one per minute/five per hour.
+- Verification codes are HMAC-hashed with the server-side `SESSION_SECRET`; pending registration data is stored only in the server-side verification table.
+- The direct unverified `student-register` API route is blocked. Email creation must pass through verification.
+- Verification and password-reset emails use the sender display name **Gifted Brainz Tutorial**.
+- The existing Google sign-in and email/password login flows remain available.
 
-## Appearance
+## Student inactivity policy
 
-- Dark Mode remains removed. The application uses one consistent light appearance.
-- No Light/Dark switch is displayed on the homepage, student screens, administrator screens or CBT interface.
+- Student sessions use a sliding 14-day inactivity limit.
+- Each authenticated student API request updates `last_seen_at` and moves `expires_at` forward by 14 days.
+- A session inactive for 14 consecutive days is revoked on its next request.
+- Expiring a session does not remove student records, examination attempts, results, Academy progress or other learning data.
 
-## Existing functions preserved
+## Database migration
 
-- Google Identity Services student authentication and server-side student session.
-- Administrator password authentication and session validation.
-- Student records, assigned assessments, CBT Library, Question Pools, Academy, results and support.
-- Existing examination timing, answer saving, submission, review, scheduling and access rules.
-- Existing API implementation, Supabase schema and EdgeOne environment variables. No database migration or authentication backend change is introduced.
+- Adds `public.gb_student_email_verifications` for pending email registrations.
+- Row Level Security is enabled.
+- Browser roles `anon` and `authenticated` have no table privileges; the EdgeOne service role performs server-only access.
+- No existing student records or results are modified.
 
-## Files changed or added
+## Icons and brand identity
 
-- `app.js` — force the photographic homepage at the root URL; SVG icons in administrator navigation.
-- `student-workspace-v59.js` — SVG icons across student navigation and dashboard.
-- `public-home-v60.js` — SVG entry icons on the photographic homepage.
-- `global-feedback-v62.js` — global API-operation feedback, button spinners and shared icon library.
-- `brand-and-feedback-v62.css` — operation indicator, branded loading splash, blue design system and responsive styling.
-- `index.html` — loads the new global feedback and brand styles; animated boot fallback; cache versions.
-- `package.json` — release version and global feedback syntax check.
+- Uses a consistent inline SVG line-icon family across navigation and interface controls.
+- Converts remaining known emoji/glyph prefixes in UI tabs, buttons, headings, cards and empty states into SVG icons.
+- Explicitly replaces the missed Intelligence Centre tabs, Engagement & Operations tabs and Academy empty-state icon.
+- Strengthens Gifted Brainz navy and royal blue, with white/pale-blue surfaces and restrained gold.
+- Dark Mode is removed; the application uses one light appearance.
 
-## Preview deployment and acceptance
+## Main files updated or added
 
-Deploy the `v58-preview` branch to the EdgeOne environment serving the preview site. Deploy the complete frontend runtime, not only the changed files. Keep existing EdgeOne environment variables and `edge-functions/api/index.js` unchanged.
+- `app.js`
+- `auth-gateway-v59.js`
+- `student-workspace-v59.js`
+- `edge-functions/api/index.js`
+- `public-home-v60.js`
+- `global-feedback-v63.js` (new)
+- `brand-and-loading-v63.css` (new)
+- `index.html`
+- `package.json`
+- `supabase/migrations/20261212122252_gb_student_email_verification_v63.sql`
 
-Verify:
-1. Opening the root URL displays the rotating photographic homepage, not the old “One platform” catalogue page.
-2. Student Login opens the Google-only screen.
-3. Administrator Login still works with the existing administrator credentials.
-4. API operations on both sides display contextual loading feedback and inline button spinners.
-5. Student dashboard, assessment pages, CBT Library, Question Pools, Academy and results remain functional.
-6. Administrator dashboard, analytics, Portal Manager, student records, CBT creation, question bank, publishing and settings remain functional.
-7. Navigation icons use the shared SVG style.
-8. Gifted Brainz blue is clearly visible throughout student screens.
-9. No Dark Mode control remains.
-10. Desktop and mobile layouts remain usable.
+## EdgeOne deployment requirements
 
-JavaScript syntax checks are part of `npm run check`. Live visual and EdgeOne deployment verification remain outstanding until the preview branch is deployed.
+Deploy the complete `v58-preview` branch to the EdgeOne environment serving the Assessment Hub. Deploy the static frontend and the updated Edge Function/API together. Preserve the existing Supabase and administrator environment settings.
+
+Email verification requires these existing EdgeOne environment variables to be set correctly:
+- `RESEND_API_KEY`
+- `RESEND_FROM_EMAIL` — a sender address/domain verified in Resend
+- `SESSION_SECRET`
+
+Also retain `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (or the supported legacy service-role key), `GOOGLE_CLIENT_ID`, `ADMIN_PASSWORD` and other existing application variables.
+
+The sender display name is set by the application to Gifted Brainz Tutorial; the email address/domain still must be verified by the email provider.
+
+## Verification status
+
+- JavaScript syntax checks have been run for the changed application, authentication, workspace, public-home and global-loader scripts.
+- The EdgeOne API module has been syntax-checked after removing its module export statements for the test.
+- Route source checks confirm the old homepage headline is no longer used and the student/admin routes remain separate.
+- Supabase verification-table migration has been applied.
+- Live browser verification and EdgeOne redeployment are still required. This GitHub change does not by itself publish the new build to the live site.

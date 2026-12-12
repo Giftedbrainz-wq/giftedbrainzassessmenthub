@@ -3075,9 +3075,11 @@ async function handler(context) {
       }
 
       const attempts = await sb(context, 'attempts', {
-        query: `select=id,quiz_id,score,total,percent,pass_mark,status,submitted_at,attempt_no,result_token&student_id=eq.${enc(student.id)}&status=eq.submitted&order=submitted_at.desc,id.desc&limit=${limit}&offset=${offset}`
+        query: `select=id,quiz_id,score,total,percent,pass_mark,status,submitted_at,attempt_no,result_token&student_id=eq.${enc(student.id)}&status=eq.submitted&order=submitted_at.desc,id.desc&limit=${limit + 1}&offset=${offset}`
       });
-      const quizIds = [...new Set((attempts || []).map(row => String(row.quiz_id)))];
+      const hasMore = (attempts || []).length > limit;
+      const pageAttempts = (attempts || []).slice(0, limit);
+      const quizIds = [...new Set(pageAttempts.map(row => String(row.quiz_id)))];
       const quizRows = [];
       for (let index = 0; index < quizIds.length; index += 100) {
         const chunk = quizIds.slice(index, index + 100);
@@ -3087,7 +3089,7 @@ async function handler(context) {
         quizRows.push(...(rows || []));
       }
       const quizMap = new Map(quizRows.map(row => [String(row.id), row]));
-      const results = (attempts || []).map(attempt => {
+      const results = pageAttempts.map(attempt => {
         const quiz = quizMap.get(String(attempt.quiz_id));
         const resultAvailable = Boolean(attempt.result_token && quiz?.status === 'published' && quiz?.result_released === true);
         return {
@@ -3101,7 +3103,7 @@ async function handler(context) {
         results,
         offset,
         limit,
-        hasMore: results.length === limit
+        hasMore
       });
     }
 

@@ -247,7 +247,7 @@
     var data=state.studentAccountData||{};
     var student=data.student||{};
     var assessments=data.assessments||[];
-    var available=assessments.filter(function(q){return q.status==='published';});
+    var available=assessments.filter(function(q){return q.status==='published'&&openAssessmentPhase(q)==='Available';});
     var results=data.recentResults||[];
     var courses=state.studentAcademyData&&state.studentAcademyData.courses||[];
     var courseCount=state.studentAcademyData?String(courses.length):'—';
@@ -271,7 +271,7 @@
       '<section class="gb-student-dashboard">'+
         '<div class="gb-student-welcome"><div><span class="gb-portal-kicker">STUDENT WORKSPACE</span><h1>Welcome, '+esc((student.fullName||'Student').split(/\s+/)[0])+'.</h1><p>Your assessments, learning and progress in one place.</p></div><button type="button" class="gb-btn gb-btn-outline" onclick="studentAccountNavigate(\'profile\')">My account details →</button></div>'+
         '<div class="gb-student-profile-strip"><div><small>STUDENT CODE</small><strong>'+esc(student.studentCode||'—')+'</strong></div><div><small>EMAIL ADDRESS</small><strong>'+esc(student.email||'—')+'</strong></div><div><small>LEARNING GROUPS</small><strong>'+(data.groups&&data.groups.length?data.groups.map(function(g){return esc(g.name);}).join(', '):'No group assigned')+'</strong></div></div>'+
-        '<div class="gb-student-summary-grid"><article><span>AVAILABLE ASSESSMENTS</span><strong>'+available.length+'</strong><small>Published tests available to your account</small></article><article><span>RECENT SUBMISSIONS</span><strong>'+results.length+'</strong><small>Latest '+(results.length===30?'30':'submitted')+' attempts shown in Results</small></article><article><span>ACADEMY COURSES</span><strong>'+courseCount+'</strong><small>'+(state.studentAcademyError?'Course information needs attention':'Active course enrolments')+'</small></article></div>'+
+        '<div class="gb-student-summary-grid"><article><span>AVAILABLE ASSESSMENTS</span><strong>'+available.length+'</strong><small>Published tests open to your account right now</small></article><article><span>RECENT SUBMISSIONS</span><strong>'+results.length+'</strong><small>Latest '+(results.length===30?'30':'submitted')+' attempts shown in Results</small></article><article><span>ACADEMY COURSES</span><strong>'+courseCount+'</strong><small>'+(state.studentAcademyError?'Course information needs attention':'Active course enrolments')+'</small></article></div>'+
         '<div class="gb-student-workspace-shortcuts" aria-label="Student learning areas">'+
           '<button type="button" onclick="studentAccountNavigate(\'assessments\')"><span>▤</span><strong>Assigned assessments</strong><small>Open tests assigned to you</small><b>Open →</b></button>'+
           '<button type="button" onclick="studentAccountNavigate(\'libraries\')"><span>▦</span><strong>CBT Library</strong><small>Browse published assessment collections</small><b>Browse →</b></button>'+
@@ -298,13 +298,16 @@
 
   function studentAccountAssessmentsPage(){
     var assessments=(state.studentAccountData&&state.studentAccountData.assessments||[]).filter(function(q){return q.status==='published';});
+    var availableCount=assessments.filter(function(q){return openAssessmentPhase(q)==='Available';}).length;
+    var scheduledCount=assessments.filter(function(q){return openAssessmentPhase(q)==='Scheduled';}).length;
+    var closedCount=assessments.filter(function(q){return openAssessmentPhase(q)==='Closed';}).length;
     var cards=assessments.map(function(q){
       var phase=openAssessmentPhase(q);
       return '<article class="gb-student-assessment-card"><div class="gb-student-assessment-top"><span class="gb-student-assessment-icon">▤</span><span class="gb-student-status '+(phase==='Available'?'active':phase==='Closed'?'closed':'scheduled')+'">'+phase+'</span></div><h3>'+esc(q.title)+'</h3><p>'+esc(q.description||'Online assessment')+'</p><div class="gb-student-assessment-meta"><span>◷ '+(Number(q.duration)||0)+' minutes</span><span>Pass mark '+(Number(q.pass_mark)||0)+'%</span></div>'+(q.access&&q.access.starts_at?'<small class="gb-student-assessment-window">Opens: '+esc(formatDateTime(q.access.starts_at))+'</small>':'')+(q.access&&q.access.ends_at?'<small class="gb-student-assessment-window">Closes: '+esc(formatDateTime(q.access.ends_at))+'</small>':'')+'<button type="button" class="gb-btn gb-btn-navy" '+(phase!=='Available'?'disabled':'')+' onclick="studentAccountOpenAssessment(\''+escAttr(q.slug)+'\')">'+(phase==='Available'?'Open assessment →':phase==='Scheduled'?'Not open yet':'Assessment closed')+'</button></article>';
     }).join('');
     return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('ASSESSMENT CENTRE','Assigned assessments','These examinations have been made available to your learner account. Open an available test when you are ready.')+
-      '<div class="gb-student-page-summary"><span>'+assessments.length+' assessment'+(assessments.length===1?'':'s')+' available to your account</span><small>Opening and closing windows are checked before a test begins.</small></div>'+
-      (cards?'<div class="gb-student-assessment-grid">'+cards+'</div>':'<div class="gb-portal-empty"><span>▤</span><strong>No assessments have been assigned yet</strong><p>When an assessment is assigned to you or one of your learning groups, it will appear here.</p></div>')+
+      '<div class="gb-student-page-summary"><span>'+assessments.length+' assigned assessments · '+availableCount+' open · '+scheduledCount+' scheduled · '+closedCount+' closed</span><small>Each assessment is shown according to your access window.</small></div>'+
+      (cards?'<div class="gb-student-assessment-grid">'+cards+'</div>':'<div class="gb-portal-empty"><span>▤</span><strong>No assessments are currently available to your account</strong><p>Assessments assigned to you or made available to signed-in learners will appear here when published.</p></div>')+
       '</section>');
   }
 
@@ -385,7 +388,7 @@
     if(state.studentResultsLoading&&!state.studentResultsLoaded){
       content='<div class="gb-portal-loading"><img src="assets/icon.png" alt=""><span>Loading your results…</span></div>';
     }else if(state.studentResultsError){
-      content=dataWarning('Your results could not be loaded.',state.studentResultsError,'loadStudentResultsPage('+page+',true)');
+      content=dataWarning('Your results could not be loaded.',state.studentResultsError,'loadStudentResultsPage('+page+',true)')+(page>0?'<button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentResultsPage('+(page-1)+',true)">← Return to previous page</button>':'');
     }else if(rows.length){
       var list=rows.map(function(row){
         return '<article><div><strong>'+esc(row.quizTitle)+'</strong><small>'+esc(formatDateTime(row.submitted_at))+' · '+esc(scoreOverTotalLabel(row.score,row.total))+' · Attempt '+(Number(row.attempt_no)||1)+'</small></div><span class="gb-student-result-score">'+Math.round(Number(row.percent)||0)+'%</span>'+(row.resultAvailable?'<a class="gb-student-result-tag pass" href="'+location.pathname+'?resultToken='+encodeURIComponent(row.resultToken)+'">View result & review →</a>':'<span class="gb-student-result-tag retry">Awaiting release</span>');
@@ -395,7 +398,7 @@
       content='<div class="gb-student-results-list gb-student-results-full">'+list+'</div>'+
         '<div class="gb-student-results-pagination"><span>Showing attempts '+rangeStart+'–'+rangeEnd+'</span><div><button type="button" class="gb-btn gb-btn-outline" '+(page===0?'disabled':'')+' onclick="loadStudentResultsPage('+(page-1)+',true)">← Previous</button><span>Page '+(page+1)+'</span><button type="button" class="gb-btn gb-btn-outline" '+(!state.studentResultsHasMore?'disabled':'')+' onclick="loadStudentResultsPage('+(page+1)+',true)">Next →</button></div></div>';
     }else{
-      content='<div class="gb-student-empty-results">No submitted assessment results are recorded for this account yet.</div>';
+      content='<div class="gb-student-empty-results">'+(page>0?'No more results are available on this page.':'No submitted assessment results are recorded for this account yet.')+'</div>'+(page>0?'<button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentResultsPage('+(page-1)+',true)">← Return to previous page</button>':'');
     }
     return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('YOUR PERFORMANCE','Results centre','Your full assessment history. Open a released result to see your score, corrections and available feedback.')+
       '<div class="gb-student-page-summary"><span>Assessment history</span><small>Results appear here only after they have been released by Gifted Brainz.</small></div>'+content+'</section>');

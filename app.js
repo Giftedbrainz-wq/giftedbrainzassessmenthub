@@ -1554,6 +1554,8 @@ function render(){
     state.studentPortalPage='';
     state.portalPreview=false;
     if(window.gb60RenderPublicHome){window.gb60RenderPublicHome();return;}
+    app.innerHTML='<main class="gb62-boot-splash" role="status"><div class="gb62-boot-brand"><img src="assets/icon.png" alt="Gifted Brainz"></div><span class="gb62-boot-kicker">GIFTED BRAINZ ASSESSMENT HUB</span><h1>Opening the academy homepage</h1><p>The homepage is still loading. Please refresh if it does not appear.</p><div class="gb62-boot-spinner" aria-hidden="true"></div><div class="gb62-boot-progress"><i></i></div></main>';
+    return;
   }
   if(state.studentPortalPage){applyStudentTheme();renderStudentAccountPage();return}
   if(state.studentPool){applyStudentTheme();renderStudentPool();return}

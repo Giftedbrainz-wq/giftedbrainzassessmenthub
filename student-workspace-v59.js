@@ -242,9 +242,6 @@
       state.academyProgrammes=academyCatalogueResult.status==='fulfilled'
         ?(academyCatalogueResult.value.programmes||[]):(state.academyProgrammes||[]);
       state.academyProgrammesLoaded=academyCatalogueResult.status==='fulfilled'||Boolean(state.academyProgrammesLoaded);
-      state.academyProgrammes=academyCatalogueResult.status==='fulfilled'
-        ?(academyCatalogueResult.value.programmes||[]):(state.academyProgrammes||[]);
-      state.academyProgrammesLoaded=academyCatalogueResult.status==='fulfilled'||Boolean(state.academyProgrammesLoaded);
       state.academyPublicCourses=academyCatalogueResult.status==='fulfilled'
         ?(academyCatalogueResult.value.courses||[]):[];
 

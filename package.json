@@ -1,15 +1,16 @@
 {
   "name": "gifted-brainz-assessment-hub",
   "private": true,
-  "version": "51.19.0",
+  "version": "51.20.0",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "check": "node --check app.js && node --check academy-portal.js && node --check edge-functions/api/index.js && node --check channel-prompt.js && node --check rich-content-v51.13.js && node --check browser-drafts-v51.13.js && node --check daily-challenge-v51.11.js && node --check qa_auth_v51_19.mjs",
+    "check": "node --check app.js && node --check academy-portal.js && node --check edge-functions/api/index.js && node --check channel-prompt.js && node --check rich-content-v51.13.js && node --check browser-drafts-v51.13.js && node --check daily-challenge-v51.11.js && node --check qa_auth_v51_19.mjs && node --check qa_student_errors_v51_20.mjs",
     "test:ux": "node qa_ux_v51_15_6.cjs",
     "test:auth": "node qa_auth_v51_19.mjs",
-    "test:smoke": "node qa_smoke_v51_15.mjs"
+    "test:smoke": "node qa_smoke_v51_15.mjs",
+    "test:errors": "node qa_student_errors_v51_20.mjs"
   },
   "type": "module"
 }

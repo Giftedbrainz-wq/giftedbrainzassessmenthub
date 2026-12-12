@@ -1,6 +1,6 @@
-# Gifted Brainz Assessment Examination Academy — v51.19.0
+# Gifted Brainz Assessment Examination Academy — v51.20.0
 
-**Current release:** v51.19.0. Student sign-in supports email/password and Google. New email/password accounts are confirmed securely on the server and do not require an email verification code; password-reset links remain available for account recovery. The public academy homepage, administrator login route and persistent light/dark appearance modes are retained. See `RELEASE_NOTES_v51.19.0_AUTH_EMAIL_PASSWORD.md` for deployment and verification details.
+**Current release:** v51.20.0. Student sign-in supports email/password and Google, and new email/password accounts are confirmed securely on the server without signup verification codes. Student-facing service, application and startup errors now use a consistent message asking students to contact the administrator; internal deployment instructions and technical details are not shown to students. The startup screen includes a retry action and a watchdog for stalled application startup. See `RELEASE_NOTES_v51.20.0_STUDENT_SAFE_ERRORS.md` for the changes and verification scope.
 
 
 Previous release details follow.

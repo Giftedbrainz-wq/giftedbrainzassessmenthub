@@ -254,7 +254,20 @@ const mathHtml=value=>{
 };
 const richHtml=(value,mode='smart')=>typeof window.GiftedRichContent==='function'?window.GiftedRichContent(value,{mode,mathHtml,katex:window.katex}):mathHtml(value);
 function renderMath(root=document){const fn=window.renderMathInElement,katex=window.katex;if(!fn||!katex||!root)return;try{fn(root,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false,strict:false});}catch(error){console.warn('Math rendering failed',error)}}
-const toast=t=>{const e=$('#toast');if(!e)return;e.textContent=t;e.classList.add('show');clearTimeout(window._toast);window._toast=setTimeout(()=>e.classList.remove('show'),3000)};
+const GB_STUDENT_SUPPORT_MESSAGE='We could not complete this request. Please contact the administrator for assistance.';
+function gbIsStudentFacingPage(){return new URLSearchParams(location.search).get('admin')!=='1';}
+function gbStudentSafeError(error){
+ if(!gbIsStudentFacingPage())return error;
+ const safe=new Error(GB_STUDENT_SUPPORT_MESSAGE);
+ if(error&&typeof error==='object'){safe.status=error.status||0;if(error.payload!==undefined)safe.payload=error.payload;safe.name=error.name||'Error';}
+ return safe;
+}
+function gbStudentSafeToastText(value){
+ const raw=String(value??'');
+ const looksLikeError=/\b(?:error|failed|failure|unable|could not|couldn't|cannot|can't|invalid|incorrect|required|must|enter|select|choose|missing|unavailable|expired|blocked|too large|not found|not ready|not configured|not available|not valid|try again|does not|did not|not supported|not allowed|denied|problem)\b/i.test(raw);
+ return gbIsStudentFacingPage()&&looksLikeError?GB_STUDENT_SUPPORT_MESSAGE:raw;
+}
+const toast=t=>{const e=$('#toast');if(!e)return;e.textContent=gbStudentSafeToastText(t);e.classList.add('show');clearTimeout(window._toast);window._toast=setTimeout(()=>e.classList.remove('show'),3000)};
 const showPersistentError=t=>{state.authError=String(t||'Something went wrong.');toast(state.authError);};
 function appConfirm(title,message,confirmLabel='Confirm'){
   return new Promise(resolve=>{
@@ -291,7 +304,7 @@ const api=async(action,{method='GET',query={},body,timeoutMs=0}={})=>{
       lastError=error;
       if(attempt<maxAttempts){await new Promise(resolve=>setTimeout(resolve,350*Math.pow(2,attempt-1)));continue;}
       const timedOut=error?.name==='AbortError';
-      const e=new Error(timedOut?'The result server took too long to respond. Your submission is safe. Tap Retry to check again.':'Unable to connect to the Gifted Brainz server. Check your network or try again.');e.status=0;throw e;
+      const e=new Error(timedOut?'The result server took too long to respond. Your submission is safe. Tap Retry to check again.':'Unable to connect to the Gifted Brainz server. Check your network or try again.');e.status=0;throw gbStudentSafeError(e);
     }finally{if(timer)clearTimeout(timer);}
     let d={};
     try{d=text?JSON.parse(text):{};}catch{d={error:text?.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim()||`Request failed (${r.status})`};}
@@ -303,9 +316,9 @@ const api=async(action,{method='GET',query={},body,timeoutMs=0}={})=>{
       const wait=Number.isFinite(retryAfter)?Math.min(5000,Math.max(250,retryAfter*1000)):350*Math.pow(2,attempt-1);
       await new Promise(resolve=>setTimeout(resolve,wait));continue;
     }
-    throw lastError;
+    throw gbStudentSafeError(lastError);
   }
-  throw lastError||new Error('Request failed.');
+  throw gbStudentSafeError(lastError||new Error('Request failed.'));
 };
 function formatDateTime(value){try{const d=new Date(value);return Number.isNaN(d.getTime())?'Recently':d.toLocaleString(undefined,{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});}catch{return 'Recently';}}
 function pageName(){return {dashboard:'Dashboard',quizzes:'Quiz Management',questions:'Question Bank',challenges:'Theory Questions',ai:'AI Question Studio',results:'Student Results',libraries:'CBT Libraries',pools:'Question Pools',analytics:'Performance Analytics',feedback:'Student Feedback',settings:'Settings'}[state.page]||'Gifted Brainz';}

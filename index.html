@@ -35,8 +35,8 @@
   <link rel="stylesheet" href="upgrade-v51.15.css?v=51.15.0" />
   <link rel="stylesheet" href="upgrade-v51.15.2.css?v=51.15.3" />
   <link rel="stylesheet" href="upgrade-v51.15.6.css?v=51.15.6" />
-  <link rel="stylesheet" href="academy-portal.css?v=51.19.0" />
-  <link rel="stylesheet" href="appearance-v51.18.css?v=51.19.0" />
+  <link rel="stylesheet" href="academy-portal.css?v=51.20.0" />
+  <link rel="stylesheet" href="appearance-v51.18.css?v=51.20.0" />
 </head>
 <body>
   <div id="app"><div class="startup-fallback"><strong>Gifted Brainz Assessment Hub</strong><span>Loading…</span></div></div>
@@ -57,36 +57,74 @@
   </script>
   <script>
     (function () {
+      var runtimeErrorShown = false;
+      var supportMessage = 'We could not complete this request. Please contact the administrator for assistance.';
+      function isAdminPage() {
+        return new URLSearchParams(window.location.search).get('admin') === '1';
+      }
       function showBootError() {
         if (window.__gbBooted) return;
         var app = document.getElementById('app');
-        if (app && !app.querySelector('.app-shell') && !app.querySelector('.login-wrap') && !app.querySelector('.student-landing') && !app.querySelector('.cbt-shell') && !app.querySelector('.gb-fullscreen-loading')) {
-          app.innerHTML = '<div class="startup-fallback startup-error"><strong>Gifted Brainz could not load</strong><span>Please refresh the page. If the problem continues, check the EdgeOne deployment.</span></div>';
+        if (app) {
+          app.innerHTML =
+            '<main class="startup-fallback startup-error" role="alert" aria-live="assertive">' +
+            '<strong>Gifted Brainz is temporarily unavailable</strong>' +
+            '<span>We could not open this page. Please contact the administrator for assistance.</span>' +
+            '<button class="startup-retry" type="button" onclick="window.location.reload()">Try again</button>' +
+            '</main>';
         }
+      }
+      function showRuntimeError() {
+        if (runtimeErrorShown || isAdminPage()) return;
+        runtimeErrorShown = true;
+        var toast = document.getElementById('toast');
+        if (toast) {
+          toast.textContent = supportMessage;
+          toast.classList.add('show');
+          window.clearTimeout(window.__gbRuntimeErrorToast);
+          window.__gbRuntimeErrorToast = window.setTimeout(function () {
+            toast.classList.remove('show');
+          }, 6500);
+          return;
+        }
+        showBootError();
       }
       window.addEventListener('error', function (event) {
         if (event && event.target && event.target !== window) {
           var target = event.target;
           var tag = String(target.tagName || '').toLowerCase();
           var id = String(target.id || '');
-          // Ignore passive image/CSS resource failures, but surface a failed main app bundle.
-          if (id === 'gbAppScript') { showBootError(); return; }
-          if (tag === 'img' || tag === 'link') return;
+          if (id === 'gbAppScript' || id === 'gbAcademyScript') {
+            console.error('Gifted Brainz application bundle failed to load:', id);
+            showBootError();
+            return;
+          }
+          if (tag === 'img' || tag === 'link' || tag === 'script') return;
           return;
         }
-        showBootError();
+        console.error('Gifted Brainz application runtime error:', event && event.message);
+        if (window.__gbBooted) showRuntimeError();
+        else showBootError();
       });
-      window.addEventListener('unhandledrejection', function () {
-        showBootError();
+      window.addEventListener('unhandledrejection', function (event) {
+        console.error('Gifted Brainz unhandled application rejection:', event && event.reason);
+        if (window.__gbBooted) showRuntimeError();
+        else showBootError();
       });
+      window.setTimeout(function () {
+        if (!window.__gbBooted) {
+          console.error('Gifted Brainz startup did not complete before the watchdog timeout.');
+          showBootError();
+        }
+      }, 20000);
     })();
   </script>
   <script defer src="rich-content-v51.13.js?v=51.13.0"></script>
   <script defer src="browser-drafts-v51.13.js?v=51.13.0"></script>
   <script defer src="daily-challenge-v51.11.js?v=51.15.0"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-  <script defer src="academy-portal.js?v=51.19.0"></script>
-  <script id="gbAppScript" defer src="app.js?v=51.18.1"></script>
+  <script id="gbAcademyScript" defer src="academy-portal.js?v=51.20.0"></script>
+  <script id="gbAppScript" defer src="app.js?v=51.20.0"></script>
   <script defer src="channel-prompt.js?v=50.8.0"></script>
 </body>
 </html>

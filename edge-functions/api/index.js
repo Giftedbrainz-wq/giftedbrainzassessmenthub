@@ -2380,7 +2380,14 @@ async function handler(context) {
       }
       return json({
         programmes:(programmes||[]).map(p=>({...p,price_ngn:Number(p.price_kobo||0)/100})),
-        courses:visibleCourses.map(course=>({...course,moduleCount:moduleCounts.get(String(course.id))||0,lessonCount:lessonCounts.get(String(course.id))||0}))
+        courses:visibleCourses.map(course=>({
+          ...course,
+          moduleCount:moduleCounts.get(String(course.id))||0,
+          lessonCount:lessonCounts.get(String(course.id))||0,
+          modules:modules.filter(m=>String(m.course_id)===String(course.id)).map(m=>({
+            id:m.id,title:m.title,sort_order:m.sort_order,is_completed:Boolean(m.is_completed),completed_at:m.completed_at||null
+          }))
+        }))
       });
     }
 

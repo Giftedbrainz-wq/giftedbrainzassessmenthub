@@ -45,8 +45,8 @@ assert.match(loadingCss, /\.gb63-compact-indicator\.is-visible/);
 assert.match(loadingCss, /width:min\(460px,100%\);min-height:0/);
 assert.match(loadingCss, /font-size:clamp\(18px,2\.2vw,22px\)/);
 assert.match(typography, /body\{font-size:14px/);
-assert.match(html, /global-feedback-v63\.js\?v=64\.1\.0/);
-assert.match(html, /brand-and-loading-v63\.css\?v=64\.1\.0/);
-assert.match(html, /unified-typography\.css\?v=64\.1\.0/);
+assert.match(html, /global-feedback-v63\.js\?v=64\.2\.0/);
+assert.match(html, /brand-and-loading-v63\.css\?v=64\.2\.0/);
+assert.match(html, /unified-typography\.css\?v=64\.2\.0/);
 
 console.log('Student-facing error regression checks passed.');

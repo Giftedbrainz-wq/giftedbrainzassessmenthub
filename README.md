@@ -1,4 +1,4 @@
-# Gifted Brainz Assessment Hub — v65.0.0
+# Gifted Brainz Assessment Hub — v65.1.0
 
 **Canonical branch: `main`.** EdgeOne should deploy `main` only. The v58-preview line has been consolidated into main; archived branches are not deployment targets.
 
@@ -12,7 +12,7 @@ The Academy is organised as programmes → subjects → topics → learning reso
 
 Private programmes have a programme-specific NGN price and subscription term. A student requests access through the student portal; the existing payment operations workflow records offline bank-transfer, cash or POS requests as pending. Access is activated only after an administrator verifies the payment, or immediately for a zero-value complimentary/scholarship grant. Renewal preserves the unused active term, and expired subscriptions no longer grant access. Existing progress and results are retained.
 
-Programme entitlements can include CBT assessments, Question Pools and the programme Question Bank. Programme-linked content is checked server-side on catalogue, direct-open and session-start routes. The standalone public CBT catalogue continues to show published public CBTs that are not restricted by an inaccessible private programme. Legacy CBT Library records and storage are retained for compatibility; they are not used as the programme's resource-assignment model.
+Programme entitlements can include CBT assessments, Question Pools and the programme Question Bank. Programme-linked content is checked server-side on catalogue, direct-open and session-start routes. The standalone public CBT catalogue continues to show published public CBTs that are not restricted by an inaccessible private programme. The CBT Library remains available as a standalone collection for direct/shared library links and is not assigned as a programme resource. Programme-linked resources are individual CBT assessments, Question Pools and the Question Bank. Library items that are also linked to a private programme are filtered by programme access, and the direct CBT route rechecks the programme entitlement.
 
 The deployed schema migrations for this model are:
 - `supabase/migrations/20261212182435_academy_programme_v65.sql`

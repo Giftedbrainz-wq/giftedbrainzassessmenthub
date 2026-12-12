@@ -29,7 +29,7 @@ const googleMountEnd = auth.indexOf('async function handleGoogleCredential', goo
 const googleMount = auth.slice(googleMountStart, googleMountEnd);
 assert.match(googleMount, /if \(!state\.googleAuthConfigLoaded\)[\s\S]*?gb59PrepareGoogleSignIn\(\);[\s\S]*?return;/);
 assert.match(html, /auth-gateway-v59\.js\?v=64\.2\.0/);
-assert.match(html, /app\.js\?v=64\.3\.0/);
+assert.match(html, /app\.js\?v=64\.4\.0/);
 
 assert.ok(app.includes('state.studentAcademyError=gbStudentSafeError(error).message'));
 assert.ok((app.match(/esc\(gbStudentSafeError\(e\)\.message\)/g)||[]).length>=3);
@@ -68,7 +68,7 @@ assert.match(loadingCss, /\.gb63-compact-indicator\.is-visible/);
 assert.match(loadingCss, /width:min\(460px,100%\);min-height:0/);
 assert.match(loadingCss, /font-size:clamp\(18px,2\.2vw,22px\)/);
 assert.match(typography, /body\{font-size:14px/);
-assert.match(html, /global-feedback-v63\.js\?v=64\.3\.0/);
+assert.match(html, /global-feedback-v63\.js\?v=64\.4\.0/);
 assert.match(html, /brand-and-loading-v63\.css\?v=64\.2\.0/);
 assert.match(html, /unified-typography\.css\?v=64\.2\.0/);
 const portalHomeFallback = app.slice(app.indexOf('function portalHome()'), app.indexOf('function portalPage()'));
@@ -77,5 +77,25 @@ assert.match(portalHomeFallback, /startup-retry/);
 assert.doesNotMatch(portalHomeFallback, /gb63-loader-progress/);
 assert.match(html, /public-home-v60\.js\?v=64\.2\.0/);
 
+
+
+assert.match(fullPageClassifier, /'attempt'/);
+const compactClassifier = feedback.slice(feedback.indexOf('function isCompactOperation'), feedback.indexOf('function makeOverlay'));
+assert.match(compactClassifier, /'admin-students'[\\s\\S]*?'student-engagement'/);
+assert.match(compactClassifier, /'public-library','public-pool','certificate-verify'/);
+assert.doesNotMatch(compactClassifier, /'portal-public'|'academy-public'/);
+assert.match(app, /async function loadAdmin\\(showRecovery=false,feedback='auto'\\)/);
+assert.match(app, /async function refreshAdmin\\(message\\)\\{const ok=await loadAdmin\\(false,'none'\\)/);
+assert.match(app, /async function loadStudentAdminData\\(silent=false\\)/);
+assert.match(app, /async function loadAcademyAdminData\\(silent=false\\)/);
+assert.match(app, /async function loadOperationsData\\(silent=false\\)/);
+assert.match(app, /await loadStudentAdminData\\(true\\)/);
+assert.match(app, /await loadAcademyAdminData\\(true\\)/);
+assert.match(app, /await loadOperationsData\\(true\\)/);
+assert.match(app, /api\\('pool-study-position',\\{method:'POST',body,feedback:'none'\\}\\)/);
+assert.match(app, /async function refreshPoolProgress\\(\\)\\{[\\s\\S]*?feedback:'none'/);
+assert.match(app, /async function loadLibrary\\(slug\\)\\{[\\s\\S]*?gb63-loading-reserved/);
+assert.match(app, /async function loadPool\\(slug\\)\\{[\\s\\S]*?gb63-loading-reserved/);
+assert.match(app, /async function loadCertificateVerification\\(code\\)\\{[\\s\\S]*?gb63-loading-reserved/);
 
 console.log('Student-facing error regression checks passed.');

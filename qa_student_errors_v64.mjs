@@ -58,7 +58,7 @@ assert.match(dashboardHydration, /api\('student-academy',\{feedback:'full'\}\)/)
 assert.match(dashboardHydration, /api\('student-engagement',\{feedback:'full'\}\)/);
 assert.match(app, /api\('academy-public',\{feedback:'none'\}\)/);
 assert.match(app, /feedback:silent\?'none':'auto'/);
-assert.match(app, /feedback:showLoading\?'compact':'none'/);
+assert.match(app, /feedback:showLoading\?'auto':'none'/);
 assert.match(app, /api\('student-academy',\{feedback:'full'\}\)/);
 assert.match(feedback, /compactActive\+\+/);
 assert.match(feedback, /else if\(inline\)/);

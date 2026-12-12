@@ -502,7 +502,7 @@
     if(state.studentPortalPage==='course'&&state.studentAcademyData){app.innerHTML=studentCourseWorkspace();renderMath(app);return;}
     if(state.studentPortalPage==='denied'){app.innerHTML=studentAccountAccessDenied();return;}
     app.innerHTML=studentAccountLogin();
-    gb59PrepareGoogleSignIn();
+    if((window.gb59AuthMode||'signin')==='signin')gb59PrepareGoogleSignIn();
   }
 
   function studentAccountOpenLibrary(slug){

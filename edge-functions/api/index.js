@@ -628,9 +628,23 @@ const slugify = value => cleanText(value).toLowerCase().replace(/[^a-z0-9]+/g, '
 const randomToken = (length = 10) => { const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'; const bytes = new Uint8Array(length); crypto.getRandomValues(bytes); let out = ''; for (let i = 0; i < length; i++) out += alphabet[bytes[i] % alphabet.length]; return out; };
 async function ensureAttemptResultToken(context, attempt){
   if(attempt?.result_token) return String(attempt.result_token);
+  if(!attempt?.id) throw new Error('Cannot create a result link without an attempt identifier.');
   const token=randomToken(36);
-  const rows=await sb(context,'attempts',{method:'PATCH',query:`id=eq.${enc(attempt.id)}`,body:{result_token:token},headers:{prefer:'return=representation'}});
-  return String(rows?.[0]?.result_token || token);
+  // Compare-and-set prevents two requests from minting different live tokens
+  // for the same historical attempt at the same time.
+  const rows=await sb(context,'attempts',{
+    method:'PATCH',
+    query:`id=eq.${enc(attempt.id)}&result_token=is.null&select=id,result_token`,
+    body:{result_token:token},
+    headers:{prefer:'return=representation'}
+  });
+  if(rows?.[0]?.result_token)return String(rows[0].result_token);
+  // Another request may have won the race; always return the persisted winner.
+  const current=await sb(context,'attempts',{
+    query:`select=result_token&id=eq.${enc(attempt.id)}&limit=1`
+  });
+  if(current?.[0]?.result_token)return String(current[0].result_token);
+  throw new Error('A personal result link could not be created. Please try again.');
 }
 
 async function uniqueSlug(context) {
@@ -3048,16 +3062,17 @@ async function handler(context) {
       for (let offset = 0; offset < groupIds.length; offset += 100) groupChunks.push(groupIds.slice(offset, offset + 100));
       const groupPages = await withConcurrency(groupChunks, idChunk => sb(context, 'gb_student_groups', { query: `select=id,name,description&status=eq.active&id=in.(${idChunk.map(enc).join(',')})&limit=100` }), 4);
       const groups = groupPages.flatMap(rows => rows || []);
-      const recentResults = (attemptRows || []).map(a => {
+      const recentResults = await withConcurrency(attemptRows || [], async a => {
         const resultQuiz = resultQuizMap.get(String(a.quiz_id));
-        const resultAvailable = Boolean(a.result_token && resultQuiz?.status === 'published' && resultQuiz?.result_released === true);
+        const resultAvailable = Boolean(resultQuiz?.status === 'published' && resultQuiz?.result_released === true);
+        const resultToken = resultAvailable ? await ensureAttemptResultToken(context, a) : '';
         return {
           ...a,
           quizTitle: resultQuiz?.title || quizMap.get(String(a.quiz_id))?.title || 'Assessment',
           resultAvailable,
-          resultToken: resultAvailable ? String(a.result_token) : ''
+          resultToken
         };
-      });
+      }, 4);
       return json({ student: { id: student.id, studentCode: student.student_code, fullName: student.full_name, email: student.email, phone: student.phone }, groups, assessments: cards, recentResults });
     }
 
@@ -3089,16 +3104,17 @@ async function handler(context) {
         quizRows.push(...(rows || []));
       }
       const quizMap = new Map(quizRows.map(row => [String(row.id), row]));
-      const results = pageAttempts.map(attempt => {
+      const results = await withConcurrency(pageAttempts, async attempt => {
         const quiz = quizMap.get(String(attempt.quiz_id));
-        const resultAvailable = Boolean(attempt.result_token && quiz?.status === 'published' && quiz?.result_released === true);
+        const resultAvailable = Boolean(quiz?.status === 'published' && quiz?.result_released === true);
+        const resultToken = resultAvailable ? await ensureAttemptResultToken(context, attempt) : '';
         return {
           ...attempt,
           quizTitle: quiz?.title || 'Assessment',
           resultAvailable,
-          resultToken: resultAvailable ? String(attempt.result_token) : ''
+          resultToken
         };
-      });
+      }, 4);
       return json({
         results,
         offset,
@@ -4385,9 +4401,20 @@ async function handler(context) {
         // controls as well as legacy device/library restrictions. When a submitted
         // attempt belongs to a student account, its personal token is bound to that
         // same signed-in account rather than being a transferable bearer link.
-        const studentGate = await checkStudentQuizAccess(context, request, quiz.id);
-        if (!studentGate.ok) return json({ error: studentGate.message, studentAccountRequired: !!studentGate.studentAccountRequired }, studentGate.status);
-        if (tokenAttempt?.student_id && String(studentGate.student?.id || '') !== String(tokenAttempt.student_id)) return bad('This personal result belongs to a different student account. Sign in with the account that completed the CBT.', 403);
+        if (tokenAttempt?.student_id) {
+          // A learner must own the submitted attempt, but released results remain
+          // available after the assessment access window, assignment, or paid plan
+          // has expired. Rechecking the quiz-taking gate here would strand students
+          // outside their own Results Centre after an exam closes.
+          const resultOwner = await studentSessionForRequest(context, request);
+          if (!resultOwner) return bad('Sign in with the Gifted Brainz account that completed this assessment to view its result.', 401);
+          if (String(resultOwner.id) !== String(tokenAttempt.student_id)) {
+            return bad('This personal result belongs to a different student account. Sign in with the account that completed the CBT.', 403);
+          }
+        } else {
+          const studentGate = await checkStudentQuizAccess(context, request, quiz.id);
+          if (!studentGate.ok) return json({ error: studentGate.message, studentAccountRequired: !!studentGate.studentAccountRequired }, studentGate.status);
+        }
         const biltzGate = await validateBiltzQuizAccess(context, { quizId: quiz.id, deviceId });
         if (!biltzGate.ok) return bad(biltzGate.message, biltzGate.status);
         if (quiz.access_mode === 'private' && !(await isResourceActivationCodeValid(context,'quiz',quiz.id,request))) return privateQuizDenied(quiz,await getAdministratorWhatsAppNumber(context));

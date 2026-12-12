@@ -2039,49 +2039,49 @@ async function handler(context) {
     }
 
     if (action === 'student-learning-catalogue' && request.method === 'GET') {
-      const [libraries, pools] = await Promise.all([
-        sbAll(context, 'cbt_libraries', 'select=id,slug,name,description,access_mode&order=name.asc', 200, 10000),
-        sbAll(context, 'question_pools', 'select=id,slug,name,description,access_mode&order=name.asc', 200, 10000)
+      const student=await studentSessionForRequest(context,request);
+      if(!student)return bad('Sign in to your Gifted Brainz account before accessing this resource.',401);
+      const [pools, links, programmes, entitledProgrammeIds] = await Promise.all([
+        sbAll(context,'question_pools','select=id,slug,name,description,access_mode&order=name.asc',200,10000),
+        sbAll(context,'gb_academy_programme_resources','select=programme_id,resource_id&resource_type=eq.question_pool',800,50000),
+        sbAll(context,'gb_academy_programmes','select=id,status,access_mode&status=eq.published',100,10000),
+        studentEntitledResourceIds(context,student.id,'programme')
       ]);
-      const libraryIds = (libraries || []).map(row => String(row.id));
-      const poolIds = (pools || []).map(row => String(row.id));
-      const [libraryItems, poolTopics] = await Promise.all([
-        libraryIds.length
-          ? sbAll(context, 'cbt_library_items', `select=library_id,quiz_id&library_id=in.(${libraryIds.map(enc).join(',')})`, 500, 50000)
-          : [],
-        poolIds.length
-          ? sbAll(context, 'pool_topics', `select=id,pool_id&pool_id=in.(${poolIds.map(enc).join(',')})`, 500, 50000)
-          : []
-      ]);
-      const linkedQuizIds = [...new Set((libraryItems || []).map(row => String(row.quiz_id)))];
-      const publishedQuizIds = new Set();
-      for (let offset = 0; offset < linkedQuizIds.length; offset += 100) {
-        const chunk = linkedQuizIds.slice(offset, offset + 100);
-        const rows = await sb(context, 'quizzes', {
-          query: `select=id&status=eq.published&id=in.(${chunk.map(enc).join(',')})&limit=100`
-        });
-        for (const row of rows || []) publishedQuizIds.add(String(row.id));
+      const programmeMap=new Map((programmes||[]).map(p=>[String(p.id),p]));
+      const accessibleProgrammeIds=new Set((programmes||[]).filter(p=>
+        p.access_mode==='public'||entitledProgrammeIds.includes(String(p.id))
+      ).map(p=>String(p.id)));
+      const linksByPool=new Map();
+      for(const link of links||[]){
+        const id=String(link.resource_id);
+        if(!linksByPool.has(id))linksByPool.set(id,[]);
+        linksByPool.get(id).push(String(link.programme_id));
       }
-      const libraryCounts = new Map();
-      for (const item of libraryItems || []) {
-        const libraryId = String(item.library_id);
-        if (!publishedQuizIds.has(String(item.quiz_id))) continue;
-        libraryCounts.set(libraryId, (libraryCounts.get(libraryId) || 0) + 1);
-      }
-      const poolCounts = new Map();
-      for (const topic of poolTopics || []) {
-        const poolId = String(topic.pool_id);
-        poolCounts.set(poolId, (poolCounts.get(poolId) || 0) + 1);
+      const visiblePools=(pools||[]).filter(pool=>{
+        const linkedProgrammes=linksByPool.get(String(pool.id))||[];
+        if(!linkedProgrammes.length)return true;
+        return linkedProgrammes.some(programmeId=>accessibleProgrammeIds.has(programmeId));
+      });
+      const poolIds=visiblePools.map(pool=>String(pool.id));
+      const poolTopics=poolIds.length
+        ?await sbAll(context,'pool_topics',`select=id,pool_id&pool_id=in.(${poolIds.map(enc).join(',')})`,500,50000)
+        :[];
+      const topicCounts=new Map();
+      for(const topic of poolTopics){
+        const id=String(topic.pool_id);
+        topicCounts.set(id,(topicCounts.get(id)||0)+1);
       }
       return json({
-        libraries: (libraries || []).map(row => ({
-          id: row.id, slug: row.slug, name: row.name, description: row.description,
-          accessMode: row.access_mode, assessmentCount: libraryCounts.get(String(row.id)) || 0
-        })),
-        pools: (pools || []).map(row => ({
-          id: row.id, slug: row.slug, name: row.name, description: row.description,
-          accessMode: row.access_mode, topicCount: poolCounts.get(String(row.id)) || 0
-        }))
+        libraries:[],
+        pools:visiblePools.map(pool=>{
+          const linkedProgrammes=linksByPool.get(String(pool.id))||[];
+          return {
+            id:pool.id,slug:pool.slug,name:pool.name,description:pool.description,
+            accessMode:linkedProgrammes.length?'programme':pool.access_mode,
+            programmeLinked:linkedProgrammes.length>0,
+            topicCount:topicCounts.get(String(pool.id))||0
+          };
+        })
       });
     }
 
@@ -3860,27 +3860,10 @@ async function handler(context) {
     }
 
     if (action === 'public-library' && request.method === 'GET') {
-      const identifier=cleanText(url.searchParams.get('id'));
-      if(!identifier)return bad('CBT Library link is required.');
-      const deviceId=deviceIdForRequest(request);
-      const libraryRows=await sb(context,'cbt_libraries',{query:`select=id,slug,name,description,access_mode&slug=eq.${enc(identifier)}&limit=1`});
-      if(!libraryRows.length)return bad('CBT Library not found.',404);
-      const library=libraryRows[0];
-      if(library.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'library',library.id,request)))return privateLibraryDenied(library,await getAdministratorWhatsAppNumber(context));
-      const items=await sbAll(context,'cbt_library_items',`select=quiz_id,position&library_id=eq.${enc(library.id)}&order=position.asc,created_at.asc`,500,5000);
-      if(!items.length)return json({library:{...library,quizzes:[]}});
-      const quizIds=[...new Set(items.map(x=>String(x.quiz_id)))];
-      const filter=`(${quizIds.map(enc).join(',')})`;
-      const quizzes=await sb(context,'quizzes',{query:`select=id,slug,title,description,duration,status,settings,result_slug,result_released&status=eq.published&id=in.${filter}&order=created_at.desc`});
-      const byId=new Map(quizzes.map(q=>[String(q.id),q]));
-      let engagement=new Map();
-      try{engagement=await engagementForQuizzes(context,quizzes.map(q=>q.id));}
-      catch(error){console.error('CBT library engagement unavailable:',error?.message||error);}
-      const ordered=items.map(item=>{const q=byId.get(String(item.quiz_id));return q?{...q,...(engagement.get(String(q.id))||{})}:null}).filter(Boolean);
-      return json({library:{...library,quizzes:ordered}});
+      return bad('The separate CBT Library has been retired. Open assessments from the Assessment Centre or your Academy programme.',410);
     }
 
-    
+
     if (action === 'public-pool' && request.method === 'GET') {
       const identifier=cleanText(url.searchParams.get('id'));
       if(!identifier)return bad('Question Pool link is required.');

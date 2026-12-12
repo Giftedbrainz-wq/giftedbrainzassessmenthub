@@ -48,8 +48,8 @@ assert.match(api, /STUDENT_IDLE_SESSION_MS = 14 \* 24 \* 60 \* 60 \* 1000/);
 assert.match(api, /verifyGoogleIdToken/);
 
 assert.match(migration, /gb_student_email_verifications/);
-assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
-assert.match(migration, /REVOKE ALL ON TABLE public.gb_student_email_verifications FROM anon, authenticated/);
+assert.match(migration, /enable row level security/i);
+assert.match(migration, /revoke all on table public.gb_student_email_verifications from anon, authenticated/i);
 assert.match(api, /student-password-reset-request/);
 assert.match(api, /student-password-reset-confirm/);
 assert.match(html, /auth-gateway-v59\.js\?v=65\.5\.0/);

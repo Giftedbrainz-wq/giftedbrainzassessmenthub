@@ -31,15 +31,15 @@
     var name=String(student.fullName||'Student').trim()||'Student';
     var initials=name.split(/\s+/).filter(Boolean).slice(0,2).map(function(part){return part.charAt(0).toUpperCase();}).join('')||'S';
     var groups=[
-      {label:'OVERVIEW',items:[['dashboard','▦','Dashboard']]},
-      {label:'LEARNING',items:[['assessments','▤','Assessments'],['libraries','▧','CBT Library'],['pools','⊞','Question Pools'],['my-academy','⌂','My Academy']]},
-      {label:'MY PROGRESS',items:[['results','◷','Results']]},
-      {label:'ACCOUNT',items:[['services','✉','Support'],['profile','◎','My Profile']]}
+      {label:'OVERVIEW',items:[['dashboard','grid','Dashboard']]},
+      {label:'LEARNING',items:[['assessments','clipboard','Assessments'],['libraries','library','CBT Library'],['pools','puzzle','Question Pools'],['my-academy','book-open','My Academy']]},
+      {label:'MY PROGRESS',items:[['results','chart','Results']]},
+      {label:'ACCOUNT',items:[['services','message','Support'],['profile','user','My Profile']]}
     ];
     var nav=groups.map(function(group){
       var items=group.items.map(function(item){
         var selected=state.studentPortalPage===item[0]||(state.studentPortalPage==='dashboard-error'&&item[0]==='dashboard')||(state.studentPortalPage==='course'&&item[0]==='my-academy');
-        return '<button type="button" class="gb61-nav-item'+(selected?' active':'')+'" '+(selected?'aria-current="page"':'')+' onclick="studentAccountNavigate(\''+item[0]+'\')"><span class="gb61-nav-icon" aria-hidden="true">'+item[1]+'</span><span>'+item[2]+'</span>'+(selected?'<i aria-hidden="true"></i>':'')+'</button>';
+        return '<button type="button" class="gb61-nav-item'+(selected?' active':'')+'" '+(selected?'aria-current="page"':'')+' onclick="studentAccountNavigate(\''+item[0]+'\')"><span class="gb61-nav-icon" aria-hidden="true">'+(window.gb62Icon?window.gb62Icon(item[1],16):'')+'</span><span>'+item[2]+'</span>'+(selected?'<i aria-hidden="true"></i>':'')+'</button>';
       }).join('');
       return '<div class="gb61-nav-group"><span class="gb61-nav-label">'+group.label+'</span>'+items+'</div>';
     }).join('');
@@ -47,7 +47,7 @@
       '<a class="gb61-sidebar-brand" href="'+location.pathname+'"><img src="assets/icon.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>STUDENT WORKSPACE</small></span></a>'+
       '<div class="gb61-sidebar-profile"><div class="gb61-avatar">'+esc(initials)+'</div><div><strong>'+esc(name)+'</strong><small>Student account</small></div><span class="gb61-profile-dot" aria-hidden="true"></span></div>'+
       '<nav class="gb61-sidebar-nav" aria-label="Student workspace navigation">'+nav+'</nav>'+
-      '<div class="gb61-sidebar-bottom"><div class="gb61-sidebar-motto"><span>✦</span><div><strong>Keep learning.</strong><small>Every step moves you forward.</small></div></div></div>'+
+      '<div class="gb61-sidebar-bottom"><div class="gb61-sidebar-motto"><span>'+(window.gb62Icon?window.gb62Icon('sparkles',16):'')+'</span><div><strong>Keep learning.</strong><small>Every step moves you forward.</small></div></div></div>'+
     '</aside>';
   }
 
@@ -277,7 +277,7 @@
   }
   function studentWorkspacePerformanceChart(results){
     var rows=(results||[]).slice(0,7).reverse();
-    if(!rows.length)return '<div class="gb61-chart-empty"><span>▥</span><strong>No performance data yet</strong><small>Your score trends will appear after you submit assessments.</small></div>';
+    if(!rows.length)return '<div class="gb61-chart-empty"><span>'+(window.gb62Icon?window.gb62Icon('chart',20):'')+'</span><strong>No performance data yet</strong><small>Your score trends will appear after you submit assessments.</small></div>';
     var bars=rows.map(function(row,index){
       var score=Math.max(0,Math.min(100,Number(row.percent)||0));
       var label=String(row.quizTitle||'Assessment').replace(/\s+/g,' ').trim();
@@ -301,7 +301,7 @@
     }else if(courses.length){
       coursePanel='<div class="gb-student-course-grid gb-student-course-grid-preview">'+courses.slice(0,2).map(function(course){
         var progress=Math.max(0,Math.min(100,Number(course.progressPercent)||0));
-        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">'+(course.cover_image_url?'<img src="'+escAttr(course.cover_image_url)+'" alt="">':'<span class="gb61-course-placeholder">✦</span>')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACADEMY COURSE</span><h3>'+esc(course.title)+'</h3><p>'+esc(course.description||'Continue your guided learning programme.')+'</p><div class="gb-student-course-progress"><span style="width:'+progress+'%"></span></div><small>'+progress+'% complete · '+(Number(course.completedLessons)||0)+'/'+(Number(course.totalLessons)||0)+' lessons</small><button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountOpenCourse(\''+escAttr(course.id)+'\')">Continue learning <b>→</b></button></div></article>';
+        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">'+(course.cover_image_url?'<img src="'+escAttr(course.cover_image_url)+'" alt="">':'<span class="gb61-course-placeholder">'+(window.gb62Icon?window.gb62Icon('sparkles',22):'')+'</span>')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACADEMY COURSE</span><h3>'+esc(course.title)+'</h3><p>'+esc(course.description||'Continue your guided learning programme.')+'</p><div class="gb-student-course-progress"><span style="width:'+progress+'%"></span></div><small>'+progress+'% complete · '+(Number(course.completedLessons)||0)+'/'+(Number(course.totalLessons)||0)+' lessons</small><button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountOpenCourse(\''+escAttr(course.id)+'\')">Continue learning <b>→</b></button></div></article>';
       }).join('')+'</div>';
     }else{
       coursePanel='<div class="gb-portal-empty gb-account-academy-empty"><span>🎓</span><strong>You are not enrolled in an Academy course yet</strong><p>Explore available courses or check with the administrator about assigned enrolments.</p><button type="button" class="gb-btn gb-btn-outline" onclick="studentAccountNavigate(\'my-academy\')">Explore My Academy →</button></div>';
@@ -318,17 +318,17 @@
       '<section class="gb-student-dashboard gb61-dashboard">'+
         '<div class="gb61-dashboard-welcome"><div><span class="gb61-kicker">YOUR LEARNING OVERVIEW</span><h2>Welcome back, '+esc(firstName)+'.</h2><p>Here is what is happening in your learning space today.</p><div class="gb61-welcome-meta"><span><i></i> Your student workspace</span><span>Student code: <strong>'+esc(student.studentCode||'—')+'</strong></span></div></div><button type="button" class="gb61-profile-link" onclick="studentAccountNavigate(\'profile\')">View profile <b>→</b></button><div class="gb61-welcome-decoration" aria-hidden="true"><span>✦</span><i></i><b></b></div></div>'+
         '<div class="gb61-stat-grid">'+
-          '<article class="gb61-stat-card"><span class="gb61-stat-icon blue">▤</span><div><small>AVAILABLE ASSESSMENTS</small><strong>'+available.length+'</strong><span>Ready for you to take</span></div></article>'+
-          '<article class="gb61-stat-card"><span class="gb61-stat-icon green">✓</span><div><small>SUBMITTED ASSESSMENTS</small><strong>'+results.length+'</strong><span>Recorded attempts</span></div></article>'+
-          '<article class="gb61-stat-card"><span class="gb61-stat-icon gold">⌂</span><div><small>ACADEMY COURSES</small><strong>'+courseCount+'</strong><span>Active enrolments</span></div></article>'+
-          '<article class="gb61-stat-card"><span class="gb61-stat-icon violet">◷</span><div><small>AVERAGE RECENT SCORE</small><strong>'+(results.length?average+'%':'—')+'</strong><span>'+(results.length?'Across recent attempts':'Complete an assessment to begin')+'</span></div></article>'+
+          '<article class="gb61-stat-card"><span class="gb61-stat-icon blue">'+(window.gb62Icon?window.gb62Icon('clipboard',19):'')+'</span><div><small>AVAILABLE ASSESSMENTS</small><strong>'+available.length+'</strong><span>Ready for you to take</span></div></article>'+
+          '<article class="gb61-stat-card"><span class="gb61-stat-icon green">'+(window.gb62Icon?window.gb62Icon('check',19):'')+'</span><div><small>SUBMITTED ASSESSMENTS</small><strong>'+results.length+'</strong><span>Recorded attempts</span></div></article>'+
+          '<article class="gb61-stat-card"><span class="gb61-stat-icon gold">'+(window.gb62Icon?window.gb62Icon('book-open',19):'')+'</span><div><small>ACADEMY COURSES</small><strong>'+courseCount+'</strong><span>Active enrolments</span></div></article>'+
+          '<article class="gb61-stat-card"><span class="gb61-stat-icon violet">'+(window.gb62Icon?window.gb62Icon('chart',19):'')+'</span><div><small>AVERAGE RECENT SCORE</small><strong>'+(results.length?average+'%':'—')+'</strong><span>'+(results.length?'Across recent attempts':'Complete an assessment to begin')+'</span></div></article>'+
         '</div>'+
         '<div class="gb61-section-heading"><div><span class="gb61-kicker">QUICK ACCESS</span><h2>Your learning spaces</h2><p>Choose where you would like to continue.</p></div></div>'+
         '<div class="gb61-quick-grid">'+
-          '<button type="button" class="gb61-quick-card" onclick="studentAccountNavigate(\'assessments\')"><span class="gb61-quick-icon blue">▤</span><strong>Assessments</strong><small>Open tests assigned to you</small><b>Explore <i>→</i></b></button>'+
-          '<button type="button" class="gb61-quick-card" onclick="studentAccountNavigate(\'libraries\')"><span class="gb61-quick-icon teal">▧</span><strong>CBT Library</strong><small>Browse examination collections</small><b>Browse <i>→</i></b></button>'+
-          '<button type="button" class="gb61-quick-card" onclick="studentAccountNavigate(\'pools\')"><span class="gb61-quick-icon amber">⊞</span><strong>Question Pools</strong><small>Practise by topic</small><b>Practise <i>→</i></b></button>'+
-          '<button type="button" class="gb61-quick-card" onclick="studentAccountNavigate(\'my-academy\')"><span class="gb61-quick-icon violet">⌂</span><strong>My Academy</strong><small>Continue your courses</small><b>Learn <i>→</i></b></button>'+
+          '<button type="button" class="gb61-quick-card" onclick="studentAccountNavigate(\'assessments\')"><span class="gb61-quick-icon blue">'+(window.gb62Icon?window.gb62Icon('clipboard',18):'')+'</span><strong>Assessments</strong><small>Open tests assigned to you</small><b>Explore <i>→</i></b></button>'+
+          '<button type="button" class="gb61-quick-card" onclick="studentAccountNavigate(\'libraries\')"><span class="gb61-quick-icon teal">'+(window.gb62Icon?window.gb62Icon('library',18):'')+'</span><strong>CBT Library</strong><small>Browse examination collections</small><b>Browse <i>→</i></b></button>'+
+          '<button type="button" class="gb61-quick-card" onclick="studentAccountNavigate(\'pools\')"><span class="gb61-quick-icon amber">'+(window.gb62Icon?window.gb62Icon('puzzle',18):'')+'</span><strong>Question Pools</strong><small>Practise by topic</small><b>Practise <i>→</i></b></button>'+
+          '<button type="button" class="gb61-quick-card" onclick="studentAccountNavigate(\'my-academy\')"><span class="gb61-quick-icon violet">'+(window.gb62Icon?window.gb62Icon('book-open',18):'')+'</span><strong>My Academy</strong><small>Continue your courses</small><b>Learn <i>→</i></b></button>'+
         '</div>'+
         '<div class="gb61-dashboard-two-col">'+
           '<section class="gb61-panel gb61-courses-panel"><div class="gb61-panel-heading"><div><span class="gb61-kicker">YOUR LEARNING</span><h2>Continue your courses</h2><p>Pick up where you left off.</p></div><button type="button" class="gb61-text-link" onclick="studentAccountNavigate(\'my-academy\')">View all →</button></div>'+coursePanel+'</section>'+

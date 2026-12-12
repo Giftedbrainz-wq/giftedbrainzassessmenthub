@@ -90,7 +90,7 @@
     try{
       var raw=input&&input.url?input.url:input;
       var u=new URL(String(raw),location.href);
-      if(u.origin!==location.origin||!/(?:^|\\/)api\\/?$/.test(u.pathname))return null;
+      if(u.origin!==location.origin||!/(?:^|\/)api\/?$/.test(u.pathname))return null;
       return {action:u.searchParams.get('action')||'request',method:'GET'};
     }catch(error){return null;}
   }

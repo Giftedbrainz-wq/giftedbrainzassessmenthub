@@ -82,5 +82,5 @@ assert.match(libraryMigration, /resourceType:String\(row.resource_type\|\|'\'\)/
 assert.match(libraryMigration, /resourceId:String\(row.resource_id\|\|'\'\)/);
 assert.match(libraryMigration, /subjectCourseId/);
 assert.match(libraryMigration, /source library were preserved/);
-assert.match(html, /app\\.js\\?v=65\\.7\\.1/);
+assert.match(html, /app\.js\?v=65\.7\.1/);
 console.log('Student authentication, expiry notices and safe CBT Library import regression checks passed.');

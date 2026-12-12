@@ -387,11 +387,16 @@
     state.studentPortalPage='';
     portalGo('academy');
   }
+  function openStudentAcademyProgramme(programmeId){
+    state.studentPortalPage='';
+    portalGo('programme',{programmeId:programmeId});
+  }
   function studentOpenCourseFromAcademy(courseId){
     studentAccountOpenCourse(courseId);
   }
   function studentAccountAcademyPage(){
     var courses=state.studentAcademyData&&state.studentAcademyData.courses||[];
+    var programmes=state.studentAcademyData&&state.studentAcademyData.programmes||[];
     var content='';
     if(state.studentAcademyLoading){
       content='<div class="gb-portal-loading"><span class="gb63-small-loading" aria-label="Loading"></span><span>Loading...</span></div>';
@@ -403,6 +408,13 @@
         var percent=total?Math.round(completed/total*100):0;
         var programme=course.programme||{};
         return '<article class="gb-student-course-card"><div class="gb-student-course-cover">'+(course.cover_image_url?'<img src="'+escAttr(course.cover_image_url)+'" alt="">':'🎓')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">PROGRAMME SUBJECT</span><h3>'+esc(course.title)+'</h3><p>'+esc(programme.name||course.description||'Continue your programme learning.')+'</p><div class="gb-student-course-progress"><span style="width:'+percent+'%"></span></div><small>'+completed+'/'+total+' topics completed</small><button type="button" class="gb-btn gb-btn-navy" onclick="studentOpenCourseFromAcademy(&quot;'+escAttr(course.id)+'&quot;)">Continue learning →</button></div></article>';
+      }).join('')+'</div>';
+    }else if(programmes.length){
+      content='<div class="gb-student-course-grid">'+programmes.map(function(programme){
+        var subjectCount=courses.filter(function(course){return String(course.portal_programme_id)===String(programme.id);}).length;
+        var privateProgramme=programme.access_mode==='private';
+        var terms=privateProgramme?'₦'+(Number(programme.price_kobo||0)/100).toLocaleString('en-NG')+' · '+(Number(programme.subscription_days)||0)+' days':'Public programme · Free';
+        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">🎓</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACTIVE PROGRAMME</span><h3>'+esc(programme.name)+'</h3><p>'+esc(programme.description||'Your programme learning space.')+'</p><small>'+subjectCount+' subject(s) · '+esc(terms)+'</small><button type="button" class="gb-btn gb-btn-navy" onclick="openStudentAcademyProgramme(&quot;'+escAttr(programme.id)+'&quot;)">Open programme →</button></div></article>';
       }).join('')+'</div>';
     }else{
       content='<div class="gb-portal-empty"><span>🎓</span><strong>You are not enrolled in an Academy programme yet</strong><p>Explore public programmes or check with the administrator about private programme enrolment.</p><button type="button" class="gb-btn gb-btn-outline" onclick="openStudentAcademyCatalogue()">Browse Academy programmes →</button></div>';
@@ -494,7 +506,7 @@
   }
 
   function studentWorkspaceLoadingMarkup(){
-    return '<div class="gb63-loading-reserved" aria-hidden="true"></div>';
+    return '<main class="gb63-loader-screen"><section class="gb63-loader-card"><div class="gb63-loader-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div><span class="gb63-loader-brand">GIFTED BRAINZ</span><h1 class="gb63-loader-title">Opening your student portal…</h1><div class="gb63-loader-progress"><i></i></div></section></main>';
   }
   function renderStudentAccountPage(){
     if(state.studentPortalPage==='loading'){

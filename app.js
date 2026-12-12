@@ -371,7 +371,7 @@ function portalShell(content){
   return `<div class="gb-portal gb61-student-shell">${portalHeader()}<div class="gb61-main-column"><header class="gb61-topbar"><div class="gb61-topbar-title"><h1>${title}</h1><p>${state.studentPortalPage==='dashboard'?'Your learning overview':esc(today)}</p></div><div class="gb61-topbar-account"><div class="gb61-avatar">${esc(initials)}</div><div class="gb61-topbar-user"><strong>${esc(fullName)}</strong><small>Student account</small></div><button type="button" class="gb61-signout" onclick="studentAccountLogout()">Sign out</button></div></header><main class="gb-portal-main gb61-content">${content}</main></div></div>`;
 }
 function portalExamCard(exam){const subjects=(exam.subjects||[]).filter(x=>(x.quizIds||[]).some(id=>portalQuizById(id)));const accent=escAttr(exam.accent||'#D7A944');return `<button class="gb-portal-card gb-exam-card" style="--card-accent:${accent}" onclick="portalGo('exam',{examId:'${escAttr(exam.id)}'})"><span class="gb-card-logo">${exam.logoUrl?`<img src="${escAttr(exam.logoUrl)}" alt="">`:'<span>✦</span>'}</span><span class="gb-card-content"><strong>${esc(exam.name)}</strong><small>${esc(exam.description||'Explore available subjects and assessments.')}</small><em>${subjects.length} subject${subjects.length===1?'':'s'} available</em></span><span class="gb-card-arrow">↗</span></button>`;}
-function portalProgrammeCard(programme){return `<button class="gb-portal-card gb-programme-card" onclick="portalGo('programme',{programmeId:'${escAttr(programme.id)}'})"><span class="gb-programme-image">${programme.imageUrl?`<img src="${escAttr(programme.imageUrl)}" alt="">`:'<span>✧</span>'}</span><span class="gb-card-content"><strong>${esc(programme.name)}</strong><small>${esc(programme.description||'Explore this learning programme.')}</small><em>${esc(programme.duration||'Structured learning programme')}</em></span><span class="gb-card-arrow">↗</span></button>`;}
+function portalProgrammeCard(programme){const line=programme.accessMode==='private'?'₦'+(Number(programme.priceNgn)||0).toLocaleString('en-NG')+' · '+(Number(programme.subscriptionDays)||0)+' days':'Free public programme';return `<button class="gb-portal-card gb-programme-card" onclick="portalGo('programme',{programmeId:'${escAttr(programme.id)}'})"><span class="gb-programme-image">${programme.imageUrl?`<img src="${escAttr(programme.imageUrl)}" alt="">`:'<span>✧</span>'}</span><span class="gb-card-content"><strong>${esc(programme.name)}</strong><small>${esc(programme.description||'Explore this learning programme.')}</small><em>${esc(line)}</em></span><span class="gb-card-arrow">↗</span></button>`;}
 function portalHome(){
   if(window.gb60RenderPublicHome){window.gb60RenderPublicHome();return '';}
   // The public homepage bundle is loaded before app.js. If its renderer is
@@ -380,13 +380,44 @@ function portalHome(){
   // indefinite animated loading screen.
   return '<main class="gb63-loader-screen"><section class="gb63-loader-card"><div class="gb63-loader-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div><span class="gb63-loader-brand">GIFTED BRAINZ</span><h1 class="gb63-loader-title">The academy homepage could not be opened.</h1><p class="gb63-loader-subtitle">Please refresh the page to try again.</p><button class="startup-retry" type="button" onclick="window.location.reload()">Try again</button></section></main>';
 }
+
+function portalAcademy(){
+  const programmes=portalPublicProgrammes();
+  const cards=programmes.map(portalProgrammeCard).join('');
+  return portalShell('<section class="gb-portal-page-head"><span class="gb-portal-kicker">GIFTED BRAINZ LEARNING</span><h1>Gifted Brainz Academy</h1><p>Explore programmes, subjects, topics and learning resources.</p></section>'+
+    '<section class="gb-portal-catalogue"><div class="gb-portal-section-heading"><div><h2>Available programmes</h2><p>Choose a programme to view its details and subjects.</p></div><span>'+programmes.length+' programme(s)</span></div>'+
+    (cards?'<div class="gb-portal-card-grid">'+cards+'</div>':'<div class="gb-portal-empty"><strong>No published programmes are available yet</strong><p>New programmes will appear here when published.</p></div>')+'</section>');
+}
+function portalProgrammeDetail(){
+  const programme=(state.portalConfig?.programmes||[]).find(p=>String(p.id)===String(state.portalSelection.programmeId));
+  if(!programme)return portalAcademy();
+  const privateProgramme=programme.accessMode==='private';
+  const studentCourses=(state.studentAcademyData?.courses||[]).filter(c=>String(c.portal_programme_id||'')===String(programme.id));
+  const publicCourses=(state.academyPublicCourses||[]).filter(c=>String(c.portal_programme_id||'')===String(programme.id));
+  const active=studentCourses.length>0;
+  const subjects=privateProgramme?(active?studentCourses:[]):publicCourses;
+  const price=Number(programme.priceNgn)||0;
+  const action=privateProgramme&&!active
+    ?(studentAuth.token?'<button class="gb-btn gb-btn-gold" onclick="openStudentMessageComposer()">Request programme access →</button>':'<button class="gb-btn gb-btn-gold" onclick="openStudentAccount()">Sign in to request access →</button>')
+    :privateProgramme?'<span class="gb-programme-note">Your programme access is active. You can open its subjects.</span>':'<span class="gb-programme-note">This is a public programme.</span>';
+  const subjectCards=subjects.map(c=>portalCourseCard(c)).join('');
+  return portalShell(
+    '<section class="gb-portal-page-head"><button class="gb-back-link" onclick="portalGo(&quot;academy&quot;)">← Gifted Brainz Academy</button><span class="gb-portal-kicker">'+(privateProgramme?'PRIVATE PROGRAMME':'PUBLIC PROGRAMME')+'</span><h1>'+esc(programme.name)+'</h1><p>'+esc(programme.description||'A structured learning programme from Gifted Brainz Academy.')+'</p></section>'+
+    '<article class="gb-programme-detail"><div class="gb-programme-detail-image">'+(programme.imageUrl?'<img src="'+escAttr(programme.imageUrl)+'" alt="">':'<span>✧</span>')+'</div><div class="gb-programme-detail-copy"><span class="gb-portal-kicker">PROGRAMME ACCESS</span>'+
+    (privateProgramme?'<h2>₦'+price.toLocaleString('en-NG')+'</h2><p>'+Number(programme.subscriptionDays||0)+' days of access. Renewal is required when the subscription expires.</p>':'<h2>Free access</h2><p>Explore the learning subjects in this public programme.</p>')+
+    '<div class="gb-programme-action">'+action+'</div></div></article>'+
+    '<section class="gb-portal-catalogue"><div class="gb-portal-section-heading"><div><h2>Subjects in this programme</h2><p>Each subject contains topics and learning resources.</p></div><span>'+subjects.length+' subject(s)</span></div>'+
+    (subjects.length?'<div class="gb-portal-card-grid">'+subjectCards+'</div>':privateProgramme?'<div class="gb-portal-locked-panel"><strong>Programme subjects are protected</strong><p>Request enrolment or sign in with an active subscription to access subjects and resources.</p></div>':'<div class="gb-portal-empty"><strong>No subjects have been published yet</strong></div>')+'</section>'
+  );
+}
 function portalPage(){switch(state.portalPage){case'assessments':return portalAssessments();case'exam':return portalExamDetail();case'subject':return portalSubjectDetail();case'academy':return portalAcademy();case'programme':return portalProgrammeDetail();case'course':return portalCourseDetail();default:return portalHome();}}
 // ------------------------- Academy LMS: public courses and student learning space -------------------------
 function portalCourseCard(course){
   return `<button class="gb-portal-card gb-programme-card gb-course-card" onclick="portalGo('course',{courseId:'${escAttr(course.id)}'})"><span class="gb-programme-image">${course.cover_image_url?`<img src="${escAttr(course.cover_image_url)}" alt="">`:'<span>▤</span>'}</span><span class="gb-card-content"><strong>${esc(course.title)}</strong><small>${esc(course.description||'Structured online course with guided lessons and assignments.')}</small><em>${Number(course.moduleCount)||0} modules · ${Number(course.lessonCount)||0} lessons${course.duration?' · '+esc(course.duration):''}</em></span><span class="gb-card-arrow">↗</span></button>`;
 }
 function portalCourseDetail(){
-  const course=(state.academyPublicCourses||[]).find(x=>String(x.id)===String(state.portalSelection.courseId));
+  const courseId=String(state.portalSelection.courseId||'');
+  const course=(state.academyPublicCourses||[]).find(x=>String(x.id)===courseId)||(state.studentAcademyData?.courses||[]).find(x=>String(x.id)===courseId);
   if(!course)return portalAcademy();
   const enrolled=(state.studentAcademyData?.courses||[]).find(x=>String(x.id)===String(course.id));
   const action=enrolled?`<button class="gb-btn gb-btn-gold" onclick="studentAccountOpenCourse('${escAttr(course.id)}')">Continue learning →</button>`:(studentAuth.token&&!state.studentAcademyData)?`<button class="gb-btn gb-btn-outline" onclick="openStudentAccount()">Check my enrolment →</button>`:course.enrollment_mode==='open'?`<button class="gb-btn gb-btn-gold" onclick="portalCourseStartEnrol('${escAttr(course.id)}')">${studentAuth.token?'Enrol in this course':'Sign in to enrol'} →</button>`:`<span class="gb-programme-note">Administrator-assigned enrolment. Contact Gifted Brainz for access.</span>`;

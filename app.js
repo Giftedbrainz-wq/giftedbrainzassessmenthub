@@ -374,7 +374,11 @@ function portalExamCard(exam){const subjects=(exam.subjects||[]).filter(x=>(x.qu
 function portalProgrammeCard(programme){return `<button class="gb-portal-card gb-programme-card" onclick="portalGo('programme',{programmeId:'${escAttr(programme.id)}'})"><span class="gb-programme-image">${programme.imageUrl?`<img src="${escAttr(programme.imageUrl)}" alt="">`:'<span>✧</span>'}</span><span class="gb-card-content"><strong>${esc(programme.name)}</strong><small>${esc(programme.description||'Explore this learning programme.')}</small><em>${esc(programme.duration||'Structured learning programme')}</em></span><span class="gb-card-arrow">↗</span></button>`;}
 function portalHome(){
   if(window.gb60RenderPublicHome){window.gb60RenderPublicHome();return '';}
-  return '<main class="gb63-loader-screen"><section class="gb63-loader-card"><div class="gb63-loader-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div><span class="gb63-loader-brand">GIFTED BRAINZ</span><h1 class="gb63-loader-title">Opening the academy homepage…</h1><div class="gb63-loader-progress"><i></i></div></section></main>';
+  // The public homepage bundle is loaded before app.js. If its renderer is
+  // absent here, this is a failed asset/startup condition, not an operation
+  // that can finish by waiting. Show a useful recovery action instead of an
+  // indefinite animated loading screen.
+  return '<main class="gb63-loader-screen"><section class="gb63-loader-card"><div class="gb63-loader-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div><span class="gb63-loader-brand">GIFTED BRAINZ</span><h1 class="gb63-loader-title">The academy homepage could not be opened.</h1><p class="gb63-loader-subtitle">Please refresh the page to try again.</p><button class="startup-retry" type="button" onclick="window.location.reload()">Try again</button></section></main>';
 }
 function portalPage(){switch(state.portalPage){case'assessments':return portalAssessments();case'exam':return portalExamDetail();case'subject':return portalSubjectDetail();case'academy':return portalAcademy();case'programme':return portalProgrammeDetail();case'course':return portalCourseDetail();default:return portalHome();}}
 // ------------------------- Academy LMS: public courses and student learning space -------------------------

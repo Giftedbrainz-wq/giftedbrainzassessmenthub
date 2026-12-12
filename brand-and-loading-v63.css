@@ -1,0 +1,166 @@
+/* Gifted Brainz v63 — single central loader, polished email auth and consistent blue SVG icon finish. */
+
+/* Page-level loading: one full-screen surface, one status message, one progress bar. */
+.gb62-operation-indicator{display:none!important}
+.gb62-operation-spinner,.gb62-boot-spinner{display:none!important}
+.gb63-loader-overlay,.gb63-loader-screen{
+  position:fixed;z-index:50000;inset:0;width:100%;min-height:100svh;
+  display:grid;place-items:center;padding:26px 18px;
+  background:#f3f7fc;
+  color:#173654;font-family:"Plus Jakarta Sans",Arial,sans-serif;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .18s ease,visibility .18s;
+}
+.gb63-loader-overlay.is-visible{opacity:1;visibility:visible;pointer-events:auto}
+.gb63-loader-screen{position:relative;opacity:1;visibility:visible;pointer-events:auto}
+.gb63-loader-card{
+  width:min(600px,100%);min-height:360px;padding:43px 42px 35px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;
+  border:1px solid #e1eaf4;border-radius:22px;background:#fff;
+  box-shadow:0 22px 75px rgba(12,48,87,.09);text-align:center;
+}
+.gb63-loader-emblem{
+  position:relative;width:91px;height:91px;margin:0 auto 2px;
+  display:grid;place-items:center;border-radius:50%;
+  background:linear-gradient(145deg,#f8fbff,#eaf2fa);
+}
+.gb63-loader-emblem:before{
+  content:"";position:absolute;inset:-5px;border:2px solid transparent;
+  border-top-color:#1767ad;border-right-color:#d5aa45;border-bottom-color:#d9e6f3;
+  border-radius:50%;animation:gb63-logo-orbit 2.2s linear infinite;
+}
+.gb63-loader-emblem:after{
+  content:"";position:absolute;inset:4px;border:1px solid #dbe7f3;border-radius:50%;
+}
+.gb63-loader-emblem img{position:relative;z-index:1;width:57px;height:57px;object-fit:contain}
+.gb63-loader-brand{
+  margin-top:3px;color:#a27b2b;font-size:9px;font-weight:900;letter-spacing:.2em;
+}
+.gb63-loader-title{
+  max-width:100%;margin:2px 0 0;color:#0b2d5c;
+  font-size:clamp(21px,3vw,28px);font-weight:850;line-height:1.2;letter-spacing:-.035em;
+}
+.gb63-loader-subtitle{
+  max-width:430px;min-height:18px;margin:0;color:#74879c;
+  font-size:10px;line-height:1.65;
+}
+.gb63-loader-progress{
+  position:relative;width:min(390px,100%);height:5px;margin:11px 0 2px;
+  overflow:hidden;border-radius:99px;background:#e8eef5;
+}
+.gb63-loader-progress i{
+  position:absolute;top:0;bottom:0;left:-40%;width:38%;border-radius:99px;
+  background:linear-gradient(90deg,#1767ad 0%,#5ca4da 72%,#d5aa45 100%);
+  animation:gb63-progress-sweep 1.55s cubic-bezier(.5,0,.35,1) infinite;
+}
+.gb63-loader-caption{
+  min-height:14px;margin:0;color:#9aa6b4;font-size:8px;letter-spacing:.015em;
+}
+.gb63-inline-spinner{
+  display:inline-block;vertical-align:middle;flex:none;width:14px;height:14px;margin-left:9px;
+  border:2px solid currentColor;border-right-color:transparent;border-radius:50%;
+  opacity:.82;animation:gb63-inline-spin .72s linear infinite;
+}
+button[aria-busy="true"]{cursor:progress!important}
+@keyframes gb63-logo-orbit{to{transform:rotate(360deg)}}
+@keyframes gb63-progress-sweep{0%{transform:translateX(0)}100%{transform:translateX(390%)}}
+@keyframes gb63-inline-spin{to{transform:rotate(360deg)}}
+
+/* Consistent SVG line icons in tabs, button labels and empty states. */
+.gb63-svg-icon{display:inline-block;flex:none;vertical-align:middle}
+.gb63-icon-prefix{display:inline-flex;align-items:center;justify-content:center;margin-right:.42em;vertical-align:-.16em;color:currentColor;line-height:0}
+.gb63-icon-prefix .gb62-svg-icon{width:1.05em;height:1.05em;min-width:14px;min-height:14px}
+.gb63-admin-tab-icon{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-right:6px;vertical-align:middle;color:#1767ad;line-height:0}
+.gb63-admin-tab-icon .gb62-svg-icon{width:16px;height:16px}
+.gb63-empty-illustration{width:60px;height:60px;display:grid;place-items:center;margin:0 auto 15px;border-radius:16px;background:#eaf3fc;color:#1767ad}
+.gb63-empty-illustration .gb62-svg-icon{width:31px;height:31px}
+.gb-academy-empty-workspace .gb63-empty-illustration{width:62px;height:62px;border-radius:17px}
+.gb61-welcome-decoration>span .gb62-svg-icon{width:23px;height:23px}
+.gb61-course-placeholder .gb62-svg-icon{width:23px;height:23px}
+.gb61-chart-empty>span .gb62-svg-icon{width:20px;height:20px}
+.gb63-loading-reserved{display:none!important}
+
+/* Initial HTML fallback shares the same single loader treatment. */
+.gb63-initial-fallback{min-height:100svh;display:grid;place-items:center;background:#f3f7fc}
+
+/* Student sign-in tabs and email verification controls. */
+.gb63-login-card{max-width:470px}
+.gb63-auth-tabs{
+  width:100%;margin:5px 0 20px;padding:4px;display:grid;grid-template-columns:1fr 1fr;gap:4px;
+  border:1px solid #e3eaf2;border-radius:10px;background:#f4f7fb;
+}
+.gb63-auth-tabs button{
+  min-height:39px;padding:0 10px;border:0;border-radius:7px;background:transparent;
+  color:#657b92;font:800 10px "Plus Jakarta Sans",Arial,sans-serif;cursor:pointer;
+  transition:background .16s,color .16s,box-shadow .16s;
+}
+.gb63-auth-tabs button.active{
+  background:#fff;color:#0b3d70;box-shadow:0 2px 8px rgba(16,47,83,.09);
+}
+.gb63-auth-pane{width:100%;display:flex;flex-direction:column;align-items:stretch;text-align:left}
+.gb63-auth-intro{
+  margin:0 0 18px;color:#74869a;font-size:10px;line-height:1.65;text-align:center;
+}
+.gb63-auth-divider{
+  display:flex;align-items:center;gap:10px;margin:17px 0;color:#98a5b4;
+  font-size:8px;font-weight:850;letter-spacing:.11em;white-space:nowrap;
+}
+.gb63-auth-divider:before,.gb63-auth-divider:after{content:"";height:1px;flex:1;background:#e5ebf2}
+.gb63-field-label{margin:10px 0 6px;color:#465f7b;font-size:9px;font-weight:850}
+.gb63-auth-input{
+  width:100%;min-height:45px;padding:0 13px;border:1px solid #dce5ef;border-radius:9px;
+  outline:none;background:#fbfcfe;color:#203e60;font:500 11px "Plus Jakarta Sans",Arial,sans-serif;
+  transition:border-color .15s,box-shadow .15s,background .15s;
+}
+.gb63-auth-input:focus{border-color:#438bc4;box-shadow:0 0 0 3px rgba(35,118,184,.11);background:#fff}
+.gb63-auth-input::placeholder{color:#a0adba}
+.gb63-auth-primary{
+  width:100%;min-height:46px;margin-top:18px;padding:0 14px;border:1px solid #1767ad;border-radius:9px;
+  background:#1767ad;color:#fff;font:850 11px "Plus Jakarta Sans",Arial,sans-serif;cursor:pointer;
+  box-shadow:0 7px 16px rgba(23,103,173,.12);transition:background .15s,transform .15s;
+}
+.gb63-auth-primary:hover{background:#0d5594;transform:translateY(-1px)}
+.gb63-auth-primary:disabled,.gb63-auth-secondary:disabled{cursor:wait;opacity:.7;transform:none}
+.gb63-auth-secondary{
+  width:100%;min-height:39px;margin-top:9px;padding:0 12px;border:1px solid #d9e5f0;border-radius:8px;
+  background:#fff;color:#245783;font:800 10px "Plus Jakarta Sans",Arial,sans-serif;cursor:pointer;
+}
+.gb63-auth-text{
+  align-self:center;margin-top:13px;padding:5px;border:0;background:transparent;
+  color:#327bb5;font:800 9px "Plus Jakarta Sans",Arial,sans-serif;cursor:pointer;
+}
+.gb63-auth-footnote{margin:12px 0 0;color:#8997a7;font-size:8px;line-height:1.65;text-align:center}
+.gb63-verification-input{text-align:center;letter-spacing:.42em;font-size:20px;font-weight:850}
+.gb63-login-notice{
+  width:100%;margin:0 0 12px;padding:10px 12px;border:1px solid #d8e8f5;border-radius:9px;
+  background:#f0f7fc;color:#285d87;font-size:9px;line-height:1.6;text-align:left;
+}
+.gb63-login-card .gb60-login-error{margin-bottom:12px}
+
+/* One-light-mode brand consistency for login and all pages. */
+html[data-gb-theme="dark"]{color-scheme:light!important}
+html[data-gb-theme="dark"] body{background:#f3f7fc!important;color:#173654!important}
+html[data-gb-theme="dark"] .gb63-loader-overlay,
+html[data-gb-theme="dark"] .gb63-loader-screen{background:rgba(243,247,252,.985)!important}
+html[data-gb-theme="dark"] .gb63-loader-card{background:#fff!important;color:#173654!important}
+html[data-gb-theme="dark"] .gb63-auth-tabs{background:#f4f7fb!important}
+html[data-gb-theme="dark"] .gb63-auth-input{background:#fbfcfe!important;color:#203e60!important}
+html[data-gb-theme="dark"] .gb63-auth-secondary{background:#fff!important;color:#245783!important}
+
+/* The previous floating status and extra standalone boot spinner are intentionally not displayed. */
+.gb63-loading-reserved{display:none!important;}
+.gb62-operation-indicator,.gb62-boot-spinner{display:none!important}
+@media(max-width:560px){
+  .gb63-loader-card{min-height:320px;padding:31px 20px 26px;border-radius:16px}
+  .gb63-loader-emblem{width:78px;height:78px}
+  .gb63-loader-emblem img{width:49px;height:49px}
+  .gb63-loader-title{font-size:21px}
+  .gb63-login-card{padding-left:20px;padding-right:20px}
+}
+@media(prefers-reduced-motion:reduce){
+  .gb63-loader-emblem:before,.gb63-loader-progress i,.gb63-inline-spinner{animation:none!important}
+  .gb63-loader-progress i{left:0;width:100%;opacity:.55}
+}
+
+/* Mainline startup-failure action. */
+.startup-retry{margin-top:12px;min-height:42px;padding:0 20px;border:0;border-radius:10px;background:#0b2d5c;color:#fff;font:800 13px "Plus Jakarta Sans",Arial,sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(11,45,92,.14)}.startup-retry:hover{background:#164f91}.startup-retry:focus-visible{outline:3px solid #d8a52b;outline-offset:3px}

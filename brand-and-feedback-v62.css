@@ -1,0 +1,216 @@
+/* Gifted Brainz v62 — brand-blue design system, homepage hero and universal loading feedback. */
+
+:root{
+  --gb-brand-navy:#0b2d5c;
+  --gb-brand-blue:#1767ad;
+  --gb-brand-blue-2:#287fc4;
+  --gb-brand-blue-soft:#eaf3fc;
+  --gb-brand-blue-pale:#f3f8fd;
+  --gb-brand-gold:#d5aa45;
+  --gb-brand-ink:#173654;
+}
+.gb62-svg-icon{display:inline-block;flex:none;vertical-align:middle;overflow:visible}
+.ic .gb62-svg-icon{width:18px;height:18px}
+.gb62-icon-ready{line-height:0}
+.gb62-operation-indicator{
+  position:fixed;z-index:20000;top:13px;left:50%;transform:translate(-50%,-12px);
+  display:flex;align-items:center;gap:10px;min-height:43px;max-width:min(92vw,390px);
+  padding:8px 14px;border:1px solid #d9e5f1;border-radius:11px;
+  background:rgba(255,255,255,.97);color:#234765;
+  box-shadow:0 10px 35px rgba(9,42,79,.15);backdrop-filter:blur(12px);
+  font:750 10px "Plus Jakarta Sans",Arial,sans-serif;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .18s ease,transform .18s ease,visibility .18s;
+}
+.gb62-operation-indicator.is-visible{
+  opacity:1;visibility:visible;transform:translate(-50%,0);
+}
+.gb62-operation-spinner{
+  display:block;flex:0 0 19px;width:19px;height:19px;border:2px solid #dce9f6;
+  border-top-color:#1767ad;border-right-color:#287fc4;border-radius:50%;
+  animation:gb62-spinner .72s linear infinite;
+}
+.gb62-operation-message{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gb62-operation-track{
+  position:absolute;right:0;bottom:0;left:0;height:2px;overflow:hidden;border-radius:0 0 11px 11px;background:#edf4fa;
+}
+.gb62-operation-track i{
+  display:block;width:35%;height:100%;background:linear-gradient(90deg,#1767ad,#65a8dc,#d5aa45);
+  animation:gb62-progress 1.25s ease-in-out infinite;
+}
+.gb62-inline-spinner{
+  display:inline-block;vertical-align:middle;flex:none;width:13px;height:13px;margin-left:9px;
+  border:2px solid currentColor;border-right-color:transparent;border-radius:50%;
+  opacity:.78;animation:gb62-spinner .7s linear infinite;
+}
+button[aria-busy="true"]{cursor:progress!important}
+.gb62-boot-splash{
+  min-height:100svh;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;padding:28px;background:linear-gradient(145deg,#f7faff,#edf4fb);
+  color:#183d66;text-align:center;font-family:"Plus Jakarta Sans",Arial,sans-serif;
+}
+.gb62-boot-brand{
+  width:82px;height:82px;margin-bottom:5px;display:grid;place-items:center;position:relative;
+}
+.gb62-boot-brand:before,.gb62-boot-brand:after{
+  content:"";position:absolute;inset:0;border:2px solid #d9e8f7;border-top-color:#1767ad;border-radius:50%;
+  animation:gb62-spinner 1.3s linear infinite;
+}
+.gb62-boot-brand:after{inset:8px;border-color:#e7edf5;border-bottom-color:#d5aa45;animation-direction:reverse;animation-duration:1.8s}
+.gb62-boot-brand img{position:relative;z-index:1;width:48px;height:48px;object-fit:contain}
+.gb62-boot-kicker{color:#a27b2b;font-size:9px;font-weight:900;letter-spacing:.17em}
+.gb62-boot-splash h1{margin:0;color:#0b2d5c;font-size:clamp(20px,3vw,27px);font-weight:850;letter-spacing:-.035em}
+.gb62-boot-splash p{margin:0;color:#74879c;font-size:10px}
+.gb62-boot-spinner{width:21px;height:21px;margin:7px 0 2px;border:2px solid #dce9f6;border-top-color:#1767ad;border-radius:50%;animation:gb62-spinner .7s linear infinite}
+.gb62-boot-progress{width:min(220px,70vw);height:4px;overflow:hidden;border-radius:5px;background:#e1eaf4}
+.gb62-boot-progress i{display:block;width:38%;height:100%;border-radius:5px;background:linear-gradient(90deg,#1767ad,#6eafe0,#d5aa45);animation:gb62-progress 1.3s ease-in-out infinite}
+@keyframes gb62-spinner{to{transform:rotate(360deg)}}
+@keyframes gb62-progress{0%{transform:translateX(-110%)}100%{transform:translateX(300%)}}
+
+/* The required public homepage: photographic, rotating, navy-overlay hero with only two destinations. */
+.gb60-public-home{width:100%;min-height:100vh;background:#f6f9fd;color:#173654}
+.gb60-home-nav{
+  min-height:82px;padding:0 clamp(18px,5vw,76px);background:#fff;
+  border-bottom:1px solid #e4ebf3;box-shadow:0 2px 12px rgba(8,39,74,.035);
+}
+.gb60-brand{color:#0b2d5c}
+.gb60-brand strong{color:#0b2d5c;font-weight:900;letter-spacing:.15em}
+.gb60-brand small{color:#71839a}
+.gb60-home-actions{gap:10px}
+.gb60-nav-admin,.gb60-nav-student{min-height:43px;padding:0 18px;border-radius:9px;font-size:10px;font-weight:850}
+.gb60-nav-admin{border:1px solid #cbd9e8;background:#fff;color:#174b7b}
+.gb60-nav-admin:hover{background:#f0f6fc;border-color:#9db9d5}
+.gb60-nav-student{border:1px solid #1767ad;background:#1767ad;color:#fff;box-shadow:0 6px 15px rgba(23,103,173,.16)}
+.gb60-nav-student:hover{background:#0b4f8c;border-color:#0b4f8c}
+.gb60-hero{
+  min-height:min(790px,calc(100svh - 82px));
+  background:#0b2d5c;
+}
+.gb60-hero-slides{background:#0b2d5c}
+.gb60-hero-slide{background-size:cover;background-position:center center;filter:saturate(.9)}
+.gb60-hero-shade{
+  background:
+    linear-gradient(90deg,rgba(5,28,58,.94) 0%,rgba(7,43,82,.84) 46%,rgba(7,43,82,.52) 100%),
+    linear-gradient(0deg,rgba(5,27,55,.35),rgba(8,42,79,.12));
+}
+.gb60-eyebrow{color:#f0d48d}
+.gb60-hero-content h1{color:#fff;text-shadow:0 2px 22px rgba(0,0,0,.10)}
+.gb60-hero-content h1 em{color:#e8bd55}
+.gb60-hero-content>p{color:rgba(244,248,253,.91)}
+.gb60-student-entry{background:#1767ad;border-color:#3b8bc8;color:#fff}
+.gb60-student-entry:hover{background:#0b5596;border-color:#69a8d5}
+.gb60-student-entry .gb60-entry-icon{background:rgba(255,255,255,.16)}
+.gb60-admin-entry{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.66);color:#fff}
+.gb60-admin-entry:hover{background:rgba(255,255,255,.17)}
+.gb60-entry-actions strong{color:inherit}
+.gb60-entry-actions small{color:inherit;opacity:.8}
+.gb60-entry-icon .gb62-svg-icon{width:21px;height:21px}
+.gb60-home-footer{border-top:1px solid #e4ebf3;color:#71839a}
+.gb60-home-footer span:first-child{color:#0b2d5c}
+
+/* Student workspace: strong Gifted Brainz blue identity, balanced with clean white panels. */
+.gb-portal.gb61-student-shell{
+  background:#f3f7fc;color:#173654;
+  grid-template-columns:260px minmax(0,1fr);
+}
+.gb61-main-column{background:#f3f7fc}
+.gb61-sidebar{
+  width:260px;background:linear-gradient(180deg,#0b2d5c 0%,#0c376e 58%,#0a2c58 100%);
+  border-right:1px solid #0a2850;box-shadow:4px 0 22px rgba(6,32,65,.08);
+}
+.gb61-sidebar-brand{border-bottom:1px solid rgba(255,255,255,.13);color:#fff}
+.gb61-sidebar-brand strong{color:#fff;letter-spacing:.13em}
+.gb61-sidebar-brand small{color:#a9c4e1}
+.gb61-sidebar-profile{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.12)}
+.gb61-sidebar-profile strong{color:#fff}
+.gb61-sidebar-profile small{color:#bfd1e5}
+.gb61-avatar{background:linear-gradient(145deg,#e8f2fc,#bcd5ef);color:#0b4a85}
+.gb61-profile-dot{background:#52d39a;box-shadow:0 0 0 3px rgba(82,211,154,.17)}
+.gb61-nav-label{color:#86a8cb}
+.gb61-nav-item{color:#d2e1f1}
+.gb61-nav-item:hover{background:rgba(255,255,255,.09);color:#fff}
+.gb61-nav-item.active{background:#1767ad;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)}
+.gb61-nav-item.active:before{background:#e8bd55}
+.gb61-nav-icon{background:rgba(255,255,255,.09);color:#c6dcf2}
+.gb61-nav-item.active .gb61-nav-icon{background:rgba(255,255,255,.16);color:#fff}
+.gb61-nav-item>i{background:#e8bd55}
+.gb61-sidebar-bottom{border-top-color:rgba(255,255,255,.14)}
+.gb61-sidebar-motto>span{background:rgba(232,189,85,.16);color:#f1cf7d}
+.gb61-sidebar-motto strong{color:#f5f8fd}
+.gb61-sidebar-motto small{color:#abc2dc}
+.gb61-sidebar-signout{border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#d8e6f4}
+.gb61-sidebar-signout:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.32);color:#fff}
+.gb61-topbar{border-bottom-color:#e0eaf5;background:rgba(255,255,255,.97)}
+.gb61-topbar-title h1{color:#0b2d5c}
+.gb61-topbar-account .gb61-avatar{background:#e5f0fb;color:#15578e}
+.gb61-signout{border-color:#d7e3ef;color:#23577f}
+.gb61-signout:hover{background:#eff6fc;border-color:#a8c3dc;color:#0b4f8c}
+.gb-portal-main.gb61-content{background:#f3f7fc}
+.gb61-dashboard-welcome{
+  border-color:#dce8f5;
+  background:linear-gradient(112deg,#fff 0%,#fff 62%,#edf5fd 100%);
+  box-shadow:0 5px 18px rgba(11,55,101,.045);
+}
+.gb61-dashboard-welcome h2{color:#0b2d5c}
+.gb61-kicker{color:#1767ad}
+.gb61-stat-card{border-color:#dfe9f3;box-shadow:0 4px 15px rgba(10,47,88,.035)}
+.gb61-stat-icon.blue{background:#e4f0fb;color:#1767ad}
+.gb61-stat-icon.green{background:#e8f5ef;color:#2e946a}
+.gb61-stat-icon.gold{background:#fff5df;color:#a97d28}
+.gb61-stat-icon.violet{background:#edf0fb;color:#6675ad}
+.gb61-stat-card strong{color:#0b3a6c}
+.gb61-quick-card{border-color:#dfe9f3;color:#173c62}
+.gb61-quick-card:hover{border-color:#a9c5df;box-shadow:0 10px 24px rgba(13,67,117,.085)}
+.gb61-quick-card strong{color:#194a78}
+.gb61-quick-card>b{color:#1767ad}
+.gb61-quick-icon.blue{background:#e4f0fb;color:#1767ad}
+.gb61-quick-icon.teal{background:#e7f4f8;color:#267c9a}
+.gb61-quick-icon.amber{background:#fff5e4;color:#a77b29}
+.gb61-quick-icon.violet{background:#edf0fb;color:#6477b3}
+.gb61-panel{border-color:#dfe8f1;box-shadow:0 4px 16px rgba(10,47,88,.03)}
+.gb61-panel-heading h2,.gb61-section-heading h2{color:#153e68}
+.gb61-text-link{color:#1767ad}
+.gb61-chart-track span{background:linear-gradient(180deg,#54a1dd,#1767ad)}
+.gb61-chart-grid span:after{border-color:#e3ebf4}
+.gb61-chart-caption i{background:#1767ad}
+.gb61-chart-empty span{background:#eaf3fc;color:#1767ad}
+.gb61-loading-emblem:before{border-color:#d8e6f5;border-top-color:#1767ad}
+.gb61-loading-emblem:after{border-color:#e8edf5;border-bottom-color:#d5aa45}
+.gb61-loading-brand{color:#1767ad}
+.gb61-loading-card h1{color:#0b2d5c}
+.gb61-loading-progress span{background:linear-gradient(90deg,#1767ad,#58a0d7,#d5aa45)}
+.gb61-loading-caption i{background:#1767ad;box-shadow:0 0 0 3px #e7f1fb}
+.gb61-skeleton-stats span,.gb61-skeleton-content span{background:linear-gradient(100deg,#f1f5fa 25%,#e4edf7 42%,#f1f5fa 60%)}
+.gb61-student-shell .gb-student-workspace-heading h1{color:#0b2d5c}
+.gb61-student-shell .gb-student-section-head h2{color:#174a78}
+.gb61-student-shell .gb-student-resource-icon{background:#e9f2fb;color:#1767ad}
+.gb61-student-shell .gb-student-resource-card h2{color:#174a78}
+.gb61-student-shell .gb-student-profile-avatar{background:#0b2d5c;color:#f1d58f}
+
+/* Administrator navigation icons use the same line-icon family and brand-blue interaction colour. */
+.app-shell .sidebar .ic{color:#b8d6f2}
+.app-shell .sidebar .nav button.active .ic{color:#fff}
+.app-shell .sidebar .nav button:hover .ic{color:#fff}
+.app-shell .sidebar .nav button.active{background:#1767ad}
+.app-shell .sidebar .nav button.active:before{background:#e8bd55}
+.app-shell .sidebar .nav button .gb62-svg-icon{width:18px;height:18px}
+
+/* Google login and public pages retain the same single light brand palette. */
+html[data-gb-theme="light"] body{background:#f3f7fc}
+.gb60-admin-login .gb60-login-nav .gb60-brand strong{color:#0b2d5c}
+.gb60-admin-login .login-card h1{color:#0b2d5c}
+
+/* Mobile alignment */
+@media(max-width:760px){
+  .gb-portal.gb61-student-shell{display:block}
+  .gb61-sidebar{width:100%;background:linear-gradient(90deg,#0b2d5c,#10447e);border-bottom-color:#09264c}
+  .gb61-sidebar-brand{border-bottom-color:rgba(255,255,255,.12)}
+  .gb61-sidebar-nav{scrollbar-color:#52779e transparent}
+  .gb61-topbar{background:#fff}
+  .gb60-home-nav{min-height:70px}
+  .gb60-hero{min-height:calc(100svh - 70px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .gb62-operation-spinner,.gb62-operation-track i,.gb62-inline-spinner,
+  .gb62-boot-brand:before,.gb62-boot-brand:after,.gb62-boot-spinner,.gb62-boot-progress i{animation:none!important}
+}

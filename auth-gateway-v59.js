@@ -1,0 +1,197 @@
+/* Gifted Brainz v59.1.0 — branded learner gateway and email registration. */
+var gb59AuthMode='signin';
+function gb59SetAuthMode(mode){
+  if(state.authBusy)return;
+  gb59AuthMode=mode==='signup'?'signup':'signin';
+  state.studentPortalError='';
+  renderStudentAccountPage();
+}
+function gb59LoginMarkup(){
+  var mode=gb59AuthMode||'signin';
+  var errorHtml=state.studentPortalError?'<div class="gb60-login-error" role="alert">'+esc(state.studentPortalError)+'</div>':'';
+  var tabs='<div class="gb63-auth-tabs" role="tablist" aria-label="Student account access">'+
+    '<button type="button" role="tab" aria-selected="'+(mode==='signin'?'true':'false')+'" class="'+(mode==='signin'?'active':'')+'" onclick="gb59SetAuthMode(\'signin\')">Sign In</button>'+
+    '<button type="button" role="tab" aria-selected="'+(mode==='signup'?'true':'false')+'" class="'+(mode==='signup'?'active':'')+'" onclick="gb59SetAuthMode(\'signup\')">Create Account</button></div>';
+  var form='';
+  if(mode==='signin'){
+    form='<div class="gb63-auth-pane">'+
+      '<p class="gb63-auth-intro">Sign in with your Google account or registered email address.</p>'+
+      '<div id="gbGoogleButton" class="gb59-google-button gb60-google-button"></div>'+
+      '<p id="gbGoogleStatus" class="gb59-google-status" aria-live="polite">Connecting to Google sign-in…</p>'+
+      '<div class="gb63-auth-divider"><span>OR SIGN IN WITH EMAIL</span></div>'+
+      '<label class="gb63-field-label" for="gbStudentEmail">Email address</label>'+
+      '<input class="gb63-auth-input" id="gbStudentEmail" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com">'+
+      '<label class="gb63-field-label" for="gbStudentPassword">Password</label>'+
+      '<input class="gb63-auth-input" id="gbStudentPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="Enter your password" onkeydown="if(event.key===\'Enter\')studentAccountLoginSubmit()">'+
+      '<button type="button" class="gb63-auth-primary" onclick="studentAccountLoginSubmit()" '+(state.authBusy?'disabled':'')+'>'+(state.authBusy?'Signing in…':'Sign in with email')+'</button>'+
+      '</div>';
+  }else{
+    form='<div class="gb63-auth-pane">'+
+      '<p class="gb63-auth-intro">Create your Gifted Brainz student account with your name, email address and password.</p>'+
+      '<label class="gb63-field-label" for="gbStudentFullName">Full name</label>'+
+      '<input class="gb63-auth-input" id="gbStudentFullName" type="text" autocomplete="name" maxlength="160" placeholder="Enter your full name">'+
+      '<label class="gb63-field-label" for="gbStudentEmail">Email address</label>'+
+      '<input class="gb63-auth-input" id="gbStudentEmail" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com">'+
+      '<label class="gb63-field-label" for="gbStudentPassword">Create password</label>'+
+      '<input class="gb63-auth-input" id="gbStudentPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters">'+
+      '<label class="gb63-field-label" for="gbStudentConfirmPassword">Confirm password</label>'+
+      '<input class="gb63-auth-input" id="gbStudentConfirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Enter your password again" onkeydown="if(event.key===\'Enter\')studentAccountRegisterSubmit()">'+
+      '<button type="button" class="gb63-auth-primary" onclick="studentAccountRegisterSubmit()" '+(state.authBusy?'disabled':'')+'>'+(state.authBusy?'Creating account…':'Create account')+'</button>'+
+      '<p class="gb63-auth-footnote">Your account is ready immediately after creation. No verification code or confirmation email is required.</p>'+
+      '</div>';
+  }
+  return '<main class="gb60-student-login">'+
+    '<header class="gb60-login-nav">'+
+      '<a class="gb60-brand" href="'+location.pathname+'"><img src="assets/logo-full.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>ASSESSMENT HUB · EXAMINATION &amp; ACADEMY</small></span></a>'+
+    '</header>'+
+    '<section class="gb60-login-main"><div class="gb60-login-card gb63-login-card">'+
+      '<div class="gb60-login-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div>'+
+      '<span class="gb60-login-kicker">STUDENT PORTAL</span>'+
+      '<h1>Student Login</h1>'+
+      tabs+errorHtml+form+
+      '<a class="gb60-back-home" href="'+location.pathname+'">← Back to homepage</a>'+
+    '</div></section>'+
+    '<footer class="gb60-login-footer">Gifted Brainz Assessment Examination Academy</footer>'+
+  '</main>';
+}
+function gb59CreateGoogleNonce() {
+  var bytes = crypto.getRandomValues(new Uint8Array(24));
+  return Array.from(bytes, function (byte) { return byte.toString(16).padStart(2, '0'); }).join('');
+}
+function gb59PrepareGoogleSignIn() {
+  if (!state.googleAuthConfigLoaded && !state.googleAuthConfigLoading) {
+    state.googleAuthConfigLoading = true;
+    api('public-auth-config').then(function (config) {
+      if (config.authConfigApiVersion !== 'v59.2.0') {
+        throw new Error('Google sign-in is temporarily unavailable. Please contact the administrator.');
+      }
+      state.googleClientId = String(config.googleClientId || '');
+      state.googleAuthConfigError = state.googleClientId
+        ? ''
+        : 'Google sign-in is temporarily unavailable. Please contact the administrator.';
+    }).catch(function (error) {
+      state.googleClientId = '';
+      state.googleAuthConfigError = 'Google sign-in is temporarily unavailable. Please contact the administrator.';
+    }).finally(function () {
+      state.googleAuthConfigLoaded = true;
+      state.googleAuthConfigLoading = false;
+      gb59MountGoogleButton();
+    });
+    return;
+  }
+  gb59MountGoogleButton();
+}
+function gb59MountGoogleButton() {
+  var host = document.getElementById('gbGoogleButton');
+  var status = document.getElementById('gbGoogleStatus');
+  if (!host) return;
+  if (!state.googleAuthConfigLoaded) {
+    if (status) status.textContent = 'Connecting to Google sign-in…';
+    gb59PrepareGoogleSignIn();
+    return;
+  }
+  if (!state.googleClientId) {
+    if (status) status.textContent = state.googleAuthConfigError || 'Google sign-in is not available yet. Please contact the administrator.';
+    return;
+  }
+  if (!window.google || !window.google.accounts || !window.google.accounts.id) {
+    if (status) status.textContent = 'Loading secure Google sign-in…';
+    window.setTimeout(gb59MountGoogleButton, 450);
+    return;
+  }
+  if (!state.googleNonce) state.googleNonce = gb59CreateGoogleNonce();
+  if (state.googleInitializedNonce !== state.googleNonce) {
+    window.google.accounts.id.initialize({
+      client_id: state.googleClientId,
+      nonce: state.googleNonce,
+      callback: handleGoogleCredential,
+      context: 'signin',
+      ux_mode: 'popup',
+      auto_select: false
+    });
+    state.googleInitializedNonce = state.googleNonce;
+  }
+  host.innerHTML = '';
+  window.google.accounts.id.renderButton(host, {
+    type: 'standard', theme: 'outline', size: 'large', text: 'continue_with',
+    shape: 'rectangular', logo_alignment: 'left',
+    width: Math.max(220, Math.min(360, host.clientWidth || 320))
+  });
+  if (status) status.textContent = 'Use your Google account to continue.';
+}
+async function handleGoogleCredential(response) {
+  if (state.authBusy) return;
+  var credential = String(response && response.credential || '');
+  var nonce = state.googleNonce;
+  if (!credential || !nonce) {
+    state.studentPortalError = 'Google did not return a sign-in credential. Please try again.';
+    render();
+    return;
+  }
+  state.authBusy = true;
+  state.studentPortalError = '';
+  renderStudentAccountPage();
+  try {
+    var result = await api('student-google-login', { method: 'POST', body: { credential: credential, nonce: nonce } });
+    studentAuth.token = result.token;
+    storage.set('gb_student_token', studentAuth.token);
+    state.studentAccount = result.student;
+    state.studentAccountData = null;
+    state.studentPortalError = '';
+    state.authBusy = false;
+    state.googleNonce = '';
+    state.googleInitializedNonce = '';
+    if (gbHasPendingProtectedRoute()) { location.reload(); return; }
+    state.studentPortalPage = 'loading';
+    render();
+    await loadStudentAccountDashboard();
+  } catch (error) {
+    state.authBusy = false;
+    state.googleNonce = '';
+    state.googleInitializedNonce = '';
+    state.studentPortalError = error.message || 'Google sign-in failed. Please try again.';
+    state.studentPortalPage = 'login';
+    render();
+  }
+}
+function gbHasPendingProtectedRoute() {
+  var params = new URLSearchParams(location.search);
+  return ['quiz','result','resultToken','library','pool','launch','challenge','challengeResult','biltz','biltzQuiz','boost'].some(function (key) { return params.has(key); });
+}
+function gb59RecentAssessmentsKey() {
+  var student = state.studentAccount || state.studentAccountData && state.studentAccountData.student || {};
+  var identity = String(student.id || student.email || 'signed-out').toLowerCase();
+  return 'gb_recent_assessments:' + identity;
+}
+function gb59RecordRecentAssessment(slug) {
+  var quiz = (state.portalQuizzes || []).find(function (item) { return String(item.slug) === String(slug); });
+  var key = gb59RecentAssessmentsKey();
+  var previous = [];
+  try { previous = JSON.parse(storage.get(key) || '[]'); } catch (error) { previous = []; }
+  var record = { slug: String(slug || ''), title: String(quiz && quiz.title || 'Assessment'), accessedAt: new Date().toISOString() };
+  var next = [record].concat(Array.isArray(previous) ? previous.filter(function (item) { return item && item.slug !== record.slug; }) : []).slice(0, 8);
+  storage.set(key, JSON.stringify(next));
+}
+function gb59StudentDashboardDiscoveryBlocks() {
+  var published = (state.portalQuizzes || []).filter(function (item) { return item.status === 'published'; });
+  var records = [];
+  try { records = JSON.parse(storage.get(gb59RecentAssessmentsKey()) || '[]'); } catch (error) { records = []; }
+  var bySlug = new Map(published.map(function (item) { return [String(item.slug), item]; }));
+  var recent = (Array.isArray(records) ? records : []).map(function (item) { return bySlug.get(String(item && item.slug || '')); }).filter(Boolean).slice(0, 4);
+  var card = function (quiz, label) {
+    return '<article class="gb59-discovery-card"><div class="gb59-discovery-card-top"><span>▤</span><em>' + esc(label) + '</em></div>' +
+      '<strong>' + esc(quiz.title) + '</strong><p>' + esc(quiz.description || 'Published assessment') + '</p>' +
+      '<small>' + (Number(quiz.duration) || 0) + ' minutes · Pass mark ' + (Number(quiz.pass_mark) || 0) + '%</small>' +
+      '<button class="gb-btn gb-btn-navy" onclick="studentAccountOpenAssessment(&quot;' + escAttr(quiz.slug) + '&quot;)">Open assessment →</button></article>';
+  };
+  return '<section class="gb59-dashboard-shortcuts">' +
+    '<button class="gb59-shortcut gb59-shortcut-assessment" onclick="portalGo(&#39;assessments&#39;)"><span>▤</span><div><strong>Assessment Centre</strong><small>Explore JAMB, WAEC, NECO and other published examinations.</small></div><b>→</b></button>' +
+    '<button class="gb59-shortcut gb59-shortcut-academy" onclick="portalGo(&#39;academy&#39;)"><span>⌂</span><div><strong>Gifted Brainz Academy</strong><small>Browse programmes, courses and guided learning.</small></div><b>→</b></button>' +
+    '</section>' +
+    '<section class="gb59-discovery-section"><div class="gb59-discovery-heading"><div><span class="gb-portal-kicker">PICK UP WHERE YOU LEFT OFF</span><h2>Recently accessed assessments</h2></div></div>' +
+      (recent.length ? '<div class="gb59-discovery-grid">' + recent.map(function (quiz) { return card(quiz, 'RECENTLY OPENED'); }).join('') + '</div>' : '<div class="gb59-discovery-empty">Assessments you open will appear here for quick access.</div>') +
+    '</section>' +
+    '<section class="gb59-discovery-section"><div class="gb59-discovery-heading"><div><span class="gb-portal-kicker">FRESH FROM GIFTED BRAINZ</span><h2>Recently published assessments</h2></div><button class="gb-text-link" onclick="portalGo(&#39;assessments&#39;)">Browse all examinations →</button></div>' +
+      (published.length ? '<div class="gb59-discovery-grid">' + published.slice(0, 4).map(function (quiz) { return card(quiz, 'PUBLISHED'); }).join('') + '</div>' : '<div class="gb59-discovery-empty">New assessments will appear here when they are published.</div>') +
+    '</section>';
+}

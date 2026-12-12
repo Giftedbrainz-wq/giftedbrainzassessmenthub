@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const html = read('./index.html');
+const app = read('./app.js');
+const auth = read('./auth-gateway-v59.js');
+assert.match(html, /Please contact the administrator for assistance/);
+assert.doesNotMatch(html, /EdgeOne deployment|check the EdgeOne|deployment settings/i);
+assert.match(html, /window\.location\.reload\(\)/);
+assert.match(html, /20000/);
+for (const id of ['gbAppScript','gbAuthGatewayScript','gbPublicHomeScript','gbGlobalFeedbackScript','gbStudentWorkspaceScript']) assert.ok(html.includes(id));
+assert.match(app, /GB_STUDENT_SUPPORT_MESSAGE/);
+assert.match(app, /function gbStudentSafeError/);
+assert.match(app, /throw gbStudentSafeError\(e\)/);
+assert.match(app, /throw gbStudentSafeError\(lastError\)/);
+assert.match(app, /function gbStudentSafeToastText/);
+assert.match(auth, /Google sign-in is temporarily unavailable\. Please contact the administrator\./);
+console.log('Student-facing error regression checks passed.');

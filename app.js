@@ -335,7 +335,7 @@ function login(){
   '<section class="login-wrap"><div class="login-card"><img src="assets/icon.png" alt="Gifted Brainz"><div class="eyebrow">Gifted Brainz Assessment Hub</div><h1>Administrator Login</h1><p>Sign in to manage examinations, question banks, learning resources and student performance.</p>'+
   (state.authError?'<div class="error-banner" role="alert"><strong>Dashboard could not load</strong><span>'+esc(state.authError)+'</span>'+(auth.token?'<button class="mini" onclick="retryAdminLoad()">Retry dashboard</button>':'')+'</div>':'')+
   '<div class="health-banner '+(h&&h.databaseOk&&h.aiConfigured?'ok':'')+'"><strong>Server check</strong><span>'+esc(healthText)+'</span>'+(!state.healthChecked||state.healthLoading?'':'<button class="mini" onclick="checkHealth(true)">Refresh</button>')+'</div>'+
-  '<div class="field"><label>Administrator password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter administrator password" onkeydown="if(event.key===\\'Enter\\')loginAdmin()"></div>'+
+  '<div class="field"><label>Administrator password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter administrator password" onkeydown="if(event.key==&quot;Enter&quot;)loginAdmin()"></div>'+
   '<button class="btn btn-primary wide" onclick="loginAdmin()">Sign in securely</button>'+
   (auth.token?'<button class="btn btn-ghost wide" style="margin-top:8px" onclick="retryAdminLoad()">Retry dashboard</button>':'')+
   '<a class="gb-admin-back-link" href="'+esc(location.pathname)+'">← Back to homepage</a></div></section></main>';

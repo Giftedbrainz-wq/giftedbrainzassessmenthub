@@ -3061,6 +3061,50 @@ async function handler(context) {
       return json({ student: { id: student.id, studentCode: student.student_code, fullName: student.full_name, email: student.email, phone: student.phone }, groups, assessments: cards, recentResults });
     }
 
+    if (action === 'student-results' && request.method === 'GET') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return bad('Your student session has expired. Please sign in again.', 401);
+
+      const rawOffset = cleanText(url.searchParams.get('offset') || '0');
+      const rawLimit = cleanText(url.searchParams.get('limit') || '20');
+      if (!/^\d+$/.test(rawOffset) || !/^\d+$/.test(rawLimit)) return bad('Choose a valid results page.');
+      const offset = Number(rawOffset);
+      const limit = Number(rawLimit);
+      if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1000000 || !Number.isInteger(limit) || limit < 1 || limit > 50) {
+        return bad('The requested results page is outside the supported range.');
+      }
+
+      const attempts = await sb(context, 'attempts', {
+        query: `select=id,quiz_id,score,total,percent,pass_mark,status,submitted_at,attempt_no,result_token&student_id=eq.${enc(student.id)}&status=eq.submitted&order=submitted_at.desc,id.desc&limit=${limit}&offset=${offset}`
+      });
+      const quizIds = [...new Set((attempts || []).map(row => String(row.quiz_id)))];
+      const quizRows = [];
+      for (let index = 0; index < quizIds.length; index += 100) {
+        const chunk = quizIds.slice(index, index + 100);
+        const rows = await sb(context, 'quizzes', {
+          query: `select=id,title,status,result_released&id=in.(${chunk.map(enc).join(',')})&limit=100`
+        });
+        quizRows.push(...(rows || []));
+      }
+      const quizMap = new Map(quizRows.map(row => [String(row.id), row]));
+      const results = (attempts || []).map(attempt => {
+        const quiz = quizMap.get(String(attempt.quiz_id));
+        const resultAvailable = Boolean(attempt.result_token && quiz?.status === 'published' && quiz?.result_released === true);
+        return {
+          ...attempt,
+          quizTitle: quiz?.title || 'Assessment',
+          resultAvailable,
+          resultToken: resultAvailable ? String(attempt.result_token) : ''
+        };
+      });
+      return json({
+        results,
+        offset,
+        limit,
+        hasMore: results.length === limit
+      });
+    }
+
     // Administrator-only student, cohort and assessment access management.
     if (action.startsWith('admin-student') || action.startsWith('admin-group') || action.startsWith('admin-assessment-access')) {
       if (!(await isAdmin(context, request))) return bad('Administrator authentication required.', 401);

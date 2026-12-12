@@ -383,6 +383,14 @@
     return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading(isLibrary?'ASSESSMENT COLLECTIONS':'TOPIC PRACTICE',title,isLibrary?'Browse CBT collections and open an assessment from a library.':'Choose a question pool to study by topic or practise under timed conditions.')+content+'</section>');
   }
 
+  function openStudentAcademyCatalogue(){
+    state.studentPortalPage='';
+    portalGo('academy');
+  }
+  function studentOpenCourseFromAcademy(courseId){
+    studentAccountOpenCourse(courseId);
+  }
+
   function studentAccountAcademyPage(){
     var courses=state.studentAcademyData&&state.studentAcademyData.courses||[];
     var content='';
@@ -497,7 +505,8 @@
     if(state.studentPortalPage==='dashboard-error'){app.innerHTML=studentAccountDashboardError();renderMath(app);return;}
     if(state.studentPortalPage==='dashboard'&&state.studentAccountData){app.innerHTML=studentAccountDashboard();renderMath(app);return;}
     if(state.studentPortalPage==='assessments'){app.innerHTML=studentAccountAssessmentsPage();renderMath(app);return;}
-    if(state.studentPortalPage==='libraries'){state.studentPortalPage='assessments';}\n    if(state.studentPortalPage==='pools'){app.innerHTML=studentAccountCataloguePage('pools');renderMath(app);return;}
+    if(state.studentPortalPage==='libraries'){state.studentPortalPage='assessments';}
+    if(state.studentPortalPage==='pools'){app.innerHTML=studentAccountCataloguePage('pools');renderMath(app);return;}
     if(state.studentPortalPage==='my-academy'){app.innerHTML=studentAccountAcademyPage();renderMath(app);return;}
     if(state.studentPortalPage==='results'){app.innerHTML=studentAccountResultsPage();renderMath(app);return;}
     if(state.studentPortalPage==='services'){app.innerHTML=studentAccountServicesPage();renderMath(app);return;}

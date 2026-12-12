@@ -2564,7 +2564,8 @@ async function handler(context) {
         p.access_mode === 'public' || activeProgrammeIds.includes(String(p.id))
       );
       const accessibleProgrammeMap = new Map(accessibleProgrammes.map(p=>[String(p.id),p]));
-      const programmePlanIds = new Set((programmes||[]).map(p=>String(p.plan_id||'')).filter(Boolean));
+      const programmeByPlanId = new Map((programmes||[]).filter(p=>p.plan_id).map(p=>[String(p.plan_id),p]));
+      const programmePlanIds = new Set(programmeByPlanId.keys());
       const nowMs = Date.now();
       const learnerProgrammeSubscriptions = (programmeSubscriptionRows||[])
         .filter(row=>programmePlanIds.has(String(row.plan_id||'')))
@@ -2574,8 +2575,10 @@ async function handler(context) {
           const status=row.status==='active'&&startMs>nowMs?'scheduled'
             :row.status==='active'&&endMs<=nowMs?'expired'
             :row.status;
+          const programme=programmeByPlanId.get(String(row.plan_id));
           return {
             id:row.id,planId:row.plan_id,planName:row.plan_name,
+            programmeId:programme?.id||'',programmeName:programme?.name||row.plan_name,
             amountKobo:Number(row.amount_kobo)||0,status,
             startsAt:row.starts_at||null,endsAt:row.ends_at||null,
             createdAt:row.created_at||null

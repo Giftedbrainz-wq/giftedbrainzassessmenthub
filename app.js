@@ -340,7 +340,7 @@ function portalShell(content){
   if(!studentWorkspace)return `<div class="gb-portal">${portalHeader()}<main class="gb-portal-main">${content}</main>${portalFooter()}</div>`;
   const student=state.studentAccountData?.student||state.studentAccount||{};
   const fullName=String(student.fullName||'Student').trim()||'Student';
-  const initials=fullName.split(/\\s+/).filter(Boolean).slice(0,2).map(part=>part.charAt(0).toUpperCase()).join('')||'S';
+  const initials=fullName.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part.charAt(0).toUpperCase()).join('')||'S';
   const pageTitles={dashboard:'Dashboard','dashboard-error':'Dashboard',assessments:'Assessments',libraries:'CBT Library',pools:'Question Pools','my-academy':'My Academy',results:'Results',services:'Student Support',profile:'My Profile',course:'Course Workspace'};
   const title=pageTitles[state.studentPortalPage]||'Student Workspace';
   const today=new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long'}).format(new Date());

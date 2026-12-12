@@ -397,9 +397,16 @@ function portalHome(){
 function portalAcademy(){
   const programmes=portalPublicProgrammes();
   const cards=programmes.map(portalProgrammeCard).join('');
+  const warning=state.portalLoadError||state.academyProgrammesError
+    ?'<div class="gb-account-error" role="alert">Academy programmes could not be loaded. <button type="button" class="gb-text-link" onclick="state.portalLoaded=false;state.portalLoadError=&quot;&quot;;state.academyProgrammesError=&quot;&quot;;loadPortalPublic()">Try again</button></div>'
+    :'';
+  const loading=state.portalLoading&&!programmes.length
+    ?'<div class="gb-portal-loading"><span class="gb63-small-loading" aria-label="Loading"></span><span>Loading...</span></div>'
+    :'';
   return portalShell('<section class="gb-portal-page-head"><span class="gb-portal-kicker">GIFTED BRAINZ LEARNING</span><h1>Gifted Brainz Academy</h1><p>Explore programmes, subjects, topics and learning resources.</p></section>'+
+    warning+loading+
     '<section class="gb-portal-catalogue"><div class="gb-portal-section-heading"><div><h2>Available programmes</h2><p>Choose a programme to view its details and subjects.</p></div><span>'+programmes.length+' programme(s)</span></div>'+
-    (cards?'<div class="gb-portal-card-grid">'+cards+'</div>':'<div class="gb-portal-empty"><strong>No published programmes are available yet</strong><p>New programmes will appear here when published.</p></div>')+'</section>');
+    (cards?'<div class="gb-portal-card-grid">'+cards+'</div>':(!state.portalLoading?'<div class="gb-portal-empty"><strong>No published programmes are available yet</strong><p>New programmes will appear here when published.</p></div>':''))+'</section>');
 }
 function openAcademyProgrammeSignIn(programmeId){
   state.studentPendingProgrammeId=String(programmeId||'');
@@ -1138,17 +1145,25 @@ async function deleteAssessmentAccess(quizId){if(!await appConfirm('Remove this 
 async function loadPortalPublic(){
   if(state.portalLoading||state.portalLoaded)return;
   state.portalLoading=true;
+  state.portalLoadError='';
   try{
-    const result=await api('portal-public',{feedback:'none'});
+    // These are two reads for one user-visible section change. Running them
+    // together gives one compact loading interval instead of two separate
+    // transitions and prevents the Academy catalogue from remaining stale.
+    const [result,academy]=await Promise.all([
+      api('portal-public',{feedback:'compact'}),
+      api('academy-public',{feedback:'compact'})
+    ]);
     state.portalConfig=portalNormalizeConfig(result.config);
     state.portalQuizzes=result.quizzes||[];
-    const academy=await api('academy-public',{feedback:'none'});
     state.academyProgrammes=academy.programmes||[];
     state.academyProgrammesLoaded=true;
+    state.academyProgrammesError='';
     state.academyPublicCourses=academy.courses||[];
   }catch(error){
     state.academyProgrammes=state.academyProgrammes||[];
-    state.academyProgrammesLoaded=true;
+    state.academyProgrammesLoaded=Boolean(state.academyProgrammesLoaded);
+    state.academyProgrammesError=error.message||'The Academy catalogue could not be loaded.';
     state.academyPublicCourses=state.academyPublicCourses||[];
     state.portalConfig=state.portalConfig||portalClone(PORTAL_DEFAULT_CONFIG);
     state.portalQuizzes=state.portalQuizzes||[];

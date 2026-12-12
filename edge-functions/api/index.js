@@ -330,9 +330,7 @@ function constantTimeTextEqual(a, b) {
   let mismatch = 0; for (let i = 0; i < left.length; i++) mismatch |= left[i] ^ right[i];
   return mismatch === 0;
 }
-async function verifyStudentPassword(password, salt, expected) {
-  try { const derived = await deriveStudentPassword(password, salt); return constantTimeTextEqual(derived.hash, expected); } catch { return false; }
-}
+
 let googleJwksCache = [];
 let googleJwksExpiresAt = 0;
 

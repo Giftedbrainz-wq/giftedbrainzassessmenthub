@@ -1,24 +1,72 @@
 /* Gifted Brainz v59.1.0 — branded learner gateway and email registration. */
 var gb59AuthMode='signin';
-function gb59SetAuthMode(mode){if(state.authBusy)return;gb59AuthMode=mode==='signup'?'signup':'signin';state.studentPortalError='';renderStudentAccountPage();}
+var gb59VerificationEmail='';
+function gb59SetAuthMode(mode){
+  if(state.authBusy)return;
+  gb59AuthMode=mode==='signup'?'signup':'signin';
+  state.studentPortalError='';
+  state.studentPortalNotice='';
+  if(gb59AuthMode==='signin')gb59VerificationEmail='';
+  renderStudentAccountPage();
+}
 function gb59LoginMarkup(){
- var errorHtml=state.studentPortalError?'<div class="gb60-login-error" role="alert">'+esc(state.studentPortalError)+'</div>':'';
- return '<main class="gb60-student-login">'+
-   '<header class="gb60-login-nav">'+
-     '<a class="gb60-brand" href="'+location.pathname+'"><img src="assets/logo-full.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>ASSESSMENT HUB · EXAMINATION &amp; ACADEMY</small></span></a>'+
-   '</header>'+
-   '<section class="gb60-login-main"><div class="gb60-login-card">'+
-     '<div class="gb60-login-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div>'+
-     '<span class="gb60-login-kicker">STUDENT PORTAL</span>'+
-     '<h1>Student Login</h1>'+
-     '<p>Sign in securely with your Google account to access your examinations and learning workspace.</p>'+
-     errorHtml+
-     '<div id="gbGoogleButton" class="gb59-google-button gb60-google-button"></div>'+
-     '<p id="gbGoogleStatus" class="gb59-google-status" aria-live="polite">Connecting to Google sign-in…</p>'+
-     '<a class="gb60-back-home" href="'+location.pathname+'">← Back to homepage</a>'+
-   '</div></section>'+
-   '<footer class="gb60-login-footer">Gifted Brainz Assessment Examination Academy</footer>'+
- '</main>';
+  var mode=gb59AuthMode||'signin';
+  var errorHtml=state.studentPortalError?'<div class="gb60-login-error" role="alert">'+esc(state.studentPortalError)+'</div>':'';
+  var noticeHtml=state.studentPortalNotice?'<div class="gb63-login-notice" role="status">'+esc(state.studentPortalNotice)+'</div>':'';
+  var tabs='<div class="gb63-auth-tabs" role="tablist" aria-label="Student account access">'+
+    '<button type="button" role="tab" aria-selected="'+(mode==='signin'?'true':'false')+'" class="'+(mode==='signin'?'active':'')+'" onclick="gb59SetAuthMode(\\'signin\\')">Sign In</button>'+
+    '<button type="button" role="tab" aria-selected="'+(mode!=='signin'?'true':'false')+'" class="'+(mode!=='signin'?'active':'')+'" onclick="gb59SetAuthMode(\\'signup\\')">Create Account</button></div>';
+  var form='';
+  if(mode==='signin'){
+    form='<div class="gb63-auth-pane">'+
+      '<p class="gb63-auth-intro">Sign in with your Google account or registered email address.</p>'+
+      '<div id="gbGoogleButton" class="gb59-google-button gb60-google-button"></div>'+
+      '<p id="gbGoogleStatus" class="gb59-google-status" aria-live="polite">Connecting to Google sign-in…</p>'+
+      '<div class="gb63-auth-divider"><span>OR SIGN IN WITH EMAIL</span></div>'+
+      '<label class="gb63-field-label" for="gbStudentEmail">Email address</label>'+
+      '<input class="gb63-auth-input" id="gbStudentEmail" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com">'+
+      '<label class="gb63-field-label" for="gbStudentPassword">Password</label>'+
+      '<input class="gb63-auth-input" id="gbStudentPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="Enter your password" onkeydown="if(event.key===\\'Enter\\')studentAccountLoginSubmit()">'+
+      '<button type="button" class="gb63-auth-primary" onclick="studentAccountLoginSubmit()" '+(state.authBusy?'disabled':'')+'>'+(state.authBusy?'Signing in…':'Sign in with email')+'</button>'+
+      '</div>';
+  }else if(mode==='signup'){
+    form='<div class="gb63-auth-pane">'+
+      '<p class="gb63-auth-intro">Create your student account using an email address you can access.</p>'+
+      '<label class="gb63-field-label" for="gbStudentFullName">Full name</label>'+
+      '<input class="gb63-auth-input" id="gbStudentFullName" type="text" autocomplete="name" maxlength="160" placeholder="Enter your full name">'+
+      '<label class="gb63-field-label" for="gbStudentEmail">Email address</label>'+
+      '<input class="gb63-auth-input" id="gbStudentEmail" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com">'+
+      '<label class="gb63-field-label" for="gbStudentPassword">Create password</label>'+
+      '<input class="gb63-auth-input" id="gbStudentPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters">'+
+      '<label class="gb63-field-label" for="gbStudentConfirmPassword">Confirm password</label>'+
+      '<input class="gb63-auth-input" id="gbStudentConfirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Enter your password again" onkeydown="if(event.key===\\'Enter\\')studentAccountRegisterSubmit()">'+
+      '<button type="button" class="gb63-auth-primary" onclick="studentAccountRegisterSubmit()" '+(state.authBusy?'disabled':'')+'>'+(state.authBusy?'Sending code…':'Send verification code')+'</button>'+
+      '<p class="gb63-auth-footnote">We will email you a six-digit verification code. Your account is created only after your email is confirmed.</p>'+
+      '</div>';
+  }else{
+    form='<div class="gb63-auth-pane">'+
+      '<p class="gb63-auth-intro">Enter the six-digit code sent to <strong>'+esc(gb59VerificationEmail||state.studentEmailVerificationEmail||'your email address')+'</strong>.</p>'+
+      noticeHtml+
+      '<label class="gb63-field-label" for="gbStudentVerificationCode">Verification code</label>'+
+      '<input class="gb63-auth-input gb63-verification-input" id="gbStudentVerificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" oninput="this.value=this.value.replace(/[^0-9]/g,\\'\\').slice(0,6)" onkeydown="if(event.key===\\'Enter\\')studentAccountVerifyEmailSubmit()">'+
+      '<button type="button" class="gb63-auth-primary" onclick="studentAccountVerifyEmailSubmit()" '+(state.authBusy?'disabled':'')+'>'+(state.authBusy?'Verifying…':'Verify email and create account')+'</button>'+
+      '<button type="button" class="gb63-auth-secondary" onclick="studentAccountResendEmailCode()" '+(state.authBusy?'disabled':'')+'>Resend verification code</button>'+
+      '<button type="button" class="gb63-auth-text" onclick="gb59SetAuthMode(\\'signup\\')">Change email address</button>'+
+      '</div>';
+  }
+  return '<main class="gb60-student-login">'+
+    '<header class="gb60-login-nav">'+
+      '<a class="gb60-brand" href="'+location.pathname+'"><img src="assets/logo-full.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>ASSESSMENT HUB · EXAMINATION &amp; ACADEMY</small></span></a>'+
+    '</header>'+
+    '<section class="gb60-login-main"><div class="gb60-login-card gb63-login-card">'+
+      '<div class="gb60-login-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div>'+
+      '<span class="gb60-login-kicker">STUDENT PORTAL</span>'+
+      '<h1>Student Login</h1>'+
+      tabs+errorHtml+form+
+      '<a class="gb60-back-home" href="'+location.pathname+'">← Back to homepage</a>'+
+    '</div></section>'+
+    '<footer class="gb60-login-footer">Gifted Brainz Assessment Examination Academy</footer>'+
+  '</main>';
 }
 function gb59CreateGoogleNonce() {
   var bytes = crypto.getRandomValues(new Uint8Array(24));

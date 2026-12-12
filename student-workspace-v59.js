@@ -484,7 +484,7 @@
   }
 
   function studentWorkspaceLoadingMarkup(){
-    return '<main class="gb61-loading-screen" role="status" aria-live="polite"><section class="gb61-loading-card"><div class="gb61-loading-emblem"><img src="assets/icon.png" alt=""><span></span></div><span class="gb61-loading-brand">GIFTED BRAINZ</span><h1>Preparing your learning space</h1><p>We are bringing your profile, assessments and recent progress together.</p><div class="gb61-loading-progress"><span></span></div><div class="gb61-loading-caption"><i></i> Synchronising your student workspace</div><div class="gb61-skeleton-stats"><span></span><span></span><span></span><span></span></div><div class="gb61-skeleton-content"><span></span><span></span></div></section></main>';
+    return '<div class="gb63-loading-reserved" aria-hidden="true"></div>';
   }
   function renderStudentAccountPage(){
     if(state.studentPortalPage==='loading'){

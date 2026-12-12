@@ -32,7 +32,7 @@ Do not place the Supabase secret, administrator password or session secret in br
 
 ## Database
 
-The no-code student signup uses the existing `gb_students`, `gb_student_sessions` tables and `gb_student_password_hash` RPC. Password recovery uses two server-only columns on `gb_students` and the existing `gb_admin_reset_student_password` RPC to update the credential and revoke sessions. Migration `20261212144829_gb_student_password_reset_v64` adds the reset-token hash and expiry fields; it has been applied to the connected Gifted Brainz Supabase project. The old email-verification table is not used by signup.
+The no-code student signup uses the existing `gb_students`, `gb_student_sessions` tables and `gb_student_password_hash` RPC. Password recovery uses two server-only columns on `gb_students` and the existing `gb_admin_reset_student_password` RPC to update the credential and revoke sessions. Migration `20261212144829_gb_student_password_reset_v64` adds the reset-token hash and expiry fields; it has been applied to the connected Gifted Brainz Supabase project. The old email-verification table is not used by signup. The historical `gb_student_email_verifications` table from v63 may remain in the schema, but the current `main` application does not read or write it.
 
 ## Branch and deployment
 

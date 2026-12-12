@@ -6,7 +6,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "check": "node --check app.js && node --check auth-gateway-v59.js && node --check edge-functions/api/index.js && node --check channel-prompt.js && node --check rich-content-v51.13.js && node --check browser-drafts-v51.13.js && node --check daily-challenge-v51.11.js"
+    "check": "node --check app.js && node --check auth-gateway-v59.js && node --check public-home-v60.js && node --check edge-functions/api/index.js && node --check channel-prompt.js && node --check rich-content-v51.13.js && node --check browser-drafts-v51.13.js && node --check daily-challenge-v51.11.js"
   },
   "type": "module"
 }

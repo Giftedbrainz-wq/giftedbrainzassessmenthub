@@ -29,6 +29,7 @@ const googleMountEnd = auth.indexOf('async function handleGoogleCredential', goo
 const googleMount = auth.slice(googleMountStart, googleMountEnd);
 assert.match(googleMount, /if \(!state\.googleAuthConfigLoaded\)[\s\S]*?gb59PrepareGoogleSignIn\(\);[\s\S]*?return;/);
 assert.match(html, /auth-gateway-v59\.js\?v=64\.2\.0/);
+assert.match(html, /app\.js\?v=64\.2\.0/);
 
 assert.ok(app.includes('state.studentAcademyError=gbStudentSafeError(error).message'));
 assert.ok((app.match(/esc\(gbStudentSafeError\(e\)\.message\)/g)||[]).length>=3);

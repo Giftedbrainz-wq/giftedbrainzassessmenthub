@@ -12,6 +12,7 @@ The mainline contains the upgraded public homepage, central loading experience, 
 - Google sign-in is independent. Students using Google are not asked to create or enter a separate Gifted Brainz password.
 - New email/password accounts are created immediately after the student enters their name, email address and password.
 - Signup does not send a verification code or confirmation email. There is no OTP entry or resend step.
+- The historical v63 verification table may remain in the database for schema history, but current `main` does not use it; legacy verification-code API actions are disabled.
 - Passwords are hashed server-side. Raw passwords are never stored.
 - Student-facing failures use a consistent message asking the student to contact the administrator. Hosting, deployment and backend diagnostics are not displayed to students.
 

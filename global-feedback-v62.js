@@ -45,7 +45,7 @@
     '🏠':'house','📊':'chart','🌐':'globe','🎓':'graduation','👥':'users','📣':'megaphone','📈':'trend',
     '📝':'clipboard','📚':'book','✍':'pen','✦':'sparkles','🏆':'trophy','💬':'message','🗂️':'library',
     '🧠':'brain','⚙️':'settings','▦':'grid','▤':'clipboard','▧':'library','⊞':'grid','◷':'clock',
-    '⌂':'house','◎':'user','✉':'mail','📅':'calendar','🔔':'bell','📄':'file','🔒':'shield',
+    '⌂':'house','◎':'user','✉':'mail','✓':'check','▥':'chart','📅':'calendar','🔔':'bell','📄':'file','🔒':'shield',
     '🧩':'puzzle','🏅':'medal','✅':'check','🔍':'search','📤':'upload','🧮':'calculator','❓':'circle-help'
   };
   function icon(name,size){
@@ -57,7 +57,7 @@
   }
   function normalizeIcons(root){
     if(!root||!root.querySelectorAll)return;
-    var selectors='.ic,.gb61-nav-icon,.gb61-stat-icon,.gb61-quick-icon,.gb-choice-icon,.gb-subject-symbol,.gb-student-assessment-icon,.gb-student-resource-icon,.gb-student-group-icon,.gb-card-logo,.gb-account-emblem,.gb60-entry-icon';
+    var selectors='.ic,.gb61-nav-icon,.gb61-stat-icon,.gb61-quick-icon,.gb-choice-icon,.gb-subject-symbol,.gb-student-assessment-icon,.gb-student-resource-icon,.gb-student-group-icon,.gb-card-logo,.gb-account-emblem,.gb60-entry-icon,.gb61-course-placeholder,.gb61-chart-empty>span,.gb61-sidebar-motto>span';
     root.querySelectorAll(selectors).forEach(function(node){
       if(node.querySelector('svg'))return;
       var key=(node.textContent||'').trim();
@@ -227,7 +227,7 @@
       observer=new MutationObserver(function(records){
         records.forEach(function(record){
           record.addedNodes&&record.addedNodes.forEach(function(node){
-            if(node.nodeType===1){if(node.matches&&node.matches('.ic,.gb61-nav-icon,.gb61-stat-icon,.gb61-quick-icon,.gb-choice-icon,.gb-subject-symbol,.gb-student-assessment-icon,.gb-student-resource-icon,.gb-student-group-icon,.gb-card-logo,.gb-account-emblem,.gb60-entry-icon'))normalizeIcons(node.parentNode||root);else normalizeIcons(node);}
+            if(node.nodeType===1){if(node.matches&&node.matches('.ic,.gb61-nav-icon,.gb61-stat-icon,.gb61-quick-icon,.gb-choice-icon,.gb-subject-symbol,.gb-student-assessment-icon,.gb-student-resource-icon,.gb-student-group-icon,.gb-card-logo,.gb-account-emblem,.gb60-entry-icon,.gb61-course-placeholder,.gb61-chart-empty>span,.gb61-sidebar-motto>span'))normalizeIcons(node.parentNode||root);else normalizeIcons(node);}
           });
         });
       });

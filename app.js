@@ -982,25 +982,68 @@ async function studentAccountRegisterSubmit(){
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254){state.studentPortalError='Enter a valid email address.';renderStudentAccountPage();return;}
   if(password.length<8||password.length>128){state.studentPortalError='Your password must contain between 8 and 128 characters.';renderStudentAccountPage();return;}
   if(password!==confirmPassword){state.studentPortalError='The passwords do not match.';renderStudentAccountPage();return;}
-  state.authBusy=true;state.studentPortalError='';renderStudentAccountPage();
+  state.authBusy=true;state.studentPortalError='';state.studentPortalNotice='';renderStudentAccountPage();
   try{
     const result=await api('student-register',{method:'POST',body:{fullName,email,password}});
-    studentAuth.token=result.token;
-    storage.set('gb_student_token',studentAuth.token);
-    state.studentAccount=result.student;
-    state.studentAccountData=null;
     state.authBusy=false;
+    state.emailVerificationEmail=result.email||email;
     state.studentPortalError='';
-    gb59AuthMode='signin';
-    if(gbHasPendingProtectedRoute()){location.reload();return;}
-    state.studentPortalPage='loading';render();
-    await loadStudentAccountDashboard();
+    state.studentPortalNotice=result.message||'A six-digit verification code has been sent to your email address.';
+    state.studentPortalPage='login';
+    gb59AuthMode='verify';
+    renderStudentAccountPage();
   }catch(error){
     state.authBusy=false;
     state.studentPortalError=error.message||'Account creation failed.';
     state.studentPortalPage='login';
     gb59AuthMode='signup';
     renderStudentAccountPage();
+  }
+}
+async function studentAccountVerifyEmailCode(){
+  if(state.authBusy)return;
+  const email=String(state.emailVerificationEmail||'').trim().toLowerCase();
+  const code=$('#gbStudentVerificationCode')?.value?.trim()||'';
+  if(!email){state.studentPortalError='Start account creation again to request a verification code.';gb59AuthMode='signup';renderStudentAccountPage();return;}
+  if(!/^\d{6}$/.test(code)){state.studentPortalError='Enter the six-digit verification code sent to your email.';state.studentPortalNotice='';renderStudentAccountPage();return;}
+  state.authBusy=true;state.studentPortalError='';state.studentPortalNotice='';renderStudentAccountPage();
+  try{
+    const result=await api('student-verify-email-code',{method:'POST',body:{email,code}});
+    studentAuth.token=result.token;
+    storage.set('gb_student_token',studentAuth.token);
+    state.studentAccount=result.student;
+    state.studentAccountData=null;
+    state.emailVerificationEmail='';
+    state.authBusy=false;
+    state.studentPortalError='';
+    state.studentPortalNotice='';
+    gb59AuthMode='signin';
+    if(gbHasPendingProtectedRoute()){location.reload();return;}
+    state.studentPortalPage='loading';render();
+    await loadStudentAccountDashboard();
+  }catch(error){
+    state.authBusy=false;
+    state.studentPortalError=error.message||'Email verification failed. Check the code and try again.';
+    state.studentPortalPage='login';
+    gb59AuthMode='verify';
+    renderStudentAccountPage();
+  }
+}
+async function studentAccountResendEmailCode(){
+  if(state.authBusy)return;
+  const email=String(state.emailVerificationEmail||'').trim().toLowerCase();
+  if(!email){state.studentPortalError='Start account creation again to request a verification code.';gb59AuthMode='signup';renderStudentAccountPage();return;}
+  state.authBusy=true;state.studentPortalError='';state.studentPortalNotice='';renderStudentAccountPage();
+  try{
+    const result=await api('student-resend-email-code',{method:'POST',body:{email}});
+    state.authBusy=false;
+    state.studentPortalNotice=result.message||'A new verification code has been sent if your registration is still pending.';
+    state.studentPortalError='';
+    state.studentPortalPage='login';gb59AuthMode='verify';renderStudentAccountPage();
+  }catch(error){
+    state.authBusy=false;
+    state.studentPortalError=error.message||'A new verification code could not be sent.';
+    state.studentPortalPage='login';gb59AuthMode='verify';renderStudentAccountPage();
   }
 }
 async function studentAccountPasswordResetRequest(){

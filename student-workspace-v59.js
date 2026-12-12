@@ -1,4 +1,4 @@
-/* Gifted Brainz student workspace v59.8.0
+/* Gifted Brainz student workspace v59.9.0
  * A dedicated student navigation and page structure, kept separate from the
  * administrator workspace and public marketing catalogue.
  */

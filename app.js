@@ -719,7 +719,7 @@ function academyAdminPage(){
         const statusLabel=s.status==='active'?'Active':s.status==='pending'?'Awaiting payment':s.status==='scheduled'?'Renewal scheduled':s.status==='expired'?'Expired':s.status==='cancelled'?'Cancelled':esc(s.status);
         const payment=s.payment||null;
         const amount='₦'+(Number(s.amount_kobo||0)/100).toLocaleString('en-NG');
-        return '<article class="gb-academy-admin-row"><span class="gb-academy-row-icon">👤</span><div><strong>'+esc(s.studentName||'Student')+' · '+esc(s.studentCode||'')+'</strong><small>'+esc(s.studentEmail||'')+' · '+esc(statusLabel)+' · '+amount+'</small><small>'+(s.ends_at?'Access ends '+esc(formatDateTime(s.ends_at)):'Access period pending')+(payment?' · Payment '+esc(payment.status||'pending')+(payment.method?' · '+esc(payment.method.replace(/_/g,' ')):'')+(payment.reference?' · Ref '+esc(payment.reference):''):'')+'</small></div><span class="tag '+(s.status==='active'?'green':s.status==='pending'?'gold':'red')+'">'+esc(statusLabel)+'</span></article>';
+        return '<article class="gb-academy-admin-row"><span class="gb-academy-row-icon">👤</span><div><strong>'+esc(s.studentName||'Student')+' · '+esc(s.studentCode||'')+'</strong><small>'+esc(s.studentEmail||'')+' · '+esc(statusLabel)+' · '+amount+'</small><small>'+(s.ends_at?'Access ends '+esc(formatDateTime(s.ends_at)):'Access period pending')+(payment?' · Payment '+esc(payment.status||'pending')+(payment.method?' · '+esc(payment.method.replace(/_/g,' ')):'')+(payment.reference?' · Ref '+esc(payment.reference):''):'')+'</small></div><span class="tag '+(s.status==='active'?'green':s.status==='pending'?'gold':'red')+'">'+esc(statusLabel)+'</span>'+(payment?.status==='pending'?'<button class="mini" onclick="academyReviewProgrammePayment(&quot;'+escAttr(payment.id)+'&quot;,&quot;verified&quot;)">Verify payment</button><button class="mini danger" onclick="academyReviewProgrammePayment(&quot;'+escAttr(payment.id)+'&quot;,&quot;rejected&quot;)">Reject</button>':'')+'</article>';
       }).join(''):'<div class="empty">No students have subscribed to this programme yet. Use “Enrol by student code” to add a student or wait for a student payment request.</div>')+
     '</section>'
     :'';
@@ -745,6 +745,18 @@ function academyAdminPage(){
     '<section class="card gb-academy-admin-workspace">'+workspace+'</section></div>'+
     (state.academyModal?academyModalHtml():'')
   );
+}
+async function academyReviewProgrammePayment(paymentId,decision){
+  if(!['verified','rejected'].includes(decision))return;
+  const verb=decision==='verified'?'verify':'reject';
+  if(!await appConfirm((decision==='verified'?'Verify this payment?':'Reject this payment?'),
+    decision==='verified'?'The programme subscription will activate after payment verification.':'The pending programme subscription will be cancelled.',
+    decision==='verified'?'Verify payment':'Reject payment'))return;
+  try{
+    await api('admin-engagement-payment-review',{method:'POST',body:{id:paymentId,status:decision}});
+    await loadAcademyAdminData(true);
+    toast(decision==='verified'?'Payment verified. Programme access is now active.':'Payment rejected. Programme access remains locked.');
+  }catch(error){toast(error.message||'The payment review could not be completed.');}
 }
 async function academyToggleTopicCompletion(topicId,isCompleted){
   try{

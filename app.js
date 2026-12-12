@@ -707,7 +707,22 @@ function academyAdminPage(){
   const course=academySelectedCourse();
   const topicCount=(data.modules||[]).filter(m=>subjects.some(c=>String(c.id)===String(m.course_id))).length;
   const lessonCount=(data.lessons||[]).filter(l=>(data.modules||[]).some(m=>subjects.some(c=>String(c.id)===String(m.course_id))&&String(m.id)===String(l.module_id))).length;
-  const active=(data.enrollments||[]).filter(e=>e.status==='active').length;
+  const allProgrammeSubscriptions=data.programmeSubscriptions||[];
+  const active=allProgrammeSubscriptions.filter(s=>s.status==='active').length;
+  const pending=allProgrammeSubscriptions.filter(s=>s.status==='pending').length;
+  const programmeSubscriptions=programme?.plan_id
+    ?allProgrammeSubscriptions.filter(s=>String(s.plan_id)===String(programme.plan_id))
+    :[];
+  const programmeSubscriptionPanel=programme?.access_mode==='private'
+    ?'<section class="card gb-academy-subscription-panel"><div class="gb-academy-list-head"><div><h3>Programme subscriptions</h3><p>Enrolments, payment verification and subscription expiry for this private programme.</p></div><span class="tag">'+programmeSubscriptions.length+' record(s)</span></div>'+
+      (programmeSubscriptions.length?programmeSubscriptions.map(s=>{
+        const statusLabel=s.status==='active'?'Active':s.status==='pending'?'Awaiting payment':s.status==='scheduled'?'Renewal scheduled':s.status==='expired'?'Expired':s.status==='cancelled'?'Cancelled':esc(s.status);
+        const payment=s.payment||null;
+        const amount='₦'+(Number(s.amount_kobo||0)/100).toLocaleString('en-NG');
+        return '<article class="gb-academy-admin-row"><span class="gb-academy-row-icon">👤</span><div><strong>'+esc(s.studentName||'Student')+' · '+esc(s.studentCode||'')+'</strong><small>'+esc(s.studentEmail||'')+' · '+esc(statusLabel)+' · '+amount+'</small><small>'+(s.ends_at?'Access ends '+esc(formatDateTime(s.ends_at)):'Access period pending')+(payment?' · Payment '+esc(payment.status||'pending')+(payment.method?' · '+esc(payment.method.replace(/_/g,' ')):'')+(payment.reference?' · Ref '+esc(payment.reference):''):'')+'</small></div><span class="tag '+(s.status==='active'?'green':s.status==='pending'?'gold':'red')+'">'+esc(statusLabel)+'</span></article>';
+      }).join(''):'<div class="empty">No students have subscribed to this programme yet. Use “Enrol by student code” to add a student or wait for a student payment request.</div>')+
+    '</section>'
+    :'';
   const selector='<select id="gbAcProgrammeSelect" onchange="academySelectProgramme(this.value)"><option value="">Choose a programme</option>'+
     programmes.map(p=>'<option value="'+escAttr(p.id)+'" '+(String(p.id)===String(programme?.id)?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select>';
   const subjectButtons=subjects.map(c=>'<button class="gb-academy-course-choice '+(String(c.id)===String(course?.id)?'active':'')+'" onclick="academySelectCourse(&quot;'+escAttr(c.id)+'&quot;)"><span><strong>'+esc(c.title)+'</strong><small>'+esc(c.status)+'</small></span><b>›</b></button>').join('');
@@ -723,9 +738,9 @@ function academyAdminPage(){
     '<div class="section-head"><div><h1 class="page-title">Gifted Brainz Academy</h1><div class="page-sub">Manage programmes, subjects, topics, resources and access.</div></div>'+
     '<div class="toolbar"><button class="btn btn-primary" onclick="academyOpenModal(&quot;programme&quot;)">＋ Create programme</button></div></div>'+
     (state.academyAdminError?'<div class="system-warning">'+esc(state.academyAdminError)+'</div>':'')+
-    '<div class="grid stats gb-academy-stats"><div class="stat"><div class="label">PROGRAMMES</div><div class="value">'+programmes.length+'</div></div><div class="stat"><div class="label">SUBJECTS</div><div class="value">'+(data.courses||[]).length+'</div></div><div class="stat"><div class="label">TOPICS / RESOURCES</div><div class="value">'+topicCount+' / '+lessonCount+'</div></div><div class="stat"><div class="label">ACTIVE ENROLMENTS</div><div class="value">'+active+'</div></div></div>'+
+    '<div class="grid stats gb-academy-stats"><div class="stat"><div class="label">PROGRAMMES</div><div class="value">'+programmes.length+'</div></div><div class="stat"><div class="label">SUBJECTS</div><div class="value">'+(data.courses||[]).length+'</div></div><div class="stat"><div class="label">TOPICS / RESOURCES</div><div class="value">'+topicCount+' / '+lessonCount+'</div></div><div class="stat"><div class="label">ACTIVE PROGRAMME SUBSCRIPTIONS</div><div class="value">'+active+'</div><div class="delta">'+pending+' pending payment review</div></div></div>'+
     '<section class="card gb-academy-programme-toolbar"><div class="field"><label>Select programme</label>'+selector+'</div><div class="gb-academy-programme-actions">'+programmeActions+'</div></section>'+
-    (programme?'<div class="gb-academy-programme-summary"><div><span class="gb-portal-kicker">SELECTED PROGRAMME</span><h2>'+esc(programme.name)+'</h2><p>'+esc(programme.description||'')+'</p></div><div class="gb-academy-programme-terms">'+(programme.access_mode==='private'?'<strong>₦'+(Number(programme.price_kobo||0)/100).toLocaleString('en-NG')+'</strong><small>'+Number(programme.subscription_days||0)+' days access</small>':'<strong>Free access</strong>')+'</div></div>':'')+
+    (programme?'<div class="gb-academy-programme-summary"><div><span class="gb-portal-kicker">SELECTED PROGRAMME</span><h2>'+esc(programme.name)+'</h2><p>'+esc(programme.description||'')+'</p></div><div class="gb-academy-programme-terms">'+(programme.access_mode==='private'?'<strong>₦'+(Number(programme.price_kobo||0)/100).toLocaleString('en-NG')+'</strong><small>'+Number(programme.subscription_days||0)+' days access</small>':'<strong>Free access</strong>')+'</div></div>'+programmeSubscriptionPanel:'')+
     '<div class="gb-academy-admin-layout"><aside class="card gb-academy-course-list"><div class="section-head"><h2>Subjects</h2></div>'+(state.academyAdminLoading?'<div class="empty">Loading...</div>':subjectButtons||'<div class="empty">No subjects yet. Add a subject to this programme.</div>')+'</aside>'+
     '<section class="card gb-academy-admin-workspace">'+workspace+'</section></div>'+
     (state.academyModal?academyModalHtml():'')

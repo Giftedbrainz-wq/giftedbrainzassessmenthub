@@ -9,7 +9,13 @@
     studentLearningCatalogueLoading:false,
     studentLearningCatalogueError:'',
     studentEngagementError:state.studentEngagementError||'',
-    studentAcademyError:state.studentAcademyError||''
+    studentAcademyError:state.studentAcademyError||'',
+    studentResultsRows:state.studentResultsRows||[],
+    studentResultsPage:Number(state.studentResultsPage)||0,
+    studentResultsHasMore:Boolean(state.studentResultsHasMore),
+    studentResultsLoading:false,
+    studentResultsError:'',
+    studentResultsLoaded:false
   });
 
   function workspaceHeader(){
@@ -81,6 +87,7 @@
     if((page==='libraries'||page==='pools')&&!state.studentLearningCatalogue&&!state.studentLearningCatalogueLoading)loadStudentLearningCatalogue(true);
     if(page==='my-academy'&&!state.studentAcademyData&&!state.studentAcademyLoading)loadStudentAcademyData(true);
     if(page==='services'&&!state.studentEngagementData&&!state.studentEngagementLoading)loadStudentEngagementData(true);
+    if(page==='results')loadStudentResultsPage(0,true);
   }
 
   function studentOpenLearningCatalogue(page){
@@ -186,6 +193,7 @@
       state.studentPortalPage=pending||'dashboard';
       render();
       if(pending==='libraries'||pending==='pools')await loadStudentLearningCatalogue(true);
+      if(pending==='results')await loadStudentResultsPage(0,true);
       if(state.studentEnrolAfterLogin){
         var courseId=state.studentEnrolAfterLogin;
         state.studentEnrolAfterLogin='';
@@ -299,15 +307,54 @@
     return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('GIFTED BRAINZ ACADEMY','My Academy','Continue enrolled courses, complete lessons and assignments, and monitor your learning progress.')+content+'</section>');
   }
 
-  function studentAccountResultsPage(){
-    var rows=state.studentAccountData&&state.studentAccountData.recentResults||[];
-    var list=rows.map(function(row){
-      return '<article><div><strong>'+esc(row.quizTitle)+'</strong><small>'+esc(formatDateTime(row.submitted_at))+' · '+esc(scoreOverTotalLabel(row.score,row.total))+' · Attempt '+(Number(row.attempt_no)||1)+'</small></div><span class="gb-student-result-score">'+Math.round(Number(row.percent)||0)+'%</span>'+(row.resultAvailable?'<a class="gb-student-result-tag pass" href="'+location.pathname+'?resultToken='+encodeURIComponent(row.resultToken)+'">View result & review →</a>':'<span class="gb-student-result-tag retry">Awaiting release</span>');
-    }).join('');
-    var content=rows.length?'<div class="gb-student-results-list gb-student-results-full">'+list+'</div>':'<div class="gb-student-empty-results">No submitted assessment results are recorded for this account yet.</div>';
-    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('YOUR PERFORMANCE','Results centre','Your latest submitted assessments. Open a released result to see your score, corrections and available feedback.')+'<div class="gb-student-page-summary"><span>Latest '+rows.length+' of your submitted attempts</span><small>Results appear here only after they have been released by Gifted Brainz.</small></div>'+content+'</section>');
+  async function loadStudentResultsPage(page,showLoading){
+    if(state.studentResultsLoading)return;
+    var targetPage=Math.max(0,Number(page)||0);
+    var pageSize=20;
+    state.studentResultsPage=targetPage;
+    state.studentResultsLoading=true;
+    state.studentResultsError='';
+    state.studentResultsLoaded=false;
+    if(showLoading)render();
+    try{
+      var response=await api('student-results',{query:{offset:targetPage*pageSize,limit:pageSize}});
+      state.studentResultsRows=Array.isArray(response.results)?response.results:[];
+      state.studentResultsHasMore===Boolean(response.hasMore);
+      state.studentResultsHasMore=Boolean(response.hasMore);
+      state.studentResultsLoaded=true;
+    }catch(error){
+      state.studentResultsRows=[];
+      state.studentResultsHasMore=false;
+      state.studentResultsError=error.message||'Your results could not be loaded.';
+    }finally{
+      state.studentResultsLoading=false;
+      if(state.studentPortalPage==='results')render();
+    }
   }
 
+  function studentAccountResultsPage(){
+    var rows=state.studentResultsRows||[];
+    var page=Number(state.studentResultsPage)||0;
+    var pageSize=20;
+    var content='';
+    if(state.studentResultsLoading&&!state.studentResultsLoaded){
+      content='<div class="gb-portal-loading"><img src="assets/icon.png" alt=""><span>Loading your results…</span></div>';
+    }else if(state.studentResultsError){
+      content=dataWarning('Your results could not be loaded.',state.studentResultsError,'loadStudentResultsPage('+page+',true)');
+    }else if(rows.length){
+      var list=rows.map(function(row){
+        return '<article><div><strong>'+esc(row.quizTitle)+'</strong><small>'+esc(formatDateTime(row.submitted_at))+' · '+esc(scoreOverTotalLabel(row.score,row.total))+' · Attempt '+(Number(row.attempt_no)||1)+'</small></div><span class="gb-student-result-score">'+Math.round(Number(row.percent)||0)+'%</span>'+(row.resultAvailable?'<a class="gb-student-result-tag pass" href="'+location.pathname+'?resultToken='+encodeURIComponent(row.resultToken)+'">View result & review →</a>':'<span class="gb-student-result-tag retry">Awaiting release</span>');
+      }).join('');
+      var rangeStart=page*pageSize+1;
+      var rangeEnd=page*pageSize+rows.length;
+      content='<div class="gb-student-results-list gb-student-results-full">'+list+'</div>'+
+        '<div class="gb-student-results-pagination"><span>Showing attempts '+rangeStart+'–'+rangeEnd+'</span><div><button type="button" class="gb-btn gb-btn-outline" '+(page===0?'disabled':'')+' onclick="loadStudentResultsPage('+(page-1)+',true)">← Previous</button><span>Page '+(page+1)+'</span><button type="button" class="gb-btn gb-btn-outline" '+(!state.studentResultsHasMore?'disabled':'')+' onclick="loadStudentResultsPage('+(page+1)+',true)">Next →</button></div></div>';
+    }else{
+      content='<div class="gb-student-empty-results">No submitted assessment results are recorded for this account yet.</div>';
+    }
+    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('YOUR PERFORMANCE','Results centre','Your full assessment history. Open a released result to see your score, corrections and available feedback.')+
+      '<div class="gb-student-page-summary"><span>Assessment history</span><small>Results appear here only after they have been released by Gifted Brainz.</small></div>'+content+'</section>');
+  }
   function studentAccountServicesPage(){
     var content=state.studentEngagementError?dataWarning('Student services could not be loaded.',state.studentEngagementError,'loadStudentEngagementData(true)'):studentEngagementDashboard();
     return portalShell('<section class="gb-student-workspace-page">'+content+'</section>');
@@ -370,6 +417,7 @@
   window.studentAccountNavigate=studentAccountNavigate;
   window.studentOpenLearningCatalogue=studentOpenLearningCatalogue;
   window.loadStudentLearningCatalogue=loadStudentLearningCatalogue;
+  window.loadStudentResultsPage=loadStudentResultsPage;
   window.loadStudentEngagementData=loadStudentEngagementData;
   window.loadStudentAcademyData=loadStudentAcademyData;
   window.loadStudentAccountDashboard=loadStudentAccountDashboard;

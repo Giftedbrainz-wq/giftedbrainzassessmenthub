@@ -590,7 +590,7 @@ async function studentAccountPasswordResetRequest(){
   try{
     const result=await api('student-password-reset-request',{method:'POST',body:{email}});
     state.authBusy=false;
-    state.studentPortalNotice=result.message||'If an active account matches that email address, a password reset link has been sent.';
+    state.studentPortalNotice=result.message||'If an active account matches that email address, password reset instructions will be sent shortly.';
     renderStudentAccountPage();
   }catch(error){
     state.authBusy=false;state.studentPortalError=error.message||'The password reset request could not be completed.';

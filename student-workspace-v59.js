@@ -158,7 +158,7 @@
     state.studentLearningCatalogueError='';
     if(showLoading)render();
     try{
-      state.studentLearningCatalogue=await api('student-learning-catalogue');
+      state.studentLearningCatalogue=await api('student-learning-catalogue',{feedback:'none'});
       state.studentLearningCatalogueError='';
     }catch(error){
       if(handleStudentSessionError(error))return;
@@ -176,7 +176,7 @@
     state.studentEngagementError='';
     if(showLoading)render();
     try{
-      state.studentEngagementData=await api('student-engagement');
+      state.studentEngagementData=await api('student-engagement',{feedback:'none'});
       state.studentEngagementError='';
     }catch(error){
       if(handleStudentSessionError(error))return;
@@ -194,7 +194,7 @@
     state.studentAcademyError='';
     if(showLoading)render();
     try{
-      state.studentAcademyData=await api('student-academy');
+      state.studentAcademyData=await api('student-academy',{feedback:'none'});
       state.studentAcademyError='';
     }catch(error){
       if(handleStudentSessionError(error))return;
@@ -217,10 +217,10 @@
       // wait through four separate network round trips after the main account
       // record is ready.
       var optionalReads=await Promise.allSettled([
-        api('portal-public'),
-        api('academy-public'),
-        api('student-academy'),
-        api('student-engagement')
+        api('portal-public',{feedback:'none'}),
+        api('academy-public',{feedback:'none'}),
+        api('student-academy',{feedback:'none'}),
+        api('student-engagement',{feedback:'none'})
       ]);
       var catalogueResult=optionalReads[0];
       var academyCatalogueResult=optionalReads[1];
@@ -239,6 +239,9 @@
         state.portalConfig=portalClone(PORTAL_DEFAULT_CONFIG);
         state.portalQuizzes=[];
       }
+      state.academyProgrammes=academyCatalogueResult.status==='fulfilled'
+        ?(academyCatalogueResult.value.programmes||[]):(state.academyProgrammes||[]);
+      state.academyProgrammesLoaded=academyCatalogueResult.status==='fulfilled'||Boolean(state.academyProgrammesLoaded);
       state.academyPublicCourses=academyCatalogueResult.status==='fulfilled'
         ?(academyCatalogueResult.value.courses||[]):[];
 
@@ -397,30 +400,44 @@
   function studentAccountAcademyPage(){
     var courses=state.studentAcademyData&&state.studentAcademyData.courses||[];
     var programmes=state.studentAcademyData&&state.studentAcademyData.programmes||[];
+    var subscriptions=state.studentAcademyData&&state.studentAcademyData.programmeSubscriptions||[];
     var content='';
     if(state.studentAcademyLoading){
       content='<div class="gb-portal-loading"><span class="gb63-small-loading" aria-label="Loading"></span><span>Loading...</span></div>';
     }else if(state.studentAcademyError){
       content=dataWarning('Your Academy enrolments could not be loaded.',state.studentAcademyError,'loadStudentAcademyData(true)');
-    }else if(courses.length){
-      content='<div class="gb-student-course-grid">'+courses.map(function(course){
+    }else if(programmes.length||courses.some(function(course){return !course.portal_programme_id;})){
+      var programmeCards=programmes.map(function(programme){
+        var programmeCourses=courses.filter(function(course){return String(course.portal_programme_id)===String(programme.id);});
+        var privateProgramme=programme.access_mode==='private';
+        var subscription=subscriptions.find(function(item){return String(item.programmeId||'')===String(programme.id);});
+        var status=privateProgramme?(subscription?.status||'active'):'public';
+        var statusLabel=status==='pending'?'Payment pending':status==='expired'?'Subscription expired':status==='scheduled'?'Renewal scheduled':status==='active'?'Access active':'Public programme';
+        var active=status==='active'||!privateProgramme;
+        var topics=programmeCourses.reduce(function(total,course){return total+(Number(course.totalTopics)||0);},0);
+        var complete=programmeCourses.reduce(function(total,course){return total+(Number(course.completedTopics)||0);},0);
+        var percent=topics?Math.round(complete/topics*100):0;
+        var terms=privateProgramme?'₦'+(Number(programme.price_kobo||0)/100).toLocaleString('en-NG')+' · '+(Number(programme.subscription_days)||0)+' days':'Free public access';
+        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">🎓</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACADEMY PROGRAMME</span><h3>'+esc(programme.name)+'</h3><p>'+esc(programme.description||'Your programme learning space.')+'</p><div class="gb-student-course-progress"><span style="width:'+percent+'%"></span></div><small>'+programmeCourses.length+' subject(s) · '+complete+'/'+topics+' topics completed</small><small>'+esc(terms)+' · '+esc(statusLabel)+'</small><button type="button" class="gb-btn gb-btn-navy" onclick="openStudentAcademyProgramme(&quot;'+escAttr(programme.id)+'&quot;)">'+(active?'Open programme →':status==='pending'?'View payment status →':'Renew programme →')+'</button></div></article>';
+      }).join('');
+      var legacyCourses=courses.filter(function(course){return !course.portal_programme_id;}).map(function(course){
         var completed=Number(course.completedTopics)||0,total=Number(course.totalTopics)||0;
         var percent=total?Math.round(completed/total*100):0;
-        var programme=course.programme||{};
-        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">'+(course.cover_image_url?'<img src="'+escAttr(course.cover_image_url)+'" alt="">':'🎓')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">PROGRAMME SUBJECT</span><h3>'+esc(course.title)+'</h3><p>'+esc(programme.name||course.description||'Continue your programme learning.')+'</p><div class="gb-student-course-progress"><span style="width:'+percent+'%"></span></div><small>'+completed+'/'+total+' topics completed</small><button type="button" class="gb-btn gb-btn-navy" onclick="studentOpenCourseFromAcademy(&quot;'+escAttr(course.id)+'&quot;)">Continue learning →</button></div></article>';
-      }).join('')+'</div>';
-    }else if(programmes.length){
-      content='<div class="gb-student-course-grid">'+programmes.map(function(programme){
-        var subjectCount=courses.filter(function(course){return String(course.portal_programme_id)===String(programme.id);}).length;
-        var privateProgramme=programme.access_mode==='private';
-        var terms=privateProgramme?'₦'+(Number(programme.price_kobo||0)/100).toLocaleString('en-NG')+' · '+(Number(programme.subscription_days)||0)+' days':'Public programme · Free';
-        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">🎓</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACTIVE PROGRAMME</span><h3>'+esc(programme.name)+'</h3><p>'+esc(programme.description||'Your programme learning space.')+'</p><small>'+subjectCount+' subject(s) · '+esc(terms)+'</small><button type="button" class="gb-btn gb-btn-navy" onclick="openStudentAcademyProgramme(&quot;'+escAttr(programme.id)+'&quot;)">Open programme →</button></div></article>';
+        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">'+(course.cover_image_url?'<img src="'+escAttr(course.cover_image_url)+'" alt="">':'🎓')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACADEMY COURSE</span><h3>'+esc(course.title)+'</h3><p>'+esc(course.description||'Continue your guided learning.')+'</p><div class="gb-student-course-progress"><span style="width:'+percent+'%"></span></div><small>'+completed+'/'+total+' topics completed</small><button type="button" class="gb-btn gb-btn-navy" onclick="studentOpenCourseFromAcademy(&quot;'+escAttr(course.id)+'&quot;)">Continue learning →</button></div></article>';
+      }).join('');
+      content='<div class="gb-student-course-grid">'+programmeCards+legacyCourses+'</div>';
+    }else if(subscriptions.length){
+      content='<div class="gb-student-course-grid">'+subscriptions.map(function(item){
+        var status=item.status||'pending';
+        var statusLabel=status==='pending'?'Awaiting payment verification':status==='expired'?'Subscription expired':status==='scheduled'?'Renewal scheduled':'Subscription status: '+status;
+        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">🎓</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">PROGRAMME SUBSCRIPTION</span><h3>'+esc(item.programmeName||item.planName||'Academy programme')+'</h3><p>'+esc(statusLabel)+'</p><small>'+(item.endsAt?'Ends '+esc(formatDateTime(item.endsAt)):'Access period pending')+'</small><button type="button" class="gb-btn gb-btn-outline" onclick="openStudentAcademyCatalogue()">View programme →</button></div></article>';
       }).join('')+'</div>';
     }else{
-      content='<div class="gb-portal-empty"><span>🎓</span><strong>You are not enrolled in an Academy programme yet</strong><p>Explore public programmes or check with the administrator about private programme enrolment.</p><button type="button" class="gb-btn gb-btn-outline" onclick="openStudentAcademyCatalogue()">Browse Academy programmes →</button></div>';
+      content='<div class="gb-portal-empty"><span>🎓</span><strong>You do not have an active Academy programme yet</strong><p>Browse public programmes or view private programme prices and subscription terms. A private programme unlocks its subjects, topics, learning materials and assigned assessments after payment is verified.</p><button type="button" class="gb-btn gb-btn-outline" onclick="openStudentAcademyCatalogue()">Browse Academy programmes →</button></div>';
     }
-    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('GIFTED BRAINZ ACADEMY','My Academy','Open your programme subjects, review administrator-confirmed topic completion and access learning resources.')+content+'</section>');
+    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('GIFTED BRAINZ ACADEMY','My Academy','Your programmes, subjects, administrator-confirmed topic completion and learning resources.')+content+'</section>');
   }
+
 
     async function loadStudentResultsPage(page,showLoading){
     if(state.studentResultsLoading)return;
@@ -434,7 +451,7 @@
     state.studentResultsLoaded=false;
     if(showLoading)render();
     try{
-      var response=await api('student-results',{query:{offset:targetPage*pageSize,limit:pageSize}});
+      var response=await api('student-results',{query:{offset:targetPage*pageSize,limit:pageSize},feedback:'none'});
       if(requestId!==state.studentResultsRequestId||!studentAuth.token)return;
       state.studentResultsRows=Array.isArray(response.results)?response.results:[];
       state.studentResultsHasMore=Boolean(response.hasMore);

@@ -9,10 +9,40 @@ const studentTheme={mode:'light'};
 const state={libraryActivationCode:null,libraryDevices:{},poolDevices:{},quizActivationCode:null,quizDevices:{},adminWhatsAppNumber:'',page:'dashboard',quizzes:[],questions:[],attempts:[],leaderboards:{},libraries:[],feedback:[],feedbackLoading:false,bootstrapWarnings:[],activeQuiz:null,modal:null,aiDraft:[],student:null,studentQuiz:null,studentStage:'intro',studentAnswers:{},studentFlags:new Set(),studentIndex:0,studentSection:null,studentSectionIndexes:{},studentAttemptId:null,studentAttemptToken:null,studentAttemptNumber:0,studentMaxAttempts:1,whatsappOpened:false,studentImageCache:{},studentImagePending:new Set(),studentImageFailed:new Set(),tabSwitchPending:false,timeLeft:0,timer:null,startedAt:null,violations:0,submitting:false,submitError:null,submitRetryCount:0,lastSubmitAuto:false,autoSubmitQueued:false,studentFeedbackSending:false,studentFeedbackSubmitted:false,studentLeaderboardOpen:false,studentLeaderboardRows:[],studentLeaderboardLoading:false,selectedQuestionIds:new Set(),builderSelectedIds:new Set(),deviceId:null,authError:'',health:null,healthLoading:false,healthChecked:false,authRecovery:false,
 pools:[],poolActivationCode:null,poolTopicQuestions:{},poolTopicQuestionsLoading:{},poolQuestionSelection:new Set(),
 studentPool:null,studentPoolStage:'topics',studentPoolSelectedTopics:new Set(),studentPoolMode:'study',studentPoolQuestions:[],studentPoolIndex:0,studentPoolAnswers:{},studentPoolFlags:new Set(),studentPoolFeedbackMap:{},studentPoolAttempt:null,studentPoolTimeLeft:0,studentPoolTimer:null,studentPoolResult:null,studentPoolSubmitting:false,studentPoolStarting:false,studentPoolPracticeCount:'',studentPoolPracticeDuration:'',biltzChallenges:[],biltzLoaded:false,biltzLoading:false,biltzFormVisible:false,biltzEditId:null,biltzParticipantsFor:null,biltzParticipants:[],biltzParticipantsLoading:false,biltzLeaderboard:null,biltzCountdownTimer:null,studentBiltz:null,studentBiltzParticipant:null,studentBiltzPage:false,studentBiltzSlug:'',studentBiltzMessage:'',studentBiltzRegistering:false};
-function applyAdminTheme(){document.body?.classList.remove('admin-theme','student-dark');document.documentElement.style.colorScheme='light';const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content='#0B2D5C';}
-function applyStudentTheme(){document.body?.classList.remove('admin-theme','student-dark');document.documentElement.style.colorScheme='light';const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content='#0B2D5C';}
+const GB_THEME_KEY='gb:appearance-mode';
+function gbCurrentTheme(){return storage.get(GB_THEME_KEY)==='dark'?'dark':'light';}
+function gbUpdateThemeControls(){
+  const dark=gbCurrentTheme()==='dark';
+  document.querySelectorAll('.gb-theme-toggle').forEach(button=>{
+    const icon=button.querySelector('.gb-theme-icon'),label=button.querySelector('.gb-theme-label');
+    if(icon)icon.textContent=dark?'☀':'◐';
+    if(label)label.textContent=dark?'Light mode':'Dark mode';
+    button.setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');
+    button.setAttribute('aria-pressed',dark?'true':'false');
+    button.title=dark?'Switch to light mode':'Switch to dark mode';
+  });
+}
+function applyGbTheme(){
+  const mode=gbCurrentTheme();
+  document.documentElement.dataset.gbTheme=mode;
+  document.documentElement.style.colorScheme=mode;
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.content=mode==='dark'?'#0B1422':'#0B2D5C';
+  gbUpdateThemeControls();
+}
+function toggleGbTheme(){
+  storage.set(GB_THEME_KEY,gbCurrentTheme()==='dark'?'light':'dark');
+  applyGbTheme();
+}
+function gbThemeToggleButton(){
+  const dark=gbCurrentTheme()==='dark';
+  return '<button type="button" class="gb-theme-toggle" onclick="toggleGbTheme()" aria-label="'+(dark?'Switch to light mode':'Switch to dark mode')+'" aria-pressed="'+(dark?'true':'false')+'" title="'+(dark?'Switch to light mode':'Switch to dark mode')+'"><span class="gb-theme-icon" aria-hidden="true">'+(dark?'☀':'◐')+'</span><span class="gb-theme-label">'+(dark?'Light mode':'Dark mode')+'</span></button>';
+}
+function applyAdminTheme(){applyGbTheme();}
+function applyStudentTheme(){applyGbTheme();}
+applyGbTheme();
 function officialLogoHtml(){return `<div class="official-logo-frame"><img class="official-leaderboard-logo" src="assets/icon.png" alt="Gifted Brainz official logo"></div>`;}
-function studentThemeToggle(){return '';}
+function studentThemeToggle(){return gbThemeToggleButton();}
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
 const escAttr=s=>esc(s);
 const safeImageSrc=value=>{const v=String(value??'').trim();const dataOk=/^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/i.test(v);if(dataOk)return v;try{const u=new URL(v);return u.protocol==='https:'&&u.hostname&&!u.username&&!u.password?u.href:'';}catch{return '';}};
@@ -295,10 +325,21 @@ function shell(content){
   </aside>
   <button id="hubMenuScrim" class="hub-menu-scrim" type="button" aria-label="Close navigation" onclick="document.getElementById('sidebar').classList.remove('open')"></button>
   <main class="main"><header class="topbar"><div class="top-left"><button type="button" class="mobile-menu" aria-label="Open navigation" onclick="document.getElementById('sidebar').classList.toggle('open')">☰ Menu</button><span class="crumb">${esc(pageName())}</span></div>
-    <div class="user-chip"><span class="admin-label">Administrator</span><button class="mini hub-signout" onclick="logoutAdmin()" title="Sign out">Sign out</button></div></header>
+    <div class="user-chip"><span class="admin-label">Administrator</span>${gbThemeToggleButton()}<button class="mini hub-signout" onclick="logoutAdmin()" title="Sign out">Sign out</button></div></header>
   <section class="content">${state.bootstrapWarnings?.length?`<div class="system-warning" role="status"><div><strong>Some dashboard data is temporarily unavailable.</strong><div>${state.bootstrapWarnings.slice(0,3).map(w=>`<span>${esc(w)}</span>`).join('')}</div></div><button class="mini" onclick="retryAdminLoad()">↻ Retry</button></div>`:''}${content}</section></main></div>`;
 }
-function login(){const h=state.health;const healthText=state.healthLoading?'Checking server configuration…':h?(h.databaseOk?'Database connected':'Database problem detected')+' • '+(h.aiConfigured?'Groq key configured':'Groq key missing'):'Server status not checked yet';return `<div class="login-wrap"><div class="login-card"><img src="assets/icon.png" alt="Gifted Brainz"><div class="eyebrow">Gifted Brainz Assessment Hub</div><h1>Administrator Sign In</h1><p>Manage CBTs, question banks, AI-assisted content, student forms and performance data from one secure workspace.</p>${state.authError?`<div class="error-banner" role="alert"><strong>Dashboard could not load</strong><span>${esc(state.authError)}</span>${auth.token?`<button class="mini" onclick="retryAdminLoad()">Retry dashboard</button>`:''}</div>`:''}<div class="health-banner ${h?.databaseOk&&h?.aiConfigured?'ok':''}"><strong>Server check</strong><span>${esc(healthText)}</span>${!state.healthChecked||state.healthLoading?'':`<button class="mini" onclick="checkHealth(true)">Refresh</button>`}</div><div class="field"><label>Admin password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter password" onkeydown="if(event.key==='Enter')loginAdmin()"></div><button class="btn btn-primary wide" onclick="loginAdmin()">Sign in securely</button>${auth.token?`<button class="btn btn-ghost wide" style="margin-top:8px" onclick="retryAdminLoad()">Retry dashboard</button>`:''}<div class="login-note">Student quiz links never open this dashboard.</div></div></div>`}
+function login(){
+  const h=state.health;
+  const healthText=state.healthLoading?'Checking server configuration…':h?(h.databaseOk?'Database connected':'Database problem detected')+' • '+(h.aiConfigured?'Groq key configured':'Groq key missing'):'Server status not checked yet';
+  return '<main class="gb-admin-login-page"><header class="gb-admin-login-nav"><a class="academy-brand" href="'+esc(location.pathname)+'"><img src="assets/icon.png" alt=""><span><strong>GIFTED BRAINZ</strong><small>ASSESSMENT EXAMINATION ACADEMY</small></span></a>'+gbThemeToggleButton()+'</header>'+
+  '<section class="login-wrap"><div class="login-card"><img src="assets/icon.png" alt="Gifted Brainz"><div class="eyebrow">Gifted Brainz Assessment Hub</div><h1>Administrator Login</h1><p>Sign in to manage examinations, question banks, learning resources and student performance.</p>'+
+  (state.authError?'<div class="error-banner" role="alert"><strong>Dashboard could not load</strong><span>'+esc(state.authError)+'</span>'+(auth.token?'<button class="mini" onclick="retryAdminLoad()">Retry dashboard</button>':'')+'</div>':'')+
+  '<div class="health-banner '+(h&&h.databaseOk&&h.aiConfigured?'ok':'')+'"><strong>Server check</strong><span>'+esc(healthText)+'</span>'+(!state.healthChecked||state.healthLoading?'':'<button class="mini" onclick="checkHealth(true)">Refresh</button>')+'</div>'+
+  '<div class="field"><label>Administrator password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter administrator password" onkeydown="if(event.key===\\'Enter\\')loginAdmin()"></div>'+
+  '<button class="btn btn-primary wide" onclick="loginAdmin()">Sign in securely</button>'+
+  (auth.token?'<button class="btn btn-ghost wide" style="margin-top:8px" onclick="retryAdminLoad()">Retry dashboard</button>':'')+
+  '<a class="gb-admin-back-link" href="'+esc(location.pathname)+'">← Back to homepage</a></div></section></main>';
+}
 
 // ------------------------- CBT schedules -------------------------
 // Live schedule countdowns; UI hints only. The API independently enforces all CBT opening/closing times.

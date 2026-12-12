@@ -25,7 +25,7 @@ const cases=[
  ['Photo result embargo',api.includes('challenge-grade-submitted')&&api.includes('Return no score, rubric or answer before scheduled release')],
  ['Photo private admin-only retrieval',api.includes("action==='challenge-answer-image'")&&api.includes('storage/v1/object/authenticated/daily_answer_images')],
  ['Official branding, not GB monogram',daily.includes('gb-daily-hero-type')&&!daily.includes('>GB</span>')],
- ['Custom CSS included last',html.includes('upgrade-v51.15.css?v=51.15.0')&&css.includes('.gb-daily-premium-hero')],
+ ['Custom CSS included last',html.includes('upgrade-v51.15.css?v=64.0.0')&&css.includes('.gb-daily-premium-hero')],
  ['DB migration included',sql.includes('answer_image_path')&&sql.includes('ai_review_started_at')&&sql.includes('daily_answer_images')],
  ['Browser camera allowed by policy',api.includes("camera=(self), microphone=(), geolocation=()")],
 ];

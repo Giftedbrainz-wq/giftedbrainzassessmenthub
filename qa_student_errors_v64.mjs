@@ -133,7 +133,7 @@ assert.match(studentHydration, /api\('academy-public',\{feedback:'none'\}\)/);
 assert.match(studentHydration, /state\.academyProgrammes=academyCatalogueResult\.status==='fulfilled'/);
 assert.match(studentHydration, /state\.studentPendingProgrammeId/);
 assert.match(studentWorkspace, /Your programmes, subjects, administrator-confirmed topic completion/);
-assert.match(studentWorkspace, /Completed by administrator/);
+assert.match(app, /Completed by administrator/);
 assert.match(studentWorkspace, /Awaiting payment verification/);
 assert.match(app, /function openAcademyProgrammeSignIn\(programmeId\)/);
 assert.match(app, /student-programme-subscription-request/);

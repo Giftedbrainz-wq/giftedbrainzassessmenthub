@@ -1,56 +1,71 @@
-# Gifted Brainz Assessment Hub — v61.0.0 Preview
+# Gifted Brainz Assessment Hub — v62.0.0 Preview
 
-This release refreshes the student workspace visual experience while preserving the existing administrator and student application functions.
+This release restores the photographic public homepage and adds application-wide operation feedback, a shared SVG icon system and stronger Gifted Brainz blue branding.
 
-## Student workspace design
+## Public homepage
 
-- Adds a fixed left-hand student navigation sidebar with Overview, Learning, My Progress and Account sections.
-- Adds a clean top bar with the active page, date, learner identity and sign-out action.
-- Redesigns the student dashboard with a welcome panel, summary cards, quick-access cards, course previews, a recent-score chart, assessment discovery and recent results.
-- Applies consistent typography, white cards, blue highlights, restrained gold accents, clear spacing and responsive layouts.
-- Refreshes the appearance of student assessment, library, question-pool, Academy, results, support and profile pages to match the new workspace frame.
-- Adds a mobile layout that changes the full-height sidebar into a compact horizontally scrolling navigation.
+- The root URL now explicitly renders the photographic Gifted Brainz welcome page for signed-out visitors.
+- The previous catalogue-style “One platform. Many possibilities.” page is no longer used as the root homepage.
+- The page rotates through the existing student-focused study, CBT room, answer-sheet and books backgrounds.
+- The landing page provides only the two primary entry choices: Student Login and Administrator Login.
+- The student sign-in still uses the existing Google-only learner gateway; administrator sign-in remains separate.
+- The application will show an animated branded loading fallback rather than falling back to the old catalogue page if the homepage script is unavailable.
 
-## Loading experience
+## Application-wide loading feedback
 
-- Replaces the student workspace's static loading page with an animated Gifted Brainz emblem, moving progress indicator, synchronisation caption and shimmer skeleton cards.
-- Gives the other portal loading state a more visible animated treatment.
-- Respects the browser's reduced-motion preference.
+- Added a shared network-operation indicator by wrapping same-origin `/api?action=...` requests.
+- It covers the existing application API calls across both student and administrator experiences, including authentication, dashboard data, catalogue access, assessment actions, results, student records, Academy, question bank, pools, settings, publishing and file processing requests that use the API.
+- The top status indicator is delayed briefly to avoid flashing for very fast requests.
+- Action buttons receive an inline spinner and temporary disabled state while their API request is active.
+- Loading messages are contextual, e.g. opening the administrator portal, preparing the student workspace, publishing an assessment, saving questions, loading results, submitting an examination and uploading a file.
+- The existing student workspace animated skeleton and CBT loading experience are retained.
+- The administrator login, dashboard and data operations also receive the global feedback indicator.
+
+## Icons and visual identity
+
+- Replaced the administrator sidebar emoji icons with consistent inline SVG line icons.
+- Replaced the primary student sidebar and dashboard icons with the same SVG icon family.
+- Added a MutationObserver-based normaliser for decorative icon containers across public, student and administrator screens, so known standalone emoji/glyph icons are rendered as SVGs rather than mixed emoji.
+- Reinforced Gifted Brainz navy and royal blue across the student sidebar, active navigation, welcome panel, dashboard metrics, action icons and loading indicators.
+- Retained white surfaces, subtle blue-grey borders and restrained gold accents.
 
 ## Appearance
 
-- Removes Dark Mode and Light/Dark switch controls from the public homepage, student login, student workspace, active CBT and administrator pages.
-- The application now uses one consistent Light Mode appearance.
+- Dark Mode remains removed. The application uses one consistent light appearance.
+- No Light/Dark switch is displayed on the homepage, student screens, administrator screens or CBT interface.
 
 ## Existing functions preserved
 
-- Existing Google Identity Services student authentication and server-side student sessions.
-- Existing administrator password login and session validation.
-- Existing student records, assigned assessments, results, CBT Library, Question Pools, Academy courses, support and profile actions.
-- Existing CBT timing, submission, results and activation rules.
-- Existing API handler and database schema. No SQL migration is introduced.
+- Google Identity Services student authentication and server-side student session.
+- Administrator password authentication and session validation.
+- Student records, assigned assessments, CBT Library, Question Pools, Academy, results and support.
+- Existing examination timing, answer saving, submission, review, scheduling and access rules.
+- Existing API implementation, Supabase schema and EdgeOne environment variables. No database migration or authentication backend change is introduced.
 
-## Frontend files changed or added
+## Files changed or added
 
-- `app.js` — student-specific dashboard shell and light-only appearance.
-- `student-workspace-v59.js` — student sidebar, dashboard cards, performance chart and animated workspace loading.
-- `student-workspace-v61.css` — new dashboard visual system, responsive layouts and loading animations.
-- `public-home-v60.js` — remove theme-switch behaviour; enforce light appearance.
-- `auth-gateway-v59.js` — remove theme control from Google-only student sign-in.
-- `index.html` — load the v61 stylesheet and updated frontend script versions.
-- `package.json` — release version and syntax check.
+- `app.js` — force the photographic homepage at the root URL; SVG icons in administrator navigation.
+- `student-workspace-v59.js` — SVG icons across student navigation and dashboard.
+- `public-home-v60.js` — SVG entry icons on the photographic homepage.
+- `global-feedback-v62.js` — global API-operation feedback, button spinners and shared icon library.
+- `brand-and-feedback-v62.css` — operation indicator, branded loading splash, blue design system and responsive styling.
+- `index.html` — loads the new global feedback and brand styles; animated boot fallback; cache versions.
+- `package.json` — release version and global feedback syntax check.
 
-## Preview deployment
+## Preview deployment and acceptance
 
-Deploy the `v58-preview` branch to the EdgeOne Preview environment. Deploy the full runtime rather than copying only the changed files. Preserve all current EdgeOne environment variables and the existing `edge-functions/api/index.js`.
+Deploy the `v58-preview` branch to the EdgeOne environment serving the preview site. Deploy the complete frontend runtime, not only the changed files. Keep existing EdgeOne environment variables and `edge-functions/api/index.js` unchanged.
 
-Verify the following on desktop and mobile:
-1. Student Google sign-in and return to the student dashboard.
-2. Sidebar navigation to every existing student section.
-3. Dashboard statistics, performance chart, course cards and recent results.
-4. Animated loading during student workspace and assessment data loading.
-5. Active CBT start, navigation, timer, submission and result access.
-6. Administrator login and dashboard.
-7. Confirm there is no Dark Mode control anywhere in the app.
+Verify:
+1. Opening the root URL displays the rotating photographic homepage, not the old “One platform” catalogue page.
+2. Student Login opens the Google-only screen.
+3. Administrator Login still works with the existing administrator credentials.
+4. API operations on both sides display contextual loading feedback and inline button spinners.
+5. Student dashboard, assessment pages, CBT Library, Question Pools, Academy and results remain functional.
+6. Administrator dashboard, analytics, Portal Manager, student records, CBT creation, question bank, publishing and settings remain functional.
+7. Navigation icons use the shared SVG style.
+8. Gifted Brainz blue is clearly visible throughout student screens.
+9. No Dark Mode control remains.
+10. Desktop and mobile layouts remain usable.
 
-The updated source has passed JavaScript syntax checks. Live visual verification remains subject to deployment to EdgeOne Preview.
+JavaScript syntax checks are part of `npm run check`. Live visual and EdgeOne deployment verification remain outstanding until the preview branch is deployed.

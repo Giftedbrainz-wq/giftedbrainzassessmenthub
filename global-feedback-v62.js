@@ -60,7 +60,7 @@
     '🏠':'house','📊':'chart','🌐':'globe','🎓':'graduation','👥':'users','📣':'megaphone','📈':'trend',
     '📝':'clipboard','📚':'book','✍':'pen','✦':'sparkles','🏆':'trophy','💬':'message','🗂️':'library',
     '🧠':'brain','⚙️':'settings','▦':'grid','▤':'clipboard','▧':'library','⊞':'grid','◷':'clock',
-    '⌂':'house','◎':'user','✉':'mail','✓':'check','▥':'chart','📅':'calendar','🔔':'bell','📄':'file','🔒':'shield',
+    '⌂':'house','◎':'user','✉':'mail','🗓':'calendar','👤':'user','✓':'check','▥':'chart','📅':'calendar','🔔':'bell','📄':'file','🔒':'shield',
     '🧩':'puzzle','▣':'grid','🏅':'medal','✅':'check','🔍':'search','📤':'upload','🧮':'calculator','❓':'circle-help','➕':'plus','🗑':'trash','⚠':'alert','🔐':'lock-keyhole','🔒':'lock-keyhole','🔗':'link','★':'star','☆':'star','🤖':'bot','🎯':'target','👑':'crown','👁':'eye','🖼':'image','🏁':'flag','✗':'x','💳':'credit-card','✏':'pen','✎':'pen','📖':'book-open','📕':'book','📘':'book','🗂':'library','⚙':'settings','✧':'sparkles','➤':'arrow-right','🏡':'house'
   };
   function icon(name,size){
@@ -149,7 +149,7 @@
       'public-library':'Opening CBT Library…',
       'public-pool':'Preparing Question Pools…',
       'attempt-start':'Preparing your examination…',
-      attempt:'Saving your examination progress…',
+      attempt:'Submitting your examination…',
       'attempt-submit':'Submitting your examination…',
       'challenge-submit':'Submitting your answers…',
       'pool-practice-submit':'Checking your practice answers…',

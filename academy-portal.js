@@ -4,6 +4,7 @@
   const API='/api', RECENT_KEY='gb:academy:recent:';
   const state={client:null,config:null,session:null,user:null,initPromise:null,catalog:[],subjects:[],subject:'',search:'',busy:false,recovery:false};
   const esc=function(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];});};
+  const STUDENT_SUPPORT_ERROR='We could not complete this request. Please contact the administrator for assistance.';
   function nameOf(user){
     const m=user&&user.user_metadata?user.user_metadata:{};
     const n=String(m.full_name||m.name||m.display_name||m.preferred_username||'').trim();
@@ -40,7 +41,8 @@
   function token(){return String(state.session&&state.session.access_token||'');}
   function message(text,kind){
     const n=document.getElementById('academyAuthMessage');if(!n)return;
-    n.textContent=text||'';n.className='academy-message '+(kind||'error');n.hidden=!text;
+    n.textContent=!text?'':kind==='success'?text:STUDENT_SUPPORT_ERROR;
+    n.className='academy-message '+(kind||'error');n.hidden=!text;
   }
   function busy(on,label){
     state.busy=!!on;
@@ -120,6 +122,7 @@
     const view=mode==='signup'?'signup':mode==='reset'?'reset':mode==='recovery'?'recovery':'signin';
     const title=view==='signup'?'Create your account':view==='reset'?'Reset your password':view==='recovery'?'Choose a new password':'Student Login';
     const subtitle=view==='signup'?'Create your Gifted Brainz account with your email address and a password.':view==='reset'?'We will send a secure password-reset link if the account exists.':view==='recovery'?'Choose a new password for your Gifted Brainz account.':'Sign in with your email and password, or continue with Google.';
+    const shownMessage=msg?(kind==='success'?msg:STUDENT_SUPPORT_ERROR):'';
     const fields=view==='signup'
       ? '<label>Full name<input name="fullName" type="text" autocomplete="name" maxlength="100" required placeholder="Enter your full name"></label><label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"></label><label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters"></label>'
       : view==='signin'
@@ -148,7 +151,7 @@
       '<a class="academy-login-logo" href="'+esc(location.pathname)+'" aria-label="Return to homepage"><img src="assets/icon.png" alt="Gifted Brainz"></a>'+
       '<div class="academy-kicker academy-centre">STUDENT PORTAL</div><h1>'+title+'</h1>'+
       '<p class="academy-google-only-sub">'+subtitle+'</p>'+
-      (msg?'<div id="academyAuthMessage" class="academy-message '+(kind||'error')+'" role="alert">'+esc(msg)+'</div>':'<div id="academyAuthMessage" class="academy-message" role="alert" hidden></div>')+
+      (shownMessage?'<div id="academyAuthMessage" class="academy-message '+(kind||'error')+'" role="alert">'+esc(shownMessage)+'</div>':'<div id="academyAuthMessage" class="academy-message" role="alert" hidden></div>')+
       googleMarkup+
       '<form id="academyEmailForm" class="academy-auth-form" novalidate>'+fields+'<button class="academy-primary-button" type="submit" data-academy-submit>'+submitLabel+'</button></form>'+
       utility+switchMarkup+
@@ -315,7 +318,7 @@
     try{await loadCatalog();renderHomeView();}
     catch(e){
       renderHomeView();
-      const n=document.createElement('div');n.className='academy-message error academy-catalog-warning';n.textContent=e&&e.message?e.message:'Unable to load published examinations.';
+      const n=document.createElement('div');n.className='academy-message error academy-catalog-warning';n.textContent=STUDENT_SUPPORT_ERROR;
       const target=document.getElementById('academyExplore');if(target)target.prepend(n);
     }
   }
@@ -329,12 +332,12 @@
       return landingView();
     }catch(e){
       const params=new URLSearchParams(location.search);
-      if(params.get('student')==='1')authView('signin',e&&e.message?e.message:'The student sign-in service is unavailable.');
+      if(params.get('student')==='1')authView('signin',STUDENT_SUPPORT_ERROR);
       else landingView();
       const root=document.getElementById('app');
       if(root&&!params.has('student')){
         const note=document.createElement('div');note.className='academy-message error academy-home-service-note';
-        note.textContent=e&&e.message?e.message:'The academy sign-in service is unavailable.';
+        note.textContent=STUDENT_SUPPORT_ERROR;
         const hero=root.querySelector('.academy-hero-copy');if(hero)hero.appendChild(note);
       }
     }

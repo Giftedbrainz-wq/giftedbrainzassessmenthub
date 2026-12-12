@@ -3217,7 +3217,7 @@ async function handler(context) {
     if (action.startsWith('admin-academy')) {
       if (!(await isAdmin(context, request))) return bad('Administrator authentication required.', 401);
       if (action === 'admin-academy' && request.method === 'GET') {
-        const [courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools] = await Promise.all([
+        const [courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, allSubscriptions, allPayments] = await Promise.all([
           sbAll(context, 'gb_academy_courses', 'select=*&order=created_at.desc', 100, 10000),
           sbAll(context, 'gb_academy_modules', 'select=*&order=sort_order.asc', 200, 30000),
           sbAll(context, 'gb_academy_lessons', 'select=*&order=sort_order.asc', 300, 50000),
@@ -3230,9 +3230,43 @@ async function handler(context) {
           sbAll(context, 'quizzes', 'select=id,title,slug,status,access_mode&order=created_at.desc', 250, 25000),
           sbAll(context, 'gb_academy_programmes', 'select=*&order=created_at.asc', 100, 10000),
           sbAll(context, 'gb_academy_programme_resources', 'select=*&order=created_at.asc', 800, 40000),
-          sbAll(context, 'question_pools', 'select=id,slug,name,description,access_mode&order=name.asc', 200, 10000)
+          sbAll(context, 'question_pools', 'select=id,slug,name,description,access_mode&order=name.asc', 200, 10000),
+          sbAll(context, 'gb_subscriptions', 'select=id,student_id,plan_id,plan_name,amount_kobo,currency,status,starts_at,ends_at,created_at,updated_at&order=created_at.desc', 200, 30000),
+          sbAll(context, 'gb_payments', 'select=id,student_id,subscription_id,amount_kobo,currency,payment_method,reference,status,paid_at,verified_at,created_at&order=created_at.desc', 200, 30000)
         ]);
-        return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools });
+        const programmePlanIds = new Set((programmes||[]).map(p=>String(p.plan_id||'')).filter(Boolean));
+        const studentMap = new Map((students||[]).map(student=>[String(student.id),student]));
+        const paymentMap = new Map();
+        for (const payment of allPayments||[]) {
+          const key=String(payment.subscription_id||'');
+          if(key&&!paymentMap.has(key))paymentMap.set(key,payment);
+        }
+        const programmeSubscriptions=(allSubscriptions||[])
+          .filter(subscription=>programmePlanIds.has(String(subscription.plan_id||'')))
+          .map(subscription=>{
+            const student=studentMap.get(String(subscription.student_id))||{};
+            const payment=paymentMap.get(String(subscription.id))||null;
+            const startMs=subscription.starts_at?Date.parse(subscription.starts_at):0;
+            const endMs=subscription.ends_at?Date.parse(subscription.ends_at):Infinity;
+            const effectiveStatus=subscription.status==='active'&&startMs>Date.now()?'scheduled'
+              :subscription.status==='active'&&endMs<=Date.now()?'expired'
+              :subscription.status;
+            return {
+              ...subscription,status:effectiveStatus,
+              studentName:student.full_name||'Student',
+              studentCode:student.student_code||'',
+              studentEmail:student.email||'',
+              payment:payment?{
+                id:payment.id,status:payment.status,
+                method:payment.payment_method||'',
+                reference:payment.reference||'',
+                amountKobo:Number(payment.amount_kobo)||0,
+                paidAt:payment.paid_at||null,
+                verifiedAt:payment.verified_at||null
+              }:null
+            };
+          });
+        return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, programmeSubscriptions });
       }
       if (action === 'admin-academy-programme-save' && request.method === 'POST') {
         const id = cleanText(body.id || body.programmeId).slice(0,100);

@@ -34,7 +34,7 @@ assert.match(signupFlow, /gb_student_email_verifications/);
 assert.match(signupFlow, /deriveStudentPassword\(context,\s*password\)/);
 assert.match(signupFlow, /hmacSha512Hex\(verificationSecret/);
 assert.match(signupFlow, /sendPortalEmail\(/);
-assert.match(signupFlow, /10 \* 60 \* 1000/);
+assert.match(signupFlow, /10\s*\*\s*60\s*\*\s*1000/);
 assert.match(resendFlow, /send_count/);
 assert.match(resendFlow, /60000/);
 assert.match(resendFlow, /sendPortalEmail\(/);

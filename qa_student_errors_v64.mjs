@@ -235,6 +235,9 @@ assert.match(academyModalSource,/data-programme-resource="question_bank"/);
 const topicAdminSource = app.slice(app.indexOf('async function academyToggleTopicCompletion'),app.indexOf('function academyOpenModal'));
 assert.match(topicAdminSource,/admin-academy-topic-complete/);
 assert.match(app,/Completed by administrator/);
+assert.match(app,/const orderedModules=\[\.\.\.\(course\.modules\|\|\[\]\)\]/);
+assert.match(app,/const nextModuleId=orderedModules\.find\(module=>!module\.is_completed\)/);
+assert.match(app,/topicStatus==='next'\?'Up next'/);
 assert.match(app,/Upcoming topic/);
 assert.doesNotMatch(studentWorkspace,/Mark topic as completed|Complete this topic/i);
 

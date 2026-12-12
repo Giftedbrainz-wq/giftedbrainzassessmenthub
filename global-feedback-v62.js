@@ -238,9 +238,24 @@
     var details=requestDetails(input);
     if(!details)return savedFetch(input,init);
     var ticket=begin(details.action);
+    var ended=false;
+    function complete(){if(ended)return;ended=true;finish(ticket);}
     var result;
-    try{result=savedFetch(input,init);}catch(error){finish(ticket);throw error;}
-    return Promise.resolve(result).finally(function(){finish(ticket);});
+    try{result=savedFetch(input,init);}catch(error){complete();throw error;}
+    return Promise.resolve(result).then(function(response){
+      if(!response)return response;
+      try{
+        if(typeof response.text==='function'){
+          var originalText=response.text.bind(response);
+          response.text=function(){return Promise.resolve(originalText()).finally(complete);};
+        }
+        if(typeof response.json==='function'){
+          var originalJson=response.json.bind(response);
+          response.json=function(){return Promise.resolve(originalJson()).finally(complete);};
+        }
+      }catch(error){complete();}
+      return response;
+    },function(error){complete();throw error;});
   };
   function clicked(event){
     var node=event.target&&event.target.closest?event.target.closest('button,input[type="submit"],[role="button"]'):null;

@@ -62,20 +62,22 @@
   opacity:.82;animation:gb63-inline-spin .72s linear infinite;
 }
 /* Non-blocking feedback for navigation and background requests without a button. */
+/* Ordinary operations use the plain, lightweight loading treatment. */
 .gb63-compact-indicator{
-  position:fixed;z-index:49000;top:12px;right:16px;
-  display:flex;align-items:center;gap:8px;max-width:min(340px,calc(100vw - 24px));
-  padding:8px 12px;border:1px solid rgba(255,255,255,.16);border-radius:999px;
-  background:#0b2d5c;color:#fff;box-shadow:0 8px 24px rgba(11,45,92,.18);
-  font:600 10px/1.25 "Plus Jakarta Sans",Arial,sans-serif;
-  opacity:0;visibility:hidden;transform:translateY(-5px);pointer-events:none;
-  transition:opacity .16s ease,transform .16s ease,visibility .16s;
+  position:fixed;z-index:49000;inset:0;width:100vw;height:100vh;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  max-width:none;margin:0;padding:0;border:0;border-radius:0;
+  background:#fff;color:#7b8798;box-shadow:none;
+  font:500 11px/1.35 "Plus Jakarta Sans",Arial,sans-serif;
+  opacity:0;visibility:hidden;transform:none;pointer-events:auto;
+  transition:opacity .14s ease,visibility .14s;
 }
-.gb63-compact-indicator.is-visible{opacity:1;visibility:visible;transform:translateY(0)}
-.gb63-compact-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gb63-compact-indicator.is-visible{opacity:1;visibility:visible;transform:none}
+.gb63-compact-label{min-width:0;overflow:visible;text-overflow:clip;white-space:nowrap}
 .gb63-compact-spinner{
-  display:inline-block;flex:none;width:12px;height:12px;border:2px solid rgba(255,255,255,.45);
-  border-top-color:#fff;border-radius:50%;animation:gb63-inline-spin .72s linear infinite;
+  display:inline-block;flex:none;width:13px;height:13px;
+  border:2px solid #d9e8ff;border-top-color:#2878ef;border-radius:50%;
+  animation:gb63-inline-spin .72s linear infinite;
 }
 button[aria-busy="true"]{cursor:progress!important}
 @keyframes gb63-logo-orbit{to{transform:rotate(360deg)}}

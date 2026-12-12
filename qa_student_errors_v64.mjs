@@ -15,4 +15,7 @@ assert.match(app, /throw gbStudentSafeError\(e\)/);
 assert.match(app, /throw gbStudentSafeError\(lastError\)/);
 assert.match(app, /function gbStudentSafeToastText/);
 assert.match(auth, /Google sign-in is temporarily unavailable\. Please contact the administrator\./);
+assert.ok(app.includes('state.studentAcademyError=gbStudentSafeError(error).message'));
+assert.ok((app.match(/esc\\(gbStudentSafeError\\(e\\)\\.message\\)/g)||[]).length>=3);
+assert.ok(app.includes('status.textContent=gbStudentSafeError(error).message'));
 console.log('Student-facing error regression checks passed.');

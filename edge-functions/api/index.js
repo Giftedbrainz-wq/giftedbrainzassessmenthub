@@ -1989,7 +1989,12 @@ async function handler(context) {
     }
 
     if (action === 'public-auth-config' && request.method === 'GET') {
-      return json({ googleClientId: cleanText(env(context, 'GOOGLE_CLIENT_ID')) });
+      const googleClientId = cleanText(env(context, 'GOOGLE_CLIENT_ID'));
+      return json({
+        googleClientId,
+        googleConfigured: Boolean(googleClientId),
+        authConfigApiVersion: 'v59.2.0'
+      });
     }
 
     if (action === 'portal-public' && request.method === 'GET') {

@@ -39,10 +39,18 @@ function gb59PrepareGoogleSignIn() {
   if (!state.googleAuthConfigLoaded && !state.googleAuthConfigLoading) {
     state.googleAuthConfigLoading = true;
     api('public-auth-config').then(function (config) {
+      if (config.authConfigApiVersion !== 'v59.2.0') {
+        throw new Error('The Google authentication API is out of date. Deploy the latest v58-preview API function.');
+      }
       state.googleClientId = String(config.googleClientId || '');
-      state.googleAuthConfigError = '';
-    }).catch(function () {
-      state.googleAuthConfigError = 'Google sign-in is temporarily unavailable. You can use your registered email and password.';
+      state.googleAuthConfigError = state.googleClientId
+        ? ''
+        : 'Google sign-in is not configured in this EdgeOne environment. Add the GOOGLE_CLIENT_ID environment variable.';
+    }).catch(function (error) {
+      var status = Number(error && error.status) || 0;
+      var detail = status ? ' (HTTP ' + status + ')' : (error && error.message ? ' (' + String(error.message).slice(0, 140) + ')' : '');
+      state.googleClientId = '';
+      state.googleAuthConfigError = 'Google sign-in configuration could not be loaded' + detail + '. Check that the latest API is deployed to this same website environment. Email sign-in remains available.';
     }).finally(function () {
       state.googleAuthConfigLoaded = true;
       state.googleAuthConfigLoading = false;

@@ -176,11 +176,12 @@
     indicator.setAttribute('role','status');
     indicator.setAttribute('aria-live','polite');
     indicator.setAttribute('aria-atomic','true');
+    var entryTitle=isAdmin()?'Opening your administrator portal…':isStudent()?'Opening your student portal…':'Please wait…';
     indicator.innerHTML=
       '<section class="gb63-loader-card">'+
         '<div class="gb63-loader-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div>'+
         '<span class="gb63-loader-brand">GIFTED BRAINZ</span>'+
-        '<h1 class="gb63-loader-title">Please wait…</h1>'+
+        '<h1 class="gb63-loader-title">'+entryTitle+'</h1>'+
         '<div class="gb63-loader-progress" aria-hidden="true"><i></i></div>'+
       '</section>';
     (document.body||document.documentElement).appendChild(indicator);
@@ -193,7 +194,7 @@
     compactIndicator.setAttribute('role','status');
     compactIndicator.setAttribute('aria-live','polite');
     compactIndicator.setAttribute('aria-atomic','true');
-    compactIndicator.innerHTML='<i class="gb63-compact-spinner" aria-hidden="true"></i><span class="gb63-compact-label">Please wait…</span>';
+    compactIndicator.innerHTML='<i class="gb63-compact-spinner" aria-hidden="true"></i><span class="gb63-compact-label">Loading...</span>';
     (document.body||document.documentElement).appendChild(compactIndicator);
     return compactIndicator;
   }
@@ -204,7 +205,7 @@
     makeCompactIndicator();
     var node=compactIndicator;
     var text=node.querySelector('.gb63-compact-label');
-    if(text&&text.textContent!=='Please wait…')text.textContent='Please wait…';
+    if(text&&text.textContent!=='Loading...')text.textContent='Loading...';
   }
   function scheduleCompactIndicator(){
     if(!compactActive||fullPageActive)return;
@@ -363,7 +364,8 @@
   function bootSplash(){
     var root=document.getElementById('app');
     if(!root||!root.querySelector('.gb63-initial-fallback'))return;
-    root.innerHTML='<main class="gb63-loader-screen"><section class="gb63-loader-card"><div class="gb63-loader-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div><span class="gb63-loader-brand">GIFTED BRAINZ</span><h1 class="gb63-loader-title">Opening your learning space…</h1><p class="gb63-loader-subtitle">Preparing examinations, learning and student services.</p><div class="gb63-loader-progress"><i></i></div><p class="gb63-loader-caption">Please wait while we prepare this page.</p></section></main>';
+    var entryTitle=isAdmin()?'Opening your administrator portal…':isStudent()?'Opening your student portal…':'Opening Gifted Brainz…';
+    root.innerHTML='<main class="gb63-loader-screen"><section class="gb63-loader-card"><div class="gb63-loader-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div><span class="gb63-loader-brand">GIFTED BRAINZ</span><h1 class="gb63-loader-title">'+entryTitle+'</h1><div class="gb63-loader-progress"><i></i></div></section></main>';
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bootSplash,{once:true});else bootSplash();
 

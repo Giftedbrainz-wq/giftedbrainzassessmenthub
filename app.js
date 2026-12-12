@@ -401,6 +401,10 @@ function portalAcademy(){
     '<section class="gb-portal-catalogue"><div class="gb-portal-section-heading"><div><h2>Available programmes</h2><p>Choose a programme to view its details and subjects.</p></div><span>'+programmes.length+' programme(s)</span></div>'+
     (cards?'<div class="gb-portal-card-grid">'+cards+'</div>':'<div class="gb-portal-empty"><strong>No published programmes are available yet</strong><p>New programmes will appear here when published.</p></div>')+'</section>');
 }
+function openAcademyProgrammeSignIn(programmeId){
+  state.studentPendingProgrammeId=String(programmeId||'');
+  openStudentAccount();
+}
 async function requestAcademyProgrammeSubscription(programmeId){
   if(!studentAuth.token){openStudentAccount();return;}
   if(state.academySubscriptionSubmitting)return;
@@ -459,7 +463,7 @@ function portalProgrammeDetail(){
   if(!privateProgramme){
     action='<span class="gb-programme-note">This is a public programme. Its published subjects are available to students.</span>';
   }else if(!studentAuth.token){
-    action='<div class="gb-programme-action-copy"><p>Subscribe to access all subjects, topics, learning materials and assigned assessments in this programme.</p><button class="gb-btn gb-btn-gold" onclick="openStudentAccount()">Sign in to subscribe →</button></div>';
+    action='<div class="gb-programme-action-copy"><p>Subscribe to access all subjects, topics, learning materials and assigned assessments in this programme.</p><button class="gb-btn gb-btn-gold" onclick="openAcademyProgrammeSignIn(&quot;'+escAttr(programme.id)+'&quot;)">Sign in to subscribe →</button></div>';
   }else if(pending){
     action='<div class="gb-programme-pending" role="status"><strong>Payment request submitted</strong><p>Your bank transfer is awaiting administrator verification. Programme access will activate after the payment is verified.</p></div>';
   }else{

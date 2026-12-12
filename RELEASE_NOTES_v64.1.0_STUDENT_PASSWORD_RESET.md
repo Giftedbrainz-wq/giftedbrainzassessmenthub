@@ -13,6 +13,7 @@
 ## Database
 
 - Adds `password_reset_token_hash` and `password_reset_expires_at` to `public.gb_students`.
+- The historical `gb_student_email_verifications` table may remain from v63, but current signup does not query it and the old OTP API routes are disabled.
 - Adds a partial unique index on non-null token hashes.
 - Revokes direct access to the reset-token columns from `anon` and `authenticated`; the EdgeOne server uses the service role.
 - Migration `20261212144829_gb_student_password_reset_v64` is applied to the connected Gifted Brainz Supabase project.

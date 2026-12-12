@@ -143,10 +143,18 @@
     }catch(error){return null;}
   }
   function isAdmin(){
-    try{return new URLSearchParams(location.search).has('admin')||!!localStorage.getItem('gb_admin_token');}catch(error){return false;}
+    try{
+      if(window.__gb63EntryMode==='student')return false;
+      if(window.__gb63EntryMode==='admin')return true;
+      return new URLSearchParams(location.search).has('admin')||!!localStorage.getItem('gb_admin_token');
+    }catch(error){return window.__gb63EntryMode==='admin';}
   }
   function isStudent(){
-    try{return new URLSearchParams(location.search).has('student')||!!localStorage.getItem('gb_student_token');}catch(error){return false;}
+    try{
+      if(window.__gb63EntryMode==='admin')return false;
+      if(window.__gb63EntryMode==='student')return true;
+      return new URLSearchParams(location.search).has('student')||!!localStorage.getItem('gb_student_token');
+    }catch(error){return window.__gb63EntryMode==='student';}
   }
   function isFullPageOperation(details){
     if(details.feedback==='full')return true;

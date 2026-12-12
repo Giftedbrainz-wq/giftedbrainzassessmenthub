@@ -2025,7 +2025,7 @@ async function handler(context) {
     // Learner-only APIs require a valid persisted student session. The UI gate is
     // backed by this server-side check so direct API calls cannot bypass sign-in.
     const learnerOnlyActions = new Set([
-      'public-quiz','public-library','public-pool','student-learning-catalogue','attempt-start','attempt',
+      'public-quiz','public-library','public-pool','student-learning-catalogue','student-programme-question-bank','student-programme-question-bank-answer','attempt-start','attempt',
       'attempt-ai-review','attempt-study-ai','attempt-study-feedback',
       'result-access','leaderboard',
       'pool-session-start','pool-study-ai','pool-study-answer','pool-study-position','pool-study-reset','pool-practice-submit',
@@ -2400,6 +2400,58 @@ async function handler(context) {
     }
 
     // Student Academy: course enrolment, lesson completion and written assignment submission.
+    if (action === 'student-programme-question-bank' && request.method === 'GET') {
+      const student=await studentSessionForRequest(context,request);
+      if(!student)return bad('Sign in to access this programme question bank.',401);
+      const courseId=cleanText(url.searchParams.get('courseId'));
+      if(!isUuid(courseId))return bad('Choose a valid Academy subject.',400);
+      const courses=await sb(context,'gb_academy_courses',{query:`select=id,portal_programme_id,title,status&id=eq.${enc(courseId)}&limit=1`});
+      const course=courses?.[0];
+      if(!course||course.status!=='published')return bad('This Academy subject is not available.',404);
+      const programmes=await sb(context,'gb_academy_programmes',{query:`select=id,name,status,access_mode&status=eq.published&id=eq.${enc(course.portal_programme_id)}&limit=1`});
+      const programme=programmes?.[0];
+      if(!programme)return bad('The programme containing this subject is not available.',404);
+      if(programme.access_mode==='private'&&!(await studentHasEntitlement(context,student.id,'programme',programme.id)))return bad('Your programme subscription is not active. Renew to access this Question Bank.',403);
+      const resources=await sb(context,'gb_academy_programme_resources',{query:`select=subject_course_id,resource_type,resource_id&programme_id=eq.${enc(programme.id)}&resource_type=eq.question_bank&resource_id=eq.all`});
+      const assigned=(resources||[]).some(r=>!r.subject_course_id||String(r.subject_course_id)===String(course.id));
+      if(!assigned)return bad('A Question Bank has not been assigned to this subject.',403);
+      const requestedLimit=validInteger(url.searchParams.get('limit'),50,1,100);
+      const offset=validInteger(url.searchParams.get('offset'),0,0,50000);
+      const subjectTerm=String(course.title||'').toLowerCase().includes('math')?'Math':course.title;
+      const questions=await sb(context,'questions',{query:`select=id,subject,topic,type,text,options,marks&quiz_id=is.null&pool_id=is.null&needs_review=eq.false&subject=ilike.*${enc(subjectTerm)}*&order=created_at.desc&limit=${requestedLimit}&offset=${offset}`});
+      return json({
+        course:{id:course.id,title:course.title},
+        programme:{id:programme.id,name:programme.name},
+        questions:(questions||[]).filter(q=>['multiple_choice','multiple-choice','mcq',''].includes(String(q.type||'').toLowerCase())&&Array.isArray(q.options)&&q.options.length>=2).map(q=>({
+          id:q.id,subject:q.subject,topic:q.topic,type:q.type,text:q.text,options:q.options,marks:Number(q.marks)||1
+        })),
+        offset,limit:requestedLimit
+      });
+    }
+
+    if (action === 'student-programme-question-bank-answer' && request.method === 'POST') {
+      const student=await studentSessionForRequest(context,request);
+      if(!student)return bad('Sign in to answer programme Question Bank questions.',401);
+      const courseId=cleanText(body.courseId),questionId=cleanText(body.questionId);
+      const selected=Number(body.selected);
+      if(!isUuid(courseId)||!isUuid(questionId)||!Number.isInteger(selected)||selected<0||selected>3)return bad('Choose a valid question and answer.',400);
+      const courses=await sb(context,'gb_academy_courses',{query:`select=id,portal_programme_id,title,status&id=eq.${enc(courseId)}&limit=1`});
+      const course=courses?.[0];
+      if(!course||course.status!=='published')return bad('This Academy subject is not available.',404);
+      const programmes=await sb(context,'gb_academy_programmes',{query:`select=id,name,status,access_mode&status=eq.published&id=eq.${enc(course.portal_programme_id)}&limit=1`});
+      const programme=programmes?.[0];
+      if(!programme)return bad('The programme containing this subject is not available.',404);
+      if(programme.access_mode==='private'&&!(await studentHasEntitlement(context,student.id,'programme',programme.id)))return bad('Your programme subscription is not active. Renew to access this Question Bank.',403);
+      const resources=await sb(context,'gb_academy_programme_resources',{query:`select=subject_course_id,resource_type,resource_id&programme_id=eq.${enc(programme.id)}&resource_type=eq.question_bank&resource_id=eq.all`});
+      if(!(resources||[]).some(r=>!r.subject_course_id||String(r.subject_course_id)===String(course.id)))return bad('A Question Bank has not been assigned to this subject.',403);
+      const subjectTerm=String(course.title||'').toLowerCase().includes('math')?'Math':course.title;
+      const rows=await sb(context,'questions',{query:`select=id,subject,topic,text,options,answer,explanation,marks&quiz_id=is.null&pool_id=is.null&needs_review=eq.false&subject=ilike.*${enc(subjectTerm)}*&id=eq.${enc(questionId)}&limit=1`});
+      const question=rows?.[0];
+      if(!question||!Array.isArray(question.options)||selected>=question.options.length)return bad('This question is not available in the assigned Question Bank.',404);
+      const correctAnswer=Number(question.answer);
+      return json({ok:true,isCorrect:selected===correctAnswer,correctAnswer,explanation:question.explanation||'',marks:Number(question.marks)||1});
+    }
+
     if (action === 'student-academy' && request.method === 'GET') {
       const student = await studentSessionForRequest(context, request);
       if (!student) return bad('Your student session has expired. Please sign in again.', 401);

@@ -123,7 +123,7 @@
   window.gb62Icon=icon;
   window.gb62NormalizeIcons=normalizeIcons;
 
-  var indicator=null,showTimer=null,hideTimer=null,messageTimer=null,sequence=0,messageIndex=0;
+  var indicator=null,showTimer=null,hideTimer=null,sequence=0;
   var compactIndicator=null,compactShowTimer=null,compactHideTimer=null,compactActive=0;
   var fullPageActive=0,inlineActive=0;
   var controlCandidate=null,candidateTimer=null;
@@ -137,7 +137,9 @@
       var u=new URL(String(raw),location.href);
       if(u.origin!==location.origin||!/(?:^|\/)api\/?$/.test(u.pathname))return null;
       var method=String(init&&init.method||input&&input.method||'GET').toUpperCase();
-      return {action:u.searchParams.get('action')||'request',method:method};
+      var feedback=String(init&&init.gbFeedback||'auto').toLowerCase();
+      if(feedback==='none')return null;
+      return {action:u.searchParams.get('action')||'request',method:method,feedback:feedback};
     }catch(error){return null;}
   }
   function isAdmin(){
@@ -146,81 +148,24 @@
   function isStudent(){
     try{return new URLSearchParams(location.search).has('student')||!!localStorage.getItem('gb_student_token');}catch(error){return false;}
   }
-  function labelFor(action){
-    var labels={
-      health:isAdmin()?'Preparing administrator access…':'Checking Gifted Brainz services…',
-      login:'Signing in to the administrator portal…',
-      bootstrap:'Preparing administrator dashboard…',
-      'admin-students':'Loading student records…',
-      'admin-engagement':'Loading announcements, messages and payments…',
-      'admin-academy':'Loading Academy management…',
-      'ai-generate':'Generating questions with AI…',
-      'ai-extract':'Extracting your uploaded content…',
-      'ai-save-batch':'Saving generated questions…',
-      'quiz-create':'Creating your assessment…',
-      'quiz-update':'Saving assessment settings…',
-      'quiz-publish':'Publishing your assessment…',
-      'question-save':'Saving question…',
-      'question-add':'Adding question…',
-      'question-media':'Loading question media…',
-      'student-assignment-submit':'Submitting your assignment…',
-      'student-message-create':'Sending your message…',
-      'student-message-reply':'Sending your reply…',
-      'student-lesson-complete':'Recording your lesson progress…',
-      'student-dashboard':'Preparing your student portal…',
-      'student-google-login':'Completing Google sign-in…',
-      'student-login':'Signing in to your student portal…',
-      'student-verify-email-code':'Verifying your email address…',
-      'student-send-email-code':'Sending your verification code…',
-      'student-resend-email-code':'Sending a new verification code…',
-      'public-auth-config':'Preparing secure Google sign-in…',
-      'student-logout':'Signing you out…',
-      'portal-public':'Loading the assessment catalogue…',
-      'academy-public':'Loading Academy programmes…',
-      'student-academy':'Loading your Academy courses…',
-      'student-engagement':'Loading student updates…',
-      'student-results':'Loading your results…',
-      'student-library':'Loading your CBT Library…',
-      'public-library':'Opening CBT Library…',
-      'public-pool':'Preparing Question Pools…',
-      'attempt-start':'Preparing your examination…',
-      attempt:'Saving your examination progress…',
-      'attempt-submit':'Submitting your examination…',
-      'challenge-submit':'Submitting your answers…',
-      'pool-practice-submit':'Checking your practice answers…',
-      'question-bulk-delete':'Deleting selected questions…',
-      'quiz-save':'Saving assessment…',
-      'portal-save':'Publishing portal changes…',
-      'academy-save':'Saving Academy changes…',
-      upload:'Uploading your file…',
-      'admin-student-password':'Updating student access…'
-    };
-    if(labels[action])return labels[action];
-    if(/^quiz-(create|update|publish|duplicate)/.test(action))return 'Saving your assessment…';
-    if(/^question-/.test(action)||/^builder-/.test(action))return 'Updating the Question Bank…';
-    if(/^library-/.test(action))return 'Updating CBT Library…';
-    if(/^pool-/.test(action))return 'Updating Question Pools…';
-    if(/^admin-engagement/.test(action))return 'Updating student engagement records…';
-    if(/^admin-academy/.test(action))return 'Updating Academy records…';
-    if(/upload|import/i.test(action))return 'Uploading and processing your file…';
-    if(/delete|remove|revoke/i.test(action))return 'Applying your changes…';
-    if(/save|create|update|publish|assign|submit/i.test(action))return isAdmin()?'Saving administrator changes…':'Saving your progress…';
-    if(action.indexOf('student-')===0)return 'Updating your learning space…';
-    if(action.indexOf('admin-')===0)return 'Updating administrator records…';
-    if(action.indexOf('pool-')===0)return 'Loading your practice workspace…';
-    if(action.indexOf('attempt')===0)return 'Preparing your examination…';
-    if(isAdmin())return 'Preparing the administrator portal…';
-    if(isStudent())return 'Preparing your student portal…';
-    return 'Preparing Gifted Brainz…';
-  }
   function isFullPageOperation(details){
-    // Full-screen loading is reserved for genuine entry points and critical
-    // transitions. Ordinary list reads, tab changes, saves and updates use
-    // the compact indicator or the spinner attached to the initiating control.
+    if(details.feedback==='full')return true;
+    if(details.feedback==='compact')return false;
     return [
       'health','bootstrap','bootstrapAdmin','login',
       'student-dashboard','student-google-login','student-login',
       'attempt-start','attempt-submit'
+    ].indexOf(details.action)>=0;
+  }
+  function isCompactOperation(details){
+    if(details.feedback==='compact')return true;
+    if(details.feedback==='full'||details.feedback==='none')return false;
+    return [
+      'admin-students','admin-academy','admin-engagement',
+      'admin-intelligence','admin-intelligence-topics',
+      'feedback-list','portal-public','academy-public',
+      'student-academy','student-engagement',
+      'public-library','public-pool'
     ].indexOf(details.action)>=0;
   }
   function makeOverlay(){
@@ -234,10 +179,8 @@
       '<section class="gb63-loader-card">'+
         '<div class="gb63-loader-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div>'+
         '<span class="gb63-loader-brand">GIFTED BRAINZ</span>'+
-        '<h1 class="gb63-loader-title">Preparing Gifted Brainz…</h1>'+
-        '<p class="gb63-loader-subtitle">Getting everything ready for you.</p>'+
+        '<h1 class="gb63-loader-title">Please wait…</h1>'+
         '<div class="gb63-loader-progress" aria-hidden="true"><i></i></div>'+
-        '<p class="gb63-loader-caption">Please wait while we prepare this page.</p>'+
       '</section>';
     (document.body||document.documentElement).appendChild(indicator);
     return indicator;
@@ -249,7 +192,7 @@
     compactIndicator.setAttribute('role','status');
     compactIndicator.setAttribute('aria-live','polite');
     compactIndicator.setAttribute('aria-atomic','true');
-    compactIndicator.innerHTML='<i class="gb63-compact-spinner" aria-hidden="true"></i><span class="gb63-compact-label">Loading…</span>';
+    compactIndicator.innerHTML='<i class="gb63-compact-spinner" aria-hidden="true"></i><span class="gb63-compact-label">Please wait…</span>';
     (document.body||document.documentElement).appendChild(compactIndicator);
     return compactIndicator;
   }
@@ -257,11 +200,10 @@
     if(!compactActive||fullPageActive)return;
     var activeTickets=Array.from(tickets.entries()).filter(function(entry){return entry[1].compact;}).sort(function(a,b){return a[0]-b[0];});
     if(!activeTickets.length)return;
-    var ticket=activeTickets[activeTickets.length-1][1];
-    var label=labelFor(ticket.action);
-    var node=makeCompactIndicator();
+    makeCompactIndicator();
+    var node=compactIndicator;
     var text=node.querySelector('.gb63-compact-label');
-    if(text&&text.textContent!==label)text.textContent=label;
+    if(text&&text.textContent!=='Please wait…')text.textContent='Please wait…';
   }
   function scheduleCompactIndicator(){
     if(!compactActive||fullPageActive)return;
@@ -283,48 +225,6 @@
       if(compactActive||fullPageActive)return;
       if(compactIndicator)compactIndicator.classList.remove('is-visible');
     },140);
-  }
-  function messageSteps(action){
-    var steps={
-      bootstrap:['Opening administrator portal…','Loading administrator dashboard data…','Preparing your administration workspace…'],
-      health:['Preparing administrator access…','Checking the application services…','Opening the administrator portal…'],
-      'student-dashboard':['Preparing your student portal…','Loading your profile and assessments…','Organising your learning progress…'],
-      'student-google-login':['Completing Google sign-in…','Verifying your student account…','Preparing your student portal…'],
-      'student-login':['Signing in to your student portal…','Checking your account details…','Preparing your student session…'],
-      'student-verify-email-code':['Verifying your email address…','Confirming your student account…','Preparing your student session…'],
-      'attempt-start':['Preparing your examination…','Loading your examination questions…','Setting up your examination workspace…'],
-      'attempt-submit':['Submitting your examination…','Processing your answers…','Saving your examination result…'],
-      attempt:['Saving your examination progress…','Synchronising your answers…','Updating your examination session…'],
-      'portal-public':['Loading the assessment catalogue…','Retrieving published examination categories…','Preparing the catalogue for you…'],
-      'student-library':['Opening your CBT Library…','Retrieving available collections…','Preparing your library…'],
-      'student-results':['Loading your results…','Retrieving your assessment history…','Preparing your performance summary…'],
-      'student-academy':['Opening your Academy…','Loading your enrolled courses…','Preparing your learning space…'],
-      bootstrapAdmin:['Opening administrator portal…','Loading administrator records…','Preparing your dashboard…'],
-      'admin-students':['Loading student records…','Retrieving student groups and access…','Preparing student management…'],
-      'admin-engagement':['Loading engagement and operations…','Retrieving announcements, messages and payments…','Preparing the operations workspace…'],
-      'admin-academy':['Opening Academy management…','Loading courses and learning records…','Preparing Academy management…'],
-      'student-send-email-code':['Sending your verification code…','Contacting the email service…','Preparing the verification step…'],
-      'student-resend-email-code':['Sending a new verification code…','Contacting the email service…','Updating your verification request…']
-    };
-    if(steps[action])return steps[action];
-    var first=labelFor(action);
-    if(action==='login')return [first,'Checking administrator credentials…','Preparing your administrator session…'];
-    if(action==='quiz-publish'||/^quiz-(create|update|publish|duplicate)/.test(action))return [first,'Saving assessment details…','Preparing the assessment update…'];
-    if(/^question-/.test(action)||/^builder-/.test(action))return [first,'Processing question data…','Saving your Question Bank changes…'];
-    if(/^upload|import/.test(action))return [first,'Uploading and processing your file…','Finishing the upload…'];
-    if(/^attempt/.test(action))return [first,'Processing examination data…','Preparing the next examination state…'];
-    return [first,'Retrieving the requested information…','Preparing the page for display…'];
-  }
-  function setLoaderMessage(){
-    if(!indicator||!fullPageActive)return;
-    var activeTickets=Array.from(tickets.entries()).filter(function(entry){return entry[1].fullPage;}).sort(function(a,b){return a[0]-b[0];});
-    if(!activeTickets.length)return;
-    var ticket=activeTickets[activeTickets.length-1][1];
-    var steps=messageSteps(ticket.action);
-    var elapsed=Math.max(0,Date.now()-ticket.startedAt);
-    var index=Math.min(steps.length-1,Math.floor(elapsed/1900));
-    var title=indicator.querySelector('.gb63-loader-title');
-    if(title&&title.textContent!==steps[index])title.textContent=steps[index];
   }
   function candidateAllowed(node){
     if(!node||!node.isConnected||node.disabled||node.dataset.gb63NoLoader!==undefined)return false;
@@ -357,8 +257,11 @@
     var id=++sequence;
     var candidateReady=Boolean(controlCandidate&&candidateAllowed(controlCandidate.node)&&Date.now()-controlCandidate.time<2500);
     var fullPage=isFullPageOperation(details);
-    var compact=!fullPage&&!candidateReady;
-    tickets.set(id,{fullPage:fullPage,compact:compact,action:details.action,startedAt:Date.now()});
+    var compact=!fullPage&&(details.feedback==='compact'||(!candidateReady&&isCompactOperation(details)));
+    var inline=!fullPage&&!compact&&candidateReady;
+    var silent=!fullPage&&!compact&&!inline;
+    tickets.set(id,{fullPage:fullPage,compact:compact,inline:inline,silent:silent,action:details.action,startedAt:Date.now()});
+
     if(fullPage){
       fullPageActive++;
       clearControls();
@@ -369,52 +272,45 @@
       showTimer=setTimeout(function(){
         if(!fullPageActive)return;
         var node=makeOverlay();
-        setLoaderMessage();
         node.classList.add('is-visible');
       },0);
-      if(!messageTimer){
-        messageTimer=setInterval(function(){setLoaderMessage();},1700);
-      }
-    }else{
+    }else if(compact){
+      compactActive++;
+      if(!fullPageActive)scheduleCompactIndicator();
+    }else if(inline){
       inlineActive++;
-      if(candidateReady&&!fullPageActive){
-        setControlBusy(controlCandidate.node);
-      }else if(compact){
-        compactActive++;
-        scheduleCompactIndicator();
-      }
+      if(!fullPageActive&&candidateReady)setControlBusy(controlCandidate.node);
     }
+    // Silent background requests are still tracked so their fetch lifecycle
+    // remains consistent, but they create no loading UI.
     return id;
   }
   function finish(id){
     var ticket=tickets.get(id);
     if(!ticket)return;
     tickets.delete(id);
+    if(ticket.silent)return;
+
     if(ticket.fullPage){
       fullPageActive=Math.max(0,fullPageActive-1);
-      if(fullPageActive>0){setLoaderMessage();return;}
+      if(fullPageActive>0)return;
       if(showTimer){clearTimeout(showTimer);showTimer=null;}
-      if(messageTimer){clearInterval(messageTimer);messageTimer=null;}
       hideTimer=setTimeout(function(){
         if(fullPageActive)return;
         if(indicator)indicator.classList.remove('is-visible');
         clearControls();
         if(compactActive)scheduleCompactIndicator();
       },160);
-    }else{
+    }else if(ticket.compact){
+      compactActive=Math.max(0,compactActive-1);
+      if(compactActive){
+        scheduleCompactIndicator();
+      }else{
+        hideCompactIndicator();
+      }
+    }else if(ticket.inline){
       inlineActive=Math.max(0,inlineActive-1);
-      if(ticket.compact){
-        compactActive=Math.max(0,compactActive-1);
-        if(compactActive){
-          setCompactMessage();
-          scheduleCompactIndicator();
-        }else{
-          hideCompactIndicator();
-        }
-      }
-      if(!inlineActive&&!fullPageActive){
-        setTimeout(clearControls,100);
-      }
+      if(!inlineActive&&!fullPageActive)setTimeout(clearControls,100);
     }
   }
   window.fetch=function(input,init){

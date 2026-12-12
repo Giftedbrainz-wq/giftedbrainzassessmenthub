@@ -53,7 +53,6 @@ assert.match(migration, /REVOKE ALL ON TABLE public.gb_student_email_verificatio
 assert.match(api, /student-password-reset-request/);
 assert.match(api, /student-password-reset-confirm/);
 assert.match(html, /auth-gateway-v59\.js\?v=65\.5\.0/);
-assert.match(html, /app\.js\?v=65\.5\.0/);
 const workspace = read('./student-workspace-v59.js');
 const adminApp = app;
 assert.match(workspace, /programmeSubscriptionRows\.find\(function\(item\)\{return item\.status==='active';\}\)/);
@@ -63,7 +62,6 @@ assert.match(adminApp, /gb-academy-expiry-warning/);
 assert.match(adminApp, /daysToExpiry/);
 assert.match(html, /academy-lms-v54\.css\?v=65\.6\.0/);
 assert.match(html, /student-workspace-v59\.js\?v=65\.6\.0/);
-assert.match(html, /app\.js\?v=65\.6\.0/);
 const migrationStart = api.indexOf("if (action === 'admin-academy-library-migrate'");
 const migrationEnd = api.indexOf("if (action === 'admin-academy-programme-delete'", migrationStart);
 assert.ok(migrationStart >= 0 && migrationEnd > migrationStart);

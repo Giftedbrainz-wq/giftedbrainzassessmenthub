@@ -56,7 +56,7 @@
     (function () {
       try {
         var params = new URLSearchParams(window.location.search);
-        var title = params.has("admin")
+        var title = params.get("admin") === "1"
           ? "Opening your administrator portal…"
           : params.has("student")
             ? "Opening your student portal…"

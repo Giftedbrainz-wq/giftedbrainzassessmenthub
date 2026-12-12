@@ -220,7 +220,7 @@
     return [
       'health','bootstrap','bootstrapAdmin','login',
       'student-dashboard','student-google-login','student-login',
-      'attempt-start'
+      'attempt-start','attempt-submit'
     ].indexOf(details.action)>=0;
   }
   function makeOverlay(){

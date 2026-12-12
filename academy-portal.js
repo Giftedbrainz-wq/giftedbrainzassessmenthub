@@ -44,10 +44,16 @@
   }
   function busy(on,label){
     state.busy=!!on;
-    document.querySelectorAll('[data-academy-submit],#academyGoogleSignIn').forEach(function(b){
+    document.querySelectorAll('[data-academy-submit]').forEach(function(b){
       if(b.dataset.originalLabel===undefined)b.dataset.originalLabel=b.textContent;
       b.disabled=state.busy;b.textContent=state.busy?(label||'Please wait…'):b.dataset.originalLabel;
     });
+    const google=document.getElementById('academyGoogleSignIn');
+    if(google){
+      google.disabled=state.busy;
+      const text=google.querySelector('[data-academy-label]');
+      if(text)text.textContent=state.busy?(label||'Please wait…'):'Sign in with Google';
+    }
   }
   function stopHeroCarousel(root){
     if(root&&root.__academyHeroTimer){
@@ -118,7 +124,7 @@
       '<div class="academy-kicker academy-centre">STUDENT PORTAL</div><h1>Student Login</h1>'+
       '<p class="academy-google-only-sub">Sign in securely with your Google account.</p>'+
       (msg?'<div id="academyAuthMessage" class="academy-message '+(kind||'error')+'" role="alert">'+esc(msg)+'</div>':'<div id="academyAuthMessage" class="academy-message" role="alert" hidden></div>')+
-      '<button id="academyGoogleSignIn" class="academy-google-button academy-google-only-button" type="button"><span class="academy-google-mark">G</span><span>Sign in with Google</span></button>'+
+      '<button id="academyGoogleSignIn" class="academy-google-button academy-google-only-button" type="button"><span class="academy-google-mark">G</span><span data-academy-label>Sign in with Google</span></button>'+
       '<a class="academy-login-home-link" href="'+esc(location.pathname)+'">← Back to homepage</a>'+
       '</div></section>'+
       '<footer class="academy-footer">Gifted Brainz Assessment Examination Academy</footer></main>';

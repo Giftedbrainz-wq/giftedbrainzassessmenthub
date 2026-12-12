@@ -318,3 +318,60 @@ html[data-gb-theme="dark"] .gb-theme-toggle:hover{background:#2a4260;border-colo
   .academy-public-hero .academy-hero-slide{transition:none;transform:none}
   .academy-public-home *{scroll-behavior:auto!important;transition-duration:.01ms!important}
 }
+
+
+/* Dark-mode finishing touches for the existing student assessment/result layouts. */
+html[data-gb-theme="dark"] .academy-public-home{background:#0b1422;color:#e6edf7}
+html[data-gb-theme="dark"] .academy-public-footer{background:#121f31;color:#bdc9d8;border-color:#2b3c52}
+html[data-gb-theme="dark"] .academy-public-home .academy-footer{background:#07111f;color:#bdc9d8}
+html[data-gb-theme="dark"] .academy-student-login-page{background:#0b1422;color:#e6edf7}
+html[data-gb-theme="dark"] .academy-student-login-page .academy-footer{background:#121f31;color:#a8b6c9;border-color:#2b3c52}
+html[data-gb-theme="dark"] .result-wrap,
+html[data-gb-theme="dark"] .student-empty,
+html[data-gb-theme="dark"] .student-exit{background:#0b1422;color:#e6edf7}
+html[data-gb-theme="dark"] .result-card,
+html[data-gb-theme="dark"] .gb-hero-card,
+html[data-gb-theme="dark"] .gb-hero-sheet,
+html[data-gb-theme="dark"] .navigator,
+html[data-gb-theme="dark"] .library-public-item,
+html[data-gb-theme="dark"] .confirm-modal{
+  background:#121f31!important;color:#e6edf7!important;border-color:#2b3c52!important;
+}
+html[data-gb-theme="dark"] .student-card-themed,
+html[data-gb-theme="dark"] .result-card,
+html[data-gb-theme="dark"] .question-main,
+html[data-gb-theme="dark"] .navigator,
+html[data-gb-theme="dark"] .library-public-item,
+html[data-gb-theme="dark"] .confirm-modal{color:#e6edf7!important}
+html[data-gb-theme="dark"] .student-card h1,
+html[data-gb-theme="dark"] .student-card h2,
+html[data-gb-theme="dark"] .student-card h3,
+html[data-gb-theme="dark"] .result-card h1,
+html[data-gb-theme="dark"] .result-card h2,
+html[data-gb-theme="dark"] .result-card h3,
+html[data-gb-theme="dark"] .question-text,
+html[data-gb-theme="dark"] .navigator-title,
+html[data-gb-theme="dark"] .gb-hero-title,
+html[data-gb-theme="dark"] .gb-hero-stats b{color:#e6edf7!important}
+html[data-gb-theme="dark"] .student-card p,
+html[data-gb-theme="dark"] .result-card p,
+html[data-gb-theme="dark"] .student-description,
+html[data-gb-theme="dark"] .result-intro,
+html[data-gb-theme="dark"] .result-card .sub,
+html[data-gb-theme="dark"] .no-result-state p,
+html[data-gb-theme="dark"] .result-error-message,
+html[data-gb-theme="dark"] .navigator .sub,
+html[data-gb-theme="dark"] .navigator .legend,
+html[data-gb-theme="dark"] .gb-hero-desc{color:#bdc9d8!important}
+html[data-gb-theme="dark"] .gb-hero-sheet,
+html[data-gb-theme="dark"] .gb-hero-stats,
+html[data-gb-theme="dark"] .result-stat,
+html[data-gb-theme="dark"] .student-summary>div{background:#17273c!important;border-color:#344960!important}
+html[data-gb-theme="dark"] .gb-hero-stats div{border-color:#344960}
+html[data-gb-theme="dark"] .score-ring{background:conic-gradient(var(--gold) 0 82%,#34445a 82% 100%)}
+html[data-gb-theme="dark"] .score-ring:after{background:#121f31}
+html[data-gb-theme="dark"] .student-card-topbar .gb-theme-toggle{background:#20344d!important;color:#e6edf7!important;border-color:#3a506b!important}
+html[data-gb-theme="dark"] .academy-welcome{color:#fff}
+html[data-gb-theme="dark"] .academy-welcome p{color:#e0eaf5}
+html[data-gb-theme="dark"] .academy-loading h1{color:#e6edf7}
+html[data-gb-theme="dark"] .academy-loading p{color:#a8b6c9}

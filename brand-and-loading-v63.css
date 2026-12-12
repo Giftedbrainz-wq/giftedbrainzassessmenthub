@@ -66,6 +66,20 @@ button[aria-busy="true"]{cursor:progress!important}
 @keyframes gb63-progress-sweep{0%{transform:translateX(0)}100%{transform:translateX(390%)}}
 @keyframes gb63-inline-spin{to{transform:rotate(360deg)}}
 
+/* Consistent SVG line icons in tabs, button labels and empty states. */
+.gb63-svg-icon{display:inline-block;flex:none;vertical-align:middle}
+.gb63-icon-prefix{display:inline-flex;align-items:center;justify-content:center;margin-right:.42em;vertical-align:-.16em;color:currentColor;line-height:0}
+.gb63-icon-prefix .gb62-svg-icon{width:1.05em;height:1.05em;min-width:14px;min-height:14px}
+.gb63-admin-tab-icon{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin-right:6px;vertical-align:middle;color:#1767ad;line-height:0}
+.gb63-admin-tab-icon .gb62-svg-icon{width:16px;height:16px}
+.gb63-empty-illustration{width:60px;height:60px;display:grid;place-items:center;margin:0 auto 15px;border-radius:16px;background:#eaf3fc;color:#1767ad}
+.gb63-empty-illustration .gb62-svg-icon{width:31px;height:31px}
+.gb-academy-empty-workspace .gb63-empty-illustration{width:62px;height:62px;border-radius:17px}
+.gb61-welcome-decoration>span .gb62-svg-icon{width:23px;height:23px}
+.gb61-course-placeholder .gb62-svg-icon{width:23px;height:23px}
+.gb61-chart-empty>span .gb62-svg-icon{width:20px;height:20px}
+.gb63-loading-reserved{display:none!important}
+
 /* Initial HTML fallback shares the same single loader treatment. */
 .gb63-initial-fallback{min-height:100svh;display:grid;place-items:center;background:#f3f7fc}
 

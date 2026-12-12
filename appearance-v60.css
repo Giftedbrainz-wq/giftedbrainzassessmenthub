@@ -1,0 +1,259 @@
+/* Gifted Brainz v60 — public entry, Google-only student screen and global light/dark mode. */
+.gb-theme-toggle{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:37px;padding:0 12px;border:1px solid #dce5ef;border-radius:9px;
+  background:#fff;color:#334b66;font:750 11px "Plus Jakarta Sans",Arial,sans-serif;
+  cursor:pointer;white-space:nowrap;transition:background .18s,border-color .18s,color .18s;
+}
+.gb-theme-toggle:hover{background:#f2f6fb;border-color:#b9c9db}
+.gb-theme-icon{font-size:16px;line-height:1;color:#936b17}
+.gb-theme-label{font-size:10px}
+.gb60-public-home,.gb60-student-login,.gb60-admin-login{
+  min-height:100vh;width:100%;margin:0;padding:0;box-sizing:border-box;
+  font-family:"Plus Jakarta Sans",Arial,sans-serif;color:#172b46;background:#f4f7fb;
+}
+.gb60-public-home *,.gb60-student-login *,.gb60-admin-login *{box-sizing:border-box}
+.gb60-home-nav,.gb60-login-nav{
+  min-height:80px;width:100%;padding:0 clamp(17px,5vw,76px);
+  display:flex;align-items:center;justify-content:space-between;gap:20px;
+  background:#fff;border-bottom:1px solid #e7edf4;position:relative;z-index:10;
+}
+.gb60-brand{display:flex;align-items:center;gap:12px;min-width:0;text-decoration:none;color:#0b2d5c}
+.gb60-brand img{width:49px;height:49px;object-fit:contain;flex:none}
+.gb60-brand span{display:flex;flex-direction:column;gap:4px;min-width:0}
+.gb60-brand strong{font-size:14px;letter-spacing:.16em;font-weight:900;color:#0b2d5c}
+.gb60-brand small{font-size:8px;letter-spacing:.11em;color:#75839a;font-weight:750}
+.gb60-home-actions{display:flex;align-items:center;justify-content:flex-end;gap:11px;flex:none}
+.gb60-nav-admin,.gb60-nav-student{
+  min-height:41px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;
+  border-radius:8px;text-decoration:none;font-size:11px;font-weight:850;white-space:nowrap;
+  transition:transform .18s,background .18s,border-color .18s;
+}
+.gb60-nav-admin{background:#fff;border:1px solid #cfd9e6;color:#173b66}
+.gb60-nav-admin:hover{background:#f4f7fb;border-color:#9fb4cb;transform:translateY(-1px)}
+.gb60-nav-student{background:#e8bd55;border:1px solid #e8bd55;color:#142b4b}
+.gb60-nav-student:hover{background:#f2ce78;border-color:#f2ce78;transform:translateY(-1px)}
+.gb60-hero{
+  position:relative;isolation:isolate;overflow:hidden;min-height:min(760px,calc(100svh - 80px));
+  display:flex;align-items:center;background:#08254c;color:#fff;
+}
+.gb60-hero-slides{position:absolute;inset:0;z-index:-2;overflow:hidden;background:#08254c}
+.gb60-hero-slide{
+  position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat;
+  opacity:0;transform:scale(1.035);transition:opacity 1.25s ease,transform 7s ease;will-change:opacity,transform;
+}
+.gb60-hero-slide.is-active{opacity:1;transform:scale(1)}
+.gb60-hero-shade{
+  position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(90deg,rgba(3,19,42,.91) 0%,rgba(5,30,61,.82) 48%,rgba(7,32,64,.58) 100%),
+    linear-gradient(0deg,rgba(3,17,37,.27),transparent 52%);
+}
+.gb60-hero-content{
+  width:min(1290px,100%);margin:0 auto;padding:clamp(55px,7vw,100px) clamp(20px,8vw,120px);
+}
+.gb60-eyebrow{display:flex;align-items:center;gap:10px;color:#f1d17d;font-size:10px;font-weight:900;letter-spacing:.19em}
+.gb60-hero-content h1{
+  max-width:850px;margin:22px 0 19px;color:#fff;
+  font-size:clamp(42px,6vw,76px);font-weight:850;line-height:1.05;letter-spacing:-.055em;
+}
+.gb60-hero-content h1 em{color:#f0c45e;font-style:normal}
+.gb60-hero-content>p{max-width:650px;margin:0;color:rgba(241,246,253,.9);font-size:clamp(13px,1.15vw,16px);line-height:1.8}
+.gb60-entry-actions{display:flex;flex-wrap:wrap;gap:14px;margin-top:33px}
+.gb60-student-entry,.gb60-admin-entry{
+  min-width:min(280px,100%);max-width:350px;min-height:76px;padding:12px 16px;
+  display:flex;align-items:center;gap:13px;border-radius:12px;text-decoration:none;
+  box-shadow:0 10px 30px rgba(0,0,0,.15);transition:transform .18s,background .18s,border-color .18s;
+}
+.gb60-student-entry{background:#e8bd55;border:1px solid #f0ce79;color:#10294d}
+.gb60-student-entry:hover{background:#f3ce74;transform:translateY(-2px)}
+.gb60-admin-entry{background:rgba(8,31,62,.52);border:1px solid rgba(255,255,255,.62);color:#fff;backdrop-filter:blur(8px)}
+.gb60-admin-entry:hover{background:rgba(255,255,255,.13);border-color:#fff;transform:translateY(-2px)}
+.gb60-entry-icon{display:grid;place-items:center;flex:0 0 43px;height:43px;border-radius:11px;background:rgba(255,255,255,.22);font-size:20px}
+.gb60-admin-entry .gb60-entry-icon{background:rgba(255,255,255,.12)}
+.gb60-entry-actions span:nth-child(2){display:grid;gap:5px;min-width:0;flex:1}
+.gb60-entry-actions strong{font-size:13px;font-weight:900}
+.gb60-entry-actions small{font-size:10px;line-height:1.4;opacity:.8}
+.gb60-entry-actions b{font-size:20px;font-weight:500}
+.gb60-slide-dots{position:absolute;right:clamp(20px,5vw,70px);bottom:27px;display:flex;gap:7px}
+.gb60-slide-dots span{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.46);transition:width .2s,background .2s}
+.gb60-slide-dots span.active{width:23px;border-radius:9px;background:#f0c45e}
+.gb60-home-footer{
+  min-height:61px;padding:14px clamp(18px,5vw,76px);display:flex;align-items:center;justify-content:space-between;gap:14px;
+  background:#fff;color:#7b899c;font-size:9px;letter-spacing:.06em;
+}
+.gb60-home-footer span:first-child{color:#0b2d5c;font-weight:900;letter-spacing:.15em}
+
+/* Google-only learner sign-in page. The existing Google Identity Services flow is retained. */
+.gb60-student-login{display:flex;flex-direction:column;background:#f2f5f9}
+.gb60-login-nav .gb-theme-toggle{flex:none}
+.gb60-login-main{
+  flex:1;min-height:calc(100svh - 141px);padding:40px 18px;display:grid;place-items:center;
+  background:radial-gradient(circle at 15% 15%,rgba(215,169,68,.10),transparent 26%),linear-gradient(140deg,#f4f7fb,#edf2f8);
+}
+.gb60-login-card{
+  width:min(430px,100%);padding:37px 34px 32px;text-align:center;
+  background:#fff;border:1px solid #e1e8f1;border-radius:20px;
+  box-shadow:0 20px 65px rgba(11,44,86,.09);
+}
+.gb60-login-emblem{width:65px;height:65px;margin:0 auto 18px;border-radius:16px;background:#f3f6fa;display:grid;place-items:center}
+.gb60-login-emblem img{width:52px;height:52px;object-fit:contain}
+.gb60-login-kicker{display:block;color:#9a7529;font-size:9px;font-weight:900;letter-spacing:.17em}
+.gb60-login-card h1{margin:10px 0 8px;color:#0b2d5c;font-size:30px;font-weight:850;letter-spacing:-.04em;line-height:1.2}
+.gb60-login-card>p:not(.gb59-google-status){margin:0 0 24px;color:#687a90;font-size:12px;line-height:1.7}
+.gb60-google-button{display:flex;justify-content:center;min-height:48px;margin:0 auto}
+.gb60-google-button>div{max-width:100%}
+.gb60-login-card .gb59-google-status{min-height:18px;margin:10px 0 0;color:#8290a2;font-size:10px;line-height:1.5}
+.gb60-login-error{margin:0 0 14px;padding:11px 12px;border:1px solid #efcfca;border-radius:9px;background:#fff4f1;color:#a13e31;font-size:11px;line-height:1.55;text-align:left}
+.gb60-back-home,.gb60-admin-back{display:inline-block;margin-top:24px;color:#526d89;font-size:11px;font-weight:800;text-decoration:none}
+.gb60-back-home:hover,.gb60-admin-back:hover{color:#0b4f90;text-decoration:underline}
+.gb60-login-footer{min-height:65px;padding:19px 15px;background:#fff;border-top:1px solid #e4eaf2;text-align:center;color:#8391a3;font-size:10px}
+
+/* Administrator sign-in remains password protected and separate from the learner gateway. */
+.gb60-admin-login{background:#f3f6fa;color:#172b46}
+.gb60-admin-login .gb60-login-nav{background:#fff}
+.gb60-admin-login .login-wrap{min-height:calc(100svh - 80px);padding-top:40px;padding-bottom:40px}
+.gb60-admin-login .login-card{margin:0 auto}
+.gb60-admin-back{display:block;text-align:center}
+
+/* Persistent dark mode across the portal, administration, student dashboard, CBTs and reports. */
+html[data-gb-theme="dark"]{
+  color-scheme:dark;
+  --ink:#e6edf7;--muted:#a8b6c9;--bg:#0b1422;--card:#121f31;--surface:#121f31;
+  --surface-2:#1a2a40;--blue-soft:#182e49;--gold-soft:#342a15;--line:#2b3c52;
+  --navy:#dce8f8;--blue:#78a9df;--blue2:#8bb8e7;
+  --shadow:0 18px 45px rgba(0,0,0,.25);
+}
+html[data-gb-theme="dark"] body{background:#0b1422;color:#e6edf7}
+html[data-gb-theme="dark"] .app-shell,
+html[data-gb-theme="dark"] .main,
+html[data-gb-theme="dark"] .content,
+html[data-gb-theme="dark"] .cbt-shell,
+html[data-gb-theme="dark"] .student-landing,
+html[data-gb-theme="dark"] .result-wrap,
+html[data-gb-theme="dark"] .gb-portal,
+html[data-gb-theme="dark"] .gb-account-page,
+html[data-gb-theme="dark"] .student-result{background:#0b1422!important;color:#e6edf7!important}
+html[data-gb-theme="dark"] .topbar,
+html[data-gb-theme="dark"] .cbt-header,
+html[data-gb-theme="dark"] .section-tabs,
+html[data-gb-theme="dark"] .gb-portal-header,
+html[data-gb-theme="dark"] .gb-portal-footer{background:#121f31!important;color:#e6edf7!important;border-color:#2b3c52!important}
+html[data-gb-theme="dark"] .card,
+html[data-gb-theme="dark"] .stat,
+html[data-gb-theme="dark"] .question-card,
+html[data-gb-theme="dark"] .draft-card,
+html[data-gb-theme="dark"] .builder-card,
+html[data-gb-theme="dark"] .settings-panel,
+html[data-gb-theme="dark"] .modal,
+html[data-gb-theme="dark"] .question-main,
+html[data-gb-theme="dark"] .result-card,
+html[data-gb-theme="dark"] .student-card,
+html[data-gb-theme="dark"] .gb-portal-card,
+html[data-gb-theme="dark"] .gb-student-course-card,
+html[data-gb-theme="dark"] .gb-student-welcome,
+html[data-gb-theme="dark"] .gb-student-profile-strip,
+html[data-gb-theme="dark"] .gb-account-login-card{
+  background:#121f31!important;color:#e6edf7!important;border-color:#2b3c52!important;box-shadow:0 10px 28px rgba(0,0,0,.2);
+}
+html[data-gb-theme="dark"] .field input,
+html[data-gb-theme="dark"] .field select,
+html[data-gb-theme="dark"] .field textarea,
+html[data-gb-theme="dark"] .ai-q,
+html[data-gb-theme="dark"] .ai-opt,
+html[data-gb-theme="dark"] input,
+html[data-gb-theme="dark"] select,
+html[data-gb-theme="dark"] textarea{
+  background:#0c1929;color:#e6edf7;border-color:#344960;
+}
+html[data-gb-theme="dark"] .field label,
+html[data-gb-theme="dark"] .question-text,
+html[data-gb-theme="dark"] .question-title,
+html[data-gb-theme="dark"] .quiz-title,
+html[data-gb-theme="dark"] .page-title,
+html[data-gb-theme="dark"] .card h2,
+html[data-gb-theme="dark"] .card h3,
+html[data-gb-theme="dark"] .modal-head h2,
+html[data-gb-theme="dark"] .gb-student-welcome h1,
+html[data-gb-theme="dark"] .gb-portal-card strong,
+html[data-gb-theme="dark"] .gb-student-course-copy h3{color:#e6edf7!important}
+html[data-gb-theme="dark"] .sub,
+html[data-gb-theme="dark"] .page-sub,
+html[data-gb-theme="dark"] .gb-student-course-copy p,
+html[data-gb-theme="dark"] .gb-portal-card small,
+html[data-gb-theme="dark"] .gb-portal-footer{color:#a8b6c9!important}
+html[data-gb-theme="dark"] .table th,
+html[data-gb-theme="dark"] .table td,
+html[data-gb-theme="dark"] .quiz-row,
+html[data-gb-theme="dark"] .activity-row{border-color:#2b3c52}
+html[data-gb-theme="dark"] .cbt-option,
+html[data-gb-theme="dark"] .section-tab,
+html[data-gb-theme="dark"] .student-summary>div,
+html[data-gb-theme="dark"] .instructions-box,
+html[data-gb-theme="dark"] .passage-box,
+html[data-gb-theme="dark"] .passage-preview,
+html[data-gb-theme="dark"] .upload-zone,
+html[data-gb-theme="dark"] .gb-student-summary-grid article,
+html[data-gb-theme="dark"] .gb-account-empty{
+  background:#17273c!important;color:#e6edf7!important;border-color:#344960!important;
+}
+html[data-gb-theme="dark"] .cbt-option:hover,
+html[data-gb-theme="dark"] .cbt-option.selected{background:#203550!important;border-color:#7199c5!important}
+html[data-gb-theme="dark"] .btn-light,
+html[data-gb-theme="dark"] .btn-ghost,
+html[data-gb-theme="dark"] .mini,
+html[data-gb-theme="dark"] .close,
+html[data-gb-theme="dark"] .gb-btn-outline{background:#20344d;color:#e6edf7;border-color:#3a506b}
+html[data-gb-theme="dark"] .timer{background:#342b17;color:#f3d98f;border-color:#6c5722}
+html[data-gb-theme="dark"] .login-wrap{background:linear-gradient(140deg,#0b1422,#101d2e)}
+html[data-gb-theme="dark"] .health-banner,
+html[data-gb-theme="dark"] .notice,
+html[data-gb-theme="dark"] .empty,
+html[data-gb-theme="dark"] .gb-portal-empty{background:#17273c;color:#bdc9d8;border-color:#344960}
+html[data-gb-theme="dark"] .gb60-public-home,
+html[data-gb-theme="dark"] .gb60-student-login,
+html[data-gb-theme="dark"] .gb60-admin-login{background:#0b1422;color:#e6edf7}
+html[data-gb-theme="dark"] .gb60-home-nav,
+html[data-gb-theme="dark"] .gb60-login-nav,
+html[data-gb-theme="dark"] .gb60-home-footer,
+html[data-gb-theme="dark"] .gb60-login-footer{background:#121f31;border-color:#2b3c52;color:#bdc9d8}
+html[data-gb-theme="dark"] .gb60-brand strong,
+html[data-gb-theme="dark"] .gb60-home-footer span:first-child{color:#edf3fb}
+html[data-gb-theme="dark"] .gb60-brand small{color:#a8b6c9}
+html[data-gb-theme="dark"] .gb60-login-main{background:linear-gradient(140deg,#0b1422,#101d2e)}
+html[data-gb-theme="dark"] .gb60-login-card{background:#121f31;color:#e6edf7;border-color:#2b3c52}
+html[data-gb-theme="dark"] .gb60-login-card h1{color:#f1f5fb}
+html[data-gb-theme="dark"] .gb60-login-card>p:not(.gb59-google-status){color:#bdc9d8}
+html[data-gb-theme="dark"] .gb60-login-emblem{background:#1a2a40}
+html[data-gb-theme="dark"] .gb60-google-button .nsm7Bb-HzV7m-LgbsSe{background:#17273c!important;color:#e6edf7!important;border-color:#3a506b!important}
+html[data-gb-theme="dark"] .gb-theme-toggle{background:#20344d;color:#e6edf7;border-color:#3a506b}
+html[data-gb-theme="dark"] .gb-theme-toggle:hover{background:#2a4260;border-color:#6684a8}
+html[data-gb-theme="dark"] .score-ring:after{background:#121f31}
+html[data-gb-theme="dark"] .score-ring{background:conic-gradient(var(--gold) 0 82%,#34445a 82% 100%)}
+@media(max-width:760px){
+  .gb60-home-nav,.gb60-login-nav{min-height:68px;padding:0 14px;gap:8px}
+  .gb60-brand{gap:8px}
+  .gb60-brand img{width:39px;height:39px}
+  .gb60-brand strong{font-size:10px}
+  .gb60-brand small{font-size:6px;letter-spacing:.06em}
+  .gb60-home-actions{gap:6px}
+  .gb60-home-actions .gb-theme-toggle{min-height:34px;padding:0 8px}
+  .gb60-home-actions .gb-theme-label{display:none}
+  .gb60-nav-admin,.gb60-nav-student{min-height:36px;padding:0 9px;font-size:9px}
+  .gb60-hero{min-height:calc(100svh - 68px)}
+  .gb60-hero-content{padding:48px 19px 60px}
+  .gb60-hero-content h1{font-size:clamp(37px,9vw,53px);margin:16px 0 13px}
+  .gb60-hero-content>p{font-size:12px;line-height:1.7}
+  .gb60-entry-actions{flex-direction:column;max-width:390px;gap:10px;margin-top:23px}
+  .gb60-student-entry,.gb60-admin-entry{max-width:none;min-width:0;width:100%;min-height:67px}
+  .gb60-home-footer{flex-wrap:wrap;justify-content:center;text-align:center;gap:7px 12px;font-size:8px}
+  .gb60-login-main{min-height:calc(100svh - 133px);padding:26px 14px}
+  .gb60-login-card{padding:29px 21px 26px}
+}
+@media(max-width:390px){
+  .gb60-brand small{font-size:5.5px}
+  .gb60-nav-admin,.gb60-nav-student{padding:0 7px;font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){
+  .gb60-hero-slide{transition:none;transform:none}
+  .gb60-public-home *,.gb60-student-login *,.gb60-admin-login *{scroll-behavior:auto!important;transition-duration:.01ms!important}
+}

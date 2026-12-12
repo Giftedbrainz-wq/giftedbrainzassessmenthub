@@ -159,7 +159,7 @@
     state.studentLearningCatalogueError='';
     if(showLoading)render();
     try{
-      state.studentLearningCatalogue=await api('student-learning-catalogue',{feedback:'none'});
+      state.studentLearningCatalogue=await api('student-learning-catalogue',{feedback:showLoading?'compact':'none'});
       state.studentLearningCatalogueError='';
     }catch(error){
       if(handleStudentSessionError(error))return;
@@ -177,7 +177,7 @@
     state.studentEngagementError='';
     if(showLoading)render();
     try{
-      state.studentEngagementData=await api('student-engagement',{feedback:'none'});
+      state.studentEngagementData=await api('student-engagement',{feedback:showLoading?'compact':'none'});
       state.studentEngagementError='';
     }catch(error){
       if(handleStudentSessionError(error))return;
@@ -195,7 +195,7 @@
     state.studentAcademyError='';
     if(showLoading)render();
     try{
-      state.studentAcademyData=await api('student-academy',{feedback:'none'});
+      state.studentAcademyData=await api('student-academy',{feedback:showLoading?'compact':'none'});
       state.studentAcademyError='';
     }catch(error){
       if(handleStudentSessionError(error))return;
@@ -464,7 +464,7 @@
     state.studentResultsLoaded=false;
     if(showLoading)render();
     try{
-      var response=await api('student-results',{query:{offset:targetPage*pageSize,limit:pageSize},feedback:'none'});
+      var response=await api('student-results',{query:{offset:targetPage*pageSize,limit:pageSize},feedback:showLoading?'compact':'none'});
       if(requestId!==state.studentResultsRequestId||!studentAuth.token)return;
       state.studentResultsRows=Array.isArray(response.results)?response.results:[];
       state.studentResultsHasMore=Boolean(response.hasMore);

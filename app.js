@@ -514,27 +514,74 @@ async function studentAccountLoginSubmit(){
 }
 
 async function studentAccountRegisterSubmit(){
- if(state.authBusy)return;
- const fullName=$('#gbStudentFullName')?.value?.trim()||'';
- const email=$('#gbStudentEmail')?.value?.trim()||'';
- const password=$('#gbStudentPassword')?.value||'';
- const confirmPassword=$('#gbStudentConfirmPassword')?.value||'';
- if(fullName.length<2){state.studentPortalError='Enter your full name.';render();return;}
- if(!email||!email.includes('@')||!email.includes('.')||email.length>254){state.studentPortalError='Enter a valid email address.';render();return;}
- if(password.length<8){state.studentPortalError='Your password must contain at least 8 characters.';render();return;}
- if(password.length>128){state.studentPortalError='Please use a password of no more than 128 characters.';render();return;}
- if(password!==confirmPassword){state.studentPortalError='The passwords do not match. Please check and try again.';render();return;}
- state.authBusy=true;state.studentPortalError='';renderStudentAccountPage();
- try{
-  const result=await api('student-register',{method:'POST',body:{fullName,email,password}});
-  studentAuth.token=result.token;storage.set('gb_student_token',studentAuth.token);state.studentAccount=result.student;state.studentAccountData=null;
-  state.authBusy=false;
-  if(gbHasPendingProtectedRoute()){location.reload();return;}
-  state.studentPortalPage='loading';render();await loadStudentAccountDashboard();
- }catch(error){
-  state.authBusy=false;state.studentPortalError=error.message||'Your account could not be created. Please try again.';
-  state.studentPortalPage='login';gb59AuthMode='signup';render();
- }
+  if(state.authBusy)return;
+  const fullName=$('#gbStudentFullName')?.value?.trim()||'';
+  const email=$('#gbStudentEmail')?.value?.trim().toLowerCase()||'';
+  const password=$('#gbStudentPassword')?.value||'';
+  const confirmPassword=$('#gbStudentConfirmPassword')?.value||'';
+  if(fullName.length<2){state.studentPortalError='Enter your full name.';render();return;}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254){state.studentPortalError='Enter a valid email address.';render();return;}
+  if(password.length<8||password.length>128){state.studentPortalError='Your password must contain between 8 and 128 characters.';render();return;}
+  if(password!==confirmPassword){state.studentPortalError='The passwords do not match. Please check and try again.';render();return;}
+  state.authBusy=true;state.studentPortalError='';gb59VerificationNotice='';renderStudentAccountPage();
+  try{
+    await api('student-send-email-code',{method:'POST',body:{fullName,email,password}});
+    gb59VerificationEmail=email;
+    gb59VerificationNotice='A six-digit verification code has been sent to '+email+'. The code expires in 10 minutes.';
+    gb59AuthMode='verify';
+    state.authBusy=false;
+    renderStudentAccountPage();
+  }catch(error){
+    state.authBusy=false;
+    state.studentPortalError=error.message||'The verification email could not be sent. Please try again.';
+    gb59AuthMode='signup';
+    renderStudentAccountPage();
+  }
+}
+async function studentAccountVerifyEmailSubmit(){
+  if(state.authBusy)return;
+  const email=String(gb59VerificationEmail||'').trim().toLowerCase();
+  const code=$('#gbStudentVerificationCode')?.value?.trim()||'';
+  if(!email){state.studentPortalError='Start the account registration process again.';gb59AuthMode='signup';render();return;}
+  if(!/^\d{6}$/.test(code)){state.studentPortalError='Enter the six-digit verification code.';render();return;}
+  state.authBusy=true;state.studentPortalError='';renderStudentAccountPage();
+  try{
+    const result=await api('student-verify-email-code',{method:'POST',body:{email,code}});
+    studentAuth.token=result.token;
+    storage.set('gb_student_token',studentAuth.token);
+    state.studentAccount=result.student;
+    state.studentAccountData=null;
+    state.authBusy=false;
+    state.studentPortalError='';
+    gb59VerificationNotice='';
+    gb59VerificationEmail='';
+    gb59AuthMode='signin';
+    if(gbHasPendingProtectedRoute()){location.reload();return;}
+    state.studentPortalPage='loading';render();await loadStudentAccountDashboard();
+  }catch(error){
+    state.authBusy=false;
+    state.studentPortalError=error.message||'Your email could not be verified. Please check the code and try again.';
+    gb59AuthMode='verify';
+    renderStudentAccountPage();
+  }
+}
+async function studentAccountResendEmailCode(){
+  if(state.authBusy)return;
+  const email=String(gb59VerificationEmail||'').trim().toLowerCase();
+  if(!email){state.studentPortalError='Start the account registration process again.';gb59AuthMode='signup';render();return;}
+  state.authBusy=true;state.studentPortalError='';renderStudentAccountPage();
+  try{
+    await api('student-resend-email-code',{method:'POST',body:{email}});
+    state.authBusy=false;
+    gb59VerificationNotice='A new verification code has been sent to '+email+'. It expires in 10 minutes.';
+    gb59AuthMode='verify';
+    renderStudentAccountPage();
+  }catch(error){
+    state.authBusy=false;
+    state.studentPortalError=error.message||'A new verification code could not be sent. Please try again.';
+    gb59AuthMode='verify';
+    renderStudentAccountPage();
+  }
 }
 async function loadStudentAccountDashboard(){
   try{const data=await api('student-dashboard');state.studentAccountData=data;state.studentAccount=data.student;try{const catalogue=await api('portal-public');state.portalConfig=portalNormalizeConfig(catalogue.config||PORTAL_DEFAULT_CONFIG);state.portalQuizzes=catalogue.quizzes||[];state.portalLoaded=true;}catch{state.portalConfig=portalClone(PORTAL_DEFAULT_CONFIG);state.portalQuizzes=[];}try{const academyCatalogue=await api('academy-public');state.academyPublicCourses=academyCatalogue.courses||[];}catch{state.academyPublicCourses=[];}try{state.studentAcademyData=await api('student-academy');state.studentAcademyError='';}catch(academyError){state.studentAcademyData={courses:[]};state.studentAcademyError=academyError.message||'Academy information is temporarily unavailable.';}try{state.studentEngagementData=await api('student-engagement');}catch(engagementError){state.studentEngagementData={announcements:[],certificates:[],subscriptions:[],threads:[]};}state.studentPortalPage='dashboard';render();if(state.studentEnrolAfterLogin){const pending=state.studentEnrolAfterLogin;state.studentEnrolAfterLogin='';setTimeout(()=>portalCourseStartEnrol(pending),0);}}

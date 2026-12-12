@@ -87,7 +87,7 @@
   var prefixSelectors='button,h1,h2,h3,h4,summary,.empty,.tag,.gb55-card-title h3,.gb55-student-card h3,.gb-academy-empty-workspace h2,.gb60-entry-actions strong,.gb-student-resource-access';
   function normalizeIconNode(node){
     if(!node||node.querySelector('svg'))return;
-    var key=(node.textContent||'').trim().replace(/[\\uFE0E\\uFE0F]/g,'');
+    var key=(node.textContent||'').trim().replace(/[\uFE0E\uFE0F]/g,'');
     var svg=icon(key,18);
     if(svg){node.innerHTML=svg;node.classList.add('gb62-icon-ready');}
   }
@@ -95,7 +95,7 @@
     if(!node||node.querySelector('.gb63-icon-prefix'))return;
     var first=node.firstChild;
     if(!first||first.nodeType!==3)return;
-    var value=first.nodeValue||'',trimmed=value.replace(/^\\s+/,'');
+    var value=first.nodeValue||'',trimmed=value.replace(/^\s+/,'');
     var candidates=Object.keys(glyphs).sort(function(a,b){return b.length-a.length;});
     for(var i=0;i<candidates.length;i++){
       var glyph=candidates[i];
@@ -108,7 +108,7 @@
       wrapper.innerHTML=svg;
       var leading=value.slice(0,value.indexOf(trimmed));
       node.insertBefore(wrapper,first);
-      first.nodeValue=leading+trimmed.slice(glyph.length).replace(/^\\s+/,' ');
+      first.nodeValue=leading+trimmed.slice(glyph.length).replace(/^[\\uFE0E\\uFE0F]/,'').replace(/^\\s+/,' ');
       return;
     }
   }

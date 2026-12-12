@@ -426,7 +426,7 @@ async function studentMarkLessonComplete(lessonId){try{await api('student-lesson
 async function studentSubmitAcademyAssignment(assignmentId){const responseText=$(`#gbAssignment_${CSS.escape(assignmentId)}`)?.value||'';if(!responseText.trim())return toast('Write your response before submitting.');if(!await appConfirm('Submit this assignment?','After submission, your instructor will be able to review and mark your response.','Submit assignment'))return;try{await api('student-assignment-submit',{method:'POST',body:{assignmentId,responseText}});await loadStudentAcademyData(false);toast('Assignment submitted successfully.');}catch(error){toast(error.message||'Assignment could not be submitted.');}}
 async function loadStudentAcademyData(showLoading=true){
   if(showLoading){state.studentAcademyLoading=true;render();}
-  try{const data=await api('student-academy',{feedback:showLoading?'compact':'none'});state.studentAcademyData=data;}
+  try{const data=await api('student-academy',{feedback:showLoading?'auto':'none'});state.studentAcademyData=data;}
   catch(error){state.studentAcademyError=gbStudentSafeError(error).message;if(error.status===401){studentAuth.token='';storage.remove('gb_student_token');state.studentPortalPage='login';}}
   finally{state.studentAcademyLoading=false;if(!showLoading&&state.studentPortalPage==='course')render();}
 }

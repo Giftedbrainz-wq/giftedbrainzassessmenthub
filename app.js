@@ -339,7 +339,7 @@ function shell(content){
       ${group('PLATFORM',[item('portal','globe','Portal Manager'),item('academy','graduation','Academy Learning'),item('students','users','Students & Access'),item('operations','megaphone','Engagement & Operations'),item('intelligence','trend','Intelligence Centre')])}
       ${group('ASSESSMENTS',[item('quizzes','clipboard','CBT Tests'),item('questions','book','Question Bank'),item('challenges','pen','Theory Questions'),item('ai','sparkles','AI Question Studio')])}
       ${group('STUDENT ACTIVITY',[item('results','trophy','Results & Leaderboards'),item('feedback','message','Student Feedback')])}
-      ${group('LEARNING LIBRARIES',[item('libraries','library','CBT Libraries'),item('pools','brain','Question Pools')])}
+      ${group('LEARNING RESOURCES',[item('pools','brain','Question Pools')])}
       ${group('ACCOUNT',[item('settings','settings','Settings')])}
     </nav>
     <div class="sidebar-footer">No cramming, just understanding.<br>Gifted Brainz • Assessment Hub</div>
@@ -1970,7 +1970,7 @@ function render(){
     return;
   }
   applyAdminTheme();
-  const views={dashboard,portal:portalManager,academy:academyAdminPage,students:studentsPage,operations:operationsPage,intelligence:intelligencePage,quizzes,questions,ai,results,libraries,pools,analytics,feedback,settings,challenges:dailyAdminPage};
+  const views={dashboard,portal:portalManager,academy:academyAdminPage,students:studentsPage,operations:operationsPage,intelligence:intelligencePage,quizzes,questions,ai,results,pools,analytics,feedback,settings,challenges:dailyAdminPage};
   const view=views[state.page]||dashboard;app.innerHTML=view();applyAdminTheme();
   if(state.page==='questions')filterAdminQuestionBank(false);else renderMath(app);
 }

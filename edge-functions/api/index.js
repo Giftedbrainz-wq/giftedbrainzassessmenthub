@@ -2223,9 +2223,34 @@ async function handler(context) {
     }
 
     if (action === 'portal-public' && request.method === 'GET') {
-      const settings = await sb(context, 'app_settings', { query: 'select=key,value&key=eq.portal_config&limit=1' });
+      const [settings, academyProgrammes] = await Promise.all([
+        sb(context, 'app_settings', { query: 'select=key,value&key=eq.portal_config&limit=1' }),
+        sbAll(context, 'gb_academy_programmes', 'select=id,name,description,details,image_url,status,access_mode,price_kobo,currency,subscription_days,duration_label,cta_label,cta_url,outline,plan_id&status=eq.published&order=created_at.asc', 100, 10000)
+      ]);
       const allConfig = normalizePortalConfig(settings?.[0]?.value);
-      const config = { ...allConfig, exams:allConfig.exams.filter(exam => exam.status==='published'), programmes:allConfig.programmes.filter(programme => programme.status==='published') };
+      const programmeMap = new Map((academyProgrammes||[]).map(p => [String(p.id), p]));
+      const mergedProgrammes = allConfig.programmes.map(p => {
+        const stored = programmeMap.get(String(p.id));
+        return stored ? {
+          ...p, name:stored.name, description:stored.description, details:stored.details,
+          imageUrl:stored.image_url || p.imageUrl, status:stored.status,
+          accessMode:stored.access_mode, priceNgn:Number(stored.price_kobo||0)/100,
+          currency:stored.currency||'NGN', subscriptionDays:Number(stored.subscription_days)||0,
+          duration:stored.duration_label||p.duration, ctaLabel:stored.cta_label||p.ctaLabel,
+          ctaUrl:stored.cta_url||p.ctaUrl, outline:stored.outline||p.outline, planId:stored.plan_id||null
+        } : p;
+      });
+      const knownProgrammeIds = new Set(mergedProgrammes.map(p=>String(p.id)));
+      for (const stored of academyProgrammes||[]) if (!knownProgrammeIds.has(String(stored.id))) {
+        mergedProgrammes.push({
+          id:stored.id,name:stored.name,description:stored.description,details:stored.details,
+          imageUrl:stored.image_url,status:stored.status,accessMode:stored.access_mode,
+          priceNgn:Number(stored.price_kobo||0)/100,currency:stored.currency||'NGN',
+          subscriptionDays:Number(stored.subscription_days)||0,duration:stored.duration_label||'',
+          ctaLabel:stored.cta_label,ctaUrl:stored.cta_url,outline:stored.outline||[],planId:stored.plan_id||null
+        });
+      }
+      const config = { ...allConfig, exams:allConfig.exams.filter(exam => exam.status==='published'), programmes:mergedProgrammes.filter(programme => programme.status==='published') };
       const linkedIds = [...new Set(config.exams.flatMap(exam => exam.subjects.flatMap(subject => subject.quizIds)).filter(isUuid))];
       let quizzes = [];
       if (linkedIds.length) {
@@ -2330,22 +2355,31 @@ async function handler(context) {
 
     // Public Academy course catalogue. Full lesson content is available only to enrolled students.
     if (action === 'academy-public' && request.method === 'GET') {
-      const courses = await sbAll(context, 'gb_academy_courses', 'select=id,portal_programme_id,title,description,duration,cover_image_url,enrollment_mode,status,created_at&status=eq.published&order=created_at.desc', 100, 5000);
-      const courseIds = (courses || []).map(c => String(c.id));
+      const [programmes, courses] = await Promise.all([
+        sbAll(context, 'gb_academy_programmes', 'select=id,name,description,details,image_url,status,access_mode,price_kobo,currency,subscription_days,duration_label,cta_label,cta_url,outline,plan_id&status=eq.published&order=created_at.asc', 100, 10000),
+        sbAll(context, 'gb_academy_courses', 'select=id,portal_programme_id,title,description,duration,cover_image_url,enrollment_mode,status,created_at&status=eq.published&order=created_at.desc', 100, 5000)
+      ]);
+      const programmeIds = new Set((programmes||[]).map(p=>String(p.id)));
+      const visibleCourses = (courses||[]).filter(c=>programmeIds.has(String(c.portal_programme_id)));
+      const courseIds = visibleCourses.map(c=>String(c.id));
       let modules = [], lessons = [];
       if (courseIds.length) {
         const filter = courseIds.map(enc).join(',');
-        modules = await sbAll(context, 'gb_academy_modules', `select=id,course_id,title,sort_order,status&course_id=in.(${filter})&status=eq.published`, 200, 20000);
-        const moduleIds = (modules || []).map(m => String(m.id));
-        if (moduleIds.length) lessons = await sbAll(context, 'gb_academy_lessons', `select=id,module_id,title,lesson_type,duration_minutes,sort_order,status&module_id=in.(${moduleIds.map(enc).join(',')})&status=eq.published`, 300, 50000);
+        modules = await sbAll(context, 'gb_academy_modules', `select=id,course_id,title,sort_order,status,is_completed,completed_at&course_id=in.(${filter})&status=eq.published&order=sort_order.asc`, 200, 20000);
+        const moduleIds = modules.map(m=>String(m.id));
+        if (moduleIds.length) lessons = await sbAll(context, 'gb_academy_lessons', `select=id,module_id,title,lesson_type,duration_minutes,sort_order,status&module_id=in.(${moduleIds.map(enc).join(',')})&status=eq.published&order=sort_order.asc`, 300, 50000);
       }
       const moduleCounts = new Map(), lessonCounts = new Map();
-      for (const module of modules || []) moduleCounts.set(String(module.course_id), (moduleCounts.get(String(module.course_id)) || 0) + 1);
-      for (const lesson of lessons || []) {
-        const module = (modules || []).find(m => String(m.id) === String(lesson.module_id));
-        if (module) lessonCounts.set(String(module.course_id), (lessonCounts.get(String(module.course_id)) || 0) + 1);
+      const moduleCourse = new Map((modules||[]).map(m=>[String(m.id),String(m.course_id)]));
+      for (const module of modules||[]) moduleCounts.set(String(module.course_id),(moduleCounts.get(String(module.course_id))||0)+1);
+      for (const lesson of lessons||[]) {
+        const courseId=moduleCourse.get(String(lesson.module_id));
+        if(courseId)lessonCounts.set(courseId,(lessonCounts.get(courseId)||0)+1);
       }
-      return json({ courses: (courses || []).map(course => ({ ...course, moduleCount: moduleCounts.get(String(course.id)) || 0, lessonCount: lessonCounts.get(String(course.id)) || 0 })) });
+      return json({
+        programmes:(programmes||[]).map(p=>({...p,price_ngn:Number(p.price_kobo||0)/100})),
+        courses:visibleCourses.map(course=>({...course,moduleCount:moduleCounts.get(String(course.id))||0,lessonCount:lessonCounts.get(String(course.id))||0}))
+      });
     }
 
     // Student Academy: course enrolment, lesson completion and written assignment submission.
@@ -4837,8 +4871,19 @@ async function handler(context) {
     }
 
     if (action === 'portal-config' && request.method === 'GET') {
-      const rows = await sb(context, 'app_settings', { query: 'select=key,value&key=eq.portal_config&limit=1' });
-      return json({ config: normalizePortalConfig(rows?.[0]?.value) });
+      const [rows, academyProgrammes] = await Promise.all([
+        sb(context, 'app_settings', { query: 'select=key,value&key=eq.portal_config&limit=1' }),
+        sbAll(context, 'gb_academy_programmes', 'select=id,name,description,details,image_url,status,access_mode,price_kobo,currency,subscription_days,duration_label,cta_label,cta_url,outline,plan_id&order=created_at.asc', 100, 10000)
+      ]);
+      const config = normalizePortalConfig(rows?.[0]?.value);
+      const stored = new Map((academyProgrammes||[]).map(p=>[String(p.id),p]));
+      config.programmes = config.programmes.map(p => {
+        const row=stored.get(String(p.id)); if(!row)return p;
+        return {...p,name:row.name,description:row.description,details:row.details,imageUrl:row.image_url||p.imageUrl,status:row.status,accessMode:row.access_mode,priceNgn:Number(row.price_kobo||0)/100,currency:row.currency||'NGN',subscriptionDays:Number(row.subscription_days)||0,duration:row.duration_label||p.duration,ctaLabel:row.cta_label||p.ctaLabel,ctaUrl:row.cta_url||p.ctaUrl,outline:row.outline||p.outline,planId:row.plan_id||null};
+      });
+      const known=new Set(config.programmes.map(p=>String(p.id)));
+      for(const row of academyProgrammes||[]) if(!known.has(String(row.id))) config.programmes.push({id:row.id,name:row.name,description:row.description,details:row.details,imageUrl:row.image_url,status:row.status,accessMode:row.access_mode,priceNgn:Number(row.price_kobo||0)/100,currency:row.currency||'NGN',subscriptionDays:Number(row.subscription_days)||0,duration:row.duration_label||'',ctaLabel:row.cta_label,ctaUrl:row.cta_url,outline:row.outline||[],planId:row.plan_id||null});
+      return json({ config });
     }
     if (action === 'portal-config-save' && request.method === 'PUT') {
       const config = normalizePortalConfig(body.config);
@@ -4851,6 +4896,18 @@ async function handler(context) {
       const now = new Date().toISOString();
       const rows = await sb(context, 'app_settings', { method: 'POST', query: 'on_conflict=key&select=key,value', body: { key:'portal_config', value:JSON.stringify(config), updated_at:now }, headers: { prefer:'resolution=merge-duplicates,return=representation' } });
       if (!rows?.length) return bad('The portal catalogue could not be saved.', 500);
+      // Keep legacy Portal Manager edits in sync with the canonical programme table.
+      // Access mode, subscription price, term and plan link are deliberately retained.
+      for (const programme of config.programmes) {
+        const existing = await sb(context,'gb_academy_programmes',{query:`select=id,access_mode,price_kobo,subscription_days& id=eq.${enc(programme.id)}&limit=1` .replace('& id','&id')});
+        const row=existing?.[0];
+        const accessMode=row?.access_mode||'public', priceKobo=Number(row?.price_kobo)||0, subscriptionDays=Number(row?.subscription_days)||0;
+        await sb(context,'gb_academy_programmes',{
+          method:'POST',query:'on_conflict=id',
+          body:{id:programme.id,name:programme.name,description:programme.description||'',details:programme.details||'',image_url:programme.imageUrl||'',status:programme.status,access_mode:accessMode,price_kobo:priceKobo,currency:'NGN',subscription_days:subscriptionDays,duration_label:programme.duration||'',cta_label:programme.ctaLabel||'Enrolment information',cta_url:programme.ctaUrl||'',outline:programme.outline||[],updated_at:now},
+          headers:{prefer:'resolution=merge-duplicates,return=minimal'}
+        });
+      }
       return json({ ok:true, config });
     }
 

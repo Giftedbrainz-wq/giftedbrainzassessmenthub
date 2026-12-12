@@ -353,7 +353,20 @@ function shell(content){
 function portalGo(page,selection={}){state.studentPortalPage='';state.portalPage=page;state.portalSelection=selection;render();window.scrollTo({top:0,behavior:'smooth'});}
 function openAdminLogin(){state.studentPortalPage='';state.adminRequested=true;render();if(!state.healthChecked)checkHealth();}
 function portalPublicExams(){return (state.portalConfig?.exams||[]).filter(x=>x.status==='published');}
-function portalPublicProgrammes(){return (state.portalConfig?.programmes||[]).filter(x=>x.status==='published');}
+function portalPublicProgrammes(){
+  if(state.academyProgrammesLoaded){
+    return (state.academyProgrammes||[]).filter(p=>p.status==='published').map(p=>({
+      ...p,
+      accessMode:p.access_mode||'public',
+      priceNgn:Number(p.price_ngn??(Number(p.price_kobo||0)/100))||0,
+      subscriptionDays:Number(p.subscription_days)||0,
+      imageUrl:p.image_url||'',
+      ctaUrl:p.cta_url||'',
+      ctaLabel:p.cta_label||'Enrolment information'
+    }));
+  }
+  return (state.portalConfig?.programmes||[]).filter(x=>x.status==='published');
+}
 function portalQuizById(id){return (state.portalQuizzes||[]).find(q=>String(q.id)===String(id));}
 function portalBrand(){return state.portalConfig?.brand||PORTAL_DEFAULT_CONFIG.brand;}
 function portalHeader(){const b=portalBrand();return `<header class="gb-portal-header"><button class="gb-portal-brand" onclick="portalGo('home')"><img src="assets/icon.png" alt="Gifted Brainz logo"><span><strong>${esc(b.name)}</strong><small>${esc(b.subtitle)}</small></span></button><nav class="gb-portal-nav"><button class="${state.portalPage==='home'?'active':''}" onclick="portalGo('home')">Home</button><button class="${['assessments','exam','subject'].includes(state.portalPage)?'active':''}" onclick="portalGo('assessments')">Assessment Centre</button><button class="${['academy','programme','course'].includes(state.portalPage)?'active':''}" onclick="portalGo('academy')">Academy</button></nav><div class="gb-portal-actions"><button class="gb-portal-student" onclick="openStudentAccount()">${studentAuth.token?'My dashboard':'Student sign in'}</button><button class="gb-portal-admin" onclick="openAdminLogin()">Administrator ↗</button></div></header>`;}
@@ -388,18 +401,76 @@ function portalAcademy(){
     '<section class="gb-portal-catalogue"><div class="gb-portal-section-heading"><div><h2>Available programmes</h2><p>Choose a programme to view its details and subjects.</p></div><span>'+programmes.length+' programme(s)</span></div>'+
     (cards?'<div class="gb-portal-card-grid">'+cards+'</div>':'<div class="gb-portal-empty"><strong>No published programmes are available yet</strong><p>New programmes will appear here when published.</p></div>')+'</section>');
 }
+async function requestAcademyProgrammeSubscription(programmeId){
+  if(!studentAuth.token){openStudentAccount();return;}
+  if(state.academySubscriptionSubmitting)return;
+  const reference=String(document.getElementById('gbProgrammePaymentReference')?.value||'').trim().slice(0,160);
+  state.academySubscriptionSubmitting=true;
+  render();
+  try{
+    const result=await api('student-programme-subscription-request',{
+      method:'POST',
+      body:{programmeId:String(programmeId),reference},
+      feedback:'auto'
+    });
+    const current=state.studentAcademyData||{courses:[],programmes:[],programmeSubscriptions:[]};
+    const subscriptions=[...(current.programmeSubscriptions||[])];
+    const item={
+      id:result.subscription?.id||'',
+      planId:state.academyProgrammes?.find(p=>String(p.id)===String(programmeId))?.plan_id||'',
+      status:result.subscription?.status||'pending',
+      startsAt:result.subscription?.startsAt||null,
+      endsAt:result.subscription?.endsAt||null,
+      createdAt:new Date().toISOString()
+    };
+    const existingIndex=subscriptions.findIndex(x=>String(x.id)===String(item.id)&&item.id);
+    if(existingIndex>=0)subscriptions[existingIndex]=item;else subscriptions.unshift(item);
+    state.studentAcademyData={...current,programmeSubscriptions:subscriptions};
+    state.academySubscriptionProgrammeId='';
+    state.academySubscriptionSubmitting=false;
+    toast(result.message||'Your payment request has been submitted for verification.');
+  }catch(error){
+    state.academySubscriptionSubmitting=false;
+    toast(error.message||'Your programme subscription request could not be submitted.');
+  }
+  render();
+}
 function portalProgrammeDetail(){
-  const programme=(state.portalConfig?.programmes||[]).find(p=>String(p.id)===String(state.portalSelection.programmeId));
+  const programme=portalPublicProgrammes().find(p=>String(p.id)===String(state.portalSelection.programmeId));
   if(!programme)return portalAcademy();
   const privateProgramme=programme.accessMode==='private';
   const studentCourses=(state.studentAcademyData?.courses||[]).filter(c=>String(c.portal_programme_id||'')===String(programme.id));
   const publicCourses=(state.academyPublicCourses||[]).filter(c=>String(c.portal_programme_id||'')===String(programme.id));
-  const active=studentCourses.length>0;
+  const activeProgramme=(state.studentAcademyData?.programmes||[]).find(p=>String(p.id)===String(programme.id));
+  const active=Boolean(activeProgramme);
   const subjects=privateProgramme?(active?studentCourses:[]):publicCourses;
   const price=Number(programme.priceNgn)||0;
-  const action=privateProgramme&&!active
-    ?(studentAuth.token?'<button class="gb-btn gb-btn-gold" onclick="openStudentMessageComposer()">Request programme access →</button>':'<button class="gb-btn gb-btn-gold" onclick="openStudentAccount()">Sign in to request access →</button>')
-    :privateProgramme?'<span class="gb-programme-note">Your programme access is active. You can open its subjects.</span>':'<span class="gb-programme-note">This is a public programme.</span>';
+  const pending=(state.studentAcademyData?.programmeSubscriptions||[]).find(s=>
+    String(s.planId||'')===String(programme.plan_id||'')&&s.status==='pending'
+  );
+  const activeSubscription=(state.studentAcademyData?.programmeSubscriptions||[]).find(s=>
+    String(s.planId||'')===String(programme.plan_id||'')&&s.status==='active'
+  );
+  let action='';
+  if(!privateProgramme){
+    action='<span class="gb-programme-note">This is a public programme. Its published subjects are available to students.</span>';
+  }else if(!studentAuth.token){
+    action='<div class="gb-programme-action-copy"><p>Subscribe to access all subjects, topics, learning materials and assigned assessments in this programme.</p><button class="gb-btn gb-btn-gold" onclick="openStudentAccount()">Sign in to subscribe →</button></div>';
+  }else if(pending){
+    action='<div class="gb-programme-pending" role="status"><strong>Payment request submitted</strong><p>Your bank transfer is awaiting administrator verification. Programme access will activate after the payment is verified.</p></div>';
+  }else{
+    const expanded=String(state.academySubscriptionProgrammeId||'')===String(programme.id);
+    const endLabel=activeSubscription?.endsAt?' · Current access ends '+esc(formatDateTime(activeSubscription.endsAt)):'';
+    action='<div class="gb-programme-action-copy">'+
+      (active?'<span class="gb-programme-note">Your programme subscription is active'+endLabel+'.</span>':'<p>Subscribe to unlock all programme subjects, learning resources and assigned assessments.</p>')+
+      (expanded?
+        (programme.ctaUrl?'<p><a class="gb-programme-payment-link" href="'+escAttr(programme.ctaUrl)+'" target="_blank" rel="noopener noreferrer">Open payment instructions ↗</a></p>':'<p>Contact the administrator for the current bank-transfer details, then enter your transfer reference below.</p>')+
+        '<div class="gb-programme-subscribe-form"><label for="gbProgrammePaymentReference">Bank transfer reference (optional)</label><input id="gbProgrammePaymentReference" type="text" maxlength="160" placeholder="Enter your transaction reference"><button class="gb-btn gb-btn-gold" type="button" '+(state.academySubscriptionSubmitting?'disabled':'')+' onclick="requestAcademyProgrammeSubscription(&quot;'+escAttr(programme.id)+'&quot;)">'+(state.academySubscriptionSubmitting?'Submitting…':'I have paid — submit for verification')+'</button><button class="gb-btn gb-btn-outline" type="button" onclick="state.academySubscriptionProgrammeId=\'\';render()">Cancel</button></div>'
+        :
+        '<button class="gb-btn gb-btn-gold" type="button" onclick="state.academySubscriptionProgrammeId=\''+escAttr(programme.id)+'\';render()">'+(active?'Renew programme access':'Subscribe to this programme')+' →</button>'
+      )+
+    '</div>';
+  }
   const subjectCards=subjects.map(c=>portalCourseCard(c)).join('');
   return portalShell(
     '<section class="gb-portal-page-head"><button class="gb-back-link" onclick="portalGo(&quot;academy&quot;)">← Gifted Brainz Academy</button><span class="gb-portal-kicker">'+(privateProgramme?'PRIVATE PROGRAMME':'PUBLIC PROGRAMME')+'</span><h1>'+esc(programme.name)+'</h1><p>'+esc(programme.description||'A structured learning programme from Gifted Brainz Academy.')+'</p></section>'+
@@ -407,7 +478,7 @@ function portalProgrammeDetail(){
     (privateProgramme?'<h2>₦'+price.toLocaleString('en-NG')+'</h2><p>'+Number(programme.subscriptionDays||0)+' days of access. Renewal is required when the subscription expires.</p>':'<h2>Free access</h2><p>Explore the learning subjects in this public programme.</p>')+
     '<div class="gb-programme-action">'+action+'</div></div></article>'+
     '<section class="gb-portal-catalogue"><div class="gb-portal-section-heading"><div><h2>Subjects in this programme</h2><p>Each subject contains topics and learning resources.</p></div><span>'+subjects.length+' subject(s)</span></div>'+
-    (subjects.length?'<div class="gb-portal-card-grid">'+subjectCards+'</div>':privateProgramme?'<div class="gb-portal-locked-panel"><strong>Programme subjects are protected</strong><p>Request enrolment or sign in with an active subscription to access subjects and resources.</p></div>':'<div class="gb-portal-empty"><strong>No subjects have been published yet</strong></div>')+'</section>'
+    (subjects.length?'<div class="gb-portal-card-grid">'+subjectCards+'</div>':privateProgramme&&!active?'<div class="gb-portal-locked-panel"><strong>Programme subjects are protected</strong><p>A valid programme subscription is required to view its subjects, topics and learning resources.</p></div>':'<div class="gb-portal-empty"><strong>No subjects have been published yet</strong><p>The administrator will add subjects to this programme.</p></div>')+'</section>'
   );
 }
 function portalPage(){switch(state.portalPage){case'assessments':return portalAssessments();case'exam':return portalExamDetail();case'subject':return portalSubjectDetail();case'academy':return portalAcademy();case'programme':return portalProgrammeDetail();case'course':return portalCourseDetail();default:return portalHome();}}
@@ -928,7 +999,7 @@ async function loadStudentAccountDashboard(){
     // separate user actions. Keep one continuous entry loader while they
     // finish, rather than flashing a new indicator for each background read.
     try{const catalogue=await api('portal-public',{feedback:'full'});state.portalConfig=portalNormalizeConfig(catalogue.config||PORTAL_DEFAULT_CONFIG);state.portalQuizzes=catalogue.quizzes||[];state.portalLoaded=true;}catch{state.portalConfig=portalClone(PORTAL_DEFAULT_CONFIG);state.portalQuizzes=[];}
-    try{const academyCatalogue=await api('academy-public',{feedback:'full'});state.academyPublicCourses=academyCatalogue.courses||[];}catch{state.academyPublicCourses=[];}
+    try{const academyCatalogue=await api('academy-public',{feedback:'full'});state.academyProgrammes=academyCatalogue.programmes||[];state.academyProgrammesLoaded=true;state.academyPublicCourses=academyCatalogue.courses||[];}catch{state.academyProgrammes=state.academyProgrammes||[];state.academyProgrammesLoaded=true;state.academyPublicCourses=[];}
     try{state.studentAcademyData=await api('student-academy',{feedback:'full'});state.studentAcademyError='';}catch(academyError){state.studentAcademyData={courses:[]};state.studentAcademyError=academyError.message||'Academy information is temporarily unavailable.';}
     try{state.studentEngagementData=await api('student-engagement',{feedback:'full'});}catch(engagementError){state.studentEngagementData={announcements:[],certificates:[],subscriptions:[],threads:[]};}
     state.studentPortalPage='dashboard';render();
@@ -1018,7 +1089,30 @@ async function saveAssessmentAccessFromForm(){
   try{const result=await api('admin-assessment-access-save',{method:'POST',body:{quizId,accessMode,groupIds,studentIds,startsAt:startsAt?new Date(startsAt).toISOString():'',endsAt:endsAt?new Date(endsAt).toISOString():'',maxAttempts}});state.studentAdminModal=null;await loadStudentAdminData(true);toast(`Access rule saved · ${result.assignedGroups} group(s) · ${result.assignedStudents} individual(s)`);}catch(e){toast(e.message);}
 }
 async function deleteAssessmentAccess(quizId){if(!await appConfirm('Remove this access rule?','The assessment will return to its default public access behaviour. Existing CBT private activation-code restrictions still apply.','Remove rule'))return;try{await api('admin-assessment-access-delete',{method:'POST',body:{quizId}});await loadStudentAdminData(true);toast('Access rule removed');}catch(e){toast(e.message);}}
-async function loadPortalPublic(){if(state.portalLoading||state.portalLoaded)return;state.portalLoading=true;try{const result=await api('portal-public',{feedback:'none'});state.portalConfig=portalNormalizeConfig(result.config);state.portalQuizzes=result.quizzes||[];try{const academy=await api('academy-public',{feedback:'none'});state.academyPublicCourses=academy.courses||[];}catch{state.academyPublicCourses=[];}}catch(error){state.portalConfig=portalClone(PORTAL_DEFAULT_CONFIG);state.portalQuizzes=[];state.academyPublicCourses=[];state.portalLoadError=error.message||'The catalogue could not be loaded.';}finally{state.portalLoading=false;state.portalLoaded=true;if(!auth.token&&!state.adminRequested&&!state.studentQuiz&&!state.studentPool)render();}}
+async function loadPortalPublic(){
+  if(state.portalLoading||state.portalLoaded)return;
+  state.portalLoading=true;
+  try{
+    const result=await api('portal-public',{feedback:'none'});
+    state.portalConfig=portalNormalizeConfig(result.config);
+    state.portalQuizzes=result.quizzes||[];
+    const academy=await api('academy-public',{feedback:'none'});
+    state.academyProgrammes=academy.programmes||[];
+    state.academyProgrammesLoaded=true;
+    state.academyPublicCourses=academy.courses||[];
+  }catch(error){
+    state.academyProgrammes=state.academyProgrammes||[];
+    state.academyProgrammesLoaded=true;
+    state.academyPublicCourses=state.academyPublicCourses||[];
+    state.portalConfig=state.portalConfig||portalClone(PORTAL_DEFAULT_CONFIG);
+    state.portalQuizzes=state.portalQuizzes||[];
+    state.portalLoadError=error.message||'The catalogue could not be loaded.';
+  }finally{
+    state.portalLoading=false;
+    state.portalLoaded=true;
+    if(!auth.token&&!state.adminRequested&&!state.studentQuiz&&!state.studentPool)render();
+  }
+}
 function portalManager(){const config=state.portalConfig||portalClone(PORTAL_DEFAULT_CONFIG);const publishedExams=config.exams.filter(x=>x.status==='published').length,publishedProgrammes=config.programmes.filter(x=>x.status==='published').length;return shell(`<div class="section-head"><div><h1 class="page-title">Portal Manager</h1><div class="page-sub">Build and manage the public Assessment Centre and Gifted Brainz Academy catalogue.</div></div><div class="toolbar"><button class="btn btn-ghost" onclick="window.open(location.pathname+'?portal=1','_blank')">↗ Preview public portal</button><button class="btn btn-primary" onclick="openPortalEditor('exam')">＋ Add examination</button></div></div><div class="grid stats"><div class="stat"><div class="label">EXAM CATEGORIES</div><div class="value">${config.exams.length}</div><div class="delta">${publishedExams} published</div></div><div class="stat"><div class="label">ACADEMY PROGRAMMES</div><div class="value">${config.programmes.length}</div><div class="delta">${publishedProgrammes} published</div></div><div class="stat"><div class="label">PUBLISHED CBTs</div><div class="value">${state.quizzes.filter(q=>q.status==='published').length}</div><div class="delta">Connect these to subjects</div></div><div class="stat"><div class="label">QUESTION BANK</div><div class="value">${state.questions.length}</div><div class="delta">Reusable assessment content</div></div></div><div class="gb-admin-portal-note"><strong>How this works</strong><span>Create an examination category, add its subjects, then connect each subject to one or more existing CBTs. Only published categories, programmes and CBTs appear to students. Existing private CBT activation-code rules remain active.</span></div><div class="grid two gb-portal-admin-grids"><section class="card"><div class="section-head"><div><h2>Assessment catalogue</h2><div class="sub">JAMB, WAEC, NECO, Post-UTME and other examination categories.</div></div><button class="btn btn-ghost" onclick="openPortalEditor('exam')">＋ Add</button></div>${config.exams.length?config.exams.map(x=>`<article class="gb-admin-portal-item"><span class="gb-admin-portal-icon" style="--card-accent:${escAttr(x.accent)}">${x.logoUrl?`<img src="${escAttr(x.logoUrl)}" alt="">`:'▤'}</span><div class="gb-admin-portal-item-copy"><strong>${esc(x.name)}</strong><small>${x.subjects.length} subjects · ${x.subjects.reduce((n,sub)=>n+(sub.quizIds||[]).length,0)} linked CBTs</small></div><span class="tag ${x.status==='published'?'green':'red'}">${x.status}</span><button class="mini" onclick="openPortalEditor('exam','${escAttr(x.id)}')">Edit</button></article>`).join(''):`<div class="empty">No examination categories yet.</div>`}</section><section class="card"><div class="section-head"><div><h2>Academy programmes</h2><div class="sub">Courses, tutorials and structured learning programmes.</div></div><button class="btn btn-ghost" onclick="openPortalEditor('programme')">＋ Add</button></div>${config.programmes.length?config.programmes.map(x=>`<article class="gb-admin-portal-item"><span class="gb-admin-portal-icon">${x.imageUrl?`<img src="${escAttr(x.imageUrl)}" alt="">`:'⌂'}</span><div class="gb-admin-portal-item-copy"><strong>${esc(x.name)}</strong><small>${esc(x.duration||'Learning programme')}</small></div><span class="tag ${x.status==='published'?'green':'red'}">${x.status}</span><button class="mini" onclick="openPortalEditor('programme','${escAttr(x.id)}')">Edit</button></article>`).join(''):`<div class="empty">No Academy programmes yet.</div>`}</section></div><div class="gb-portal-roadmap"><strong>Implementation note</strong><p>The public catalogue and examination-to-subject-to-CBT navigation work alongside the Academy Learning Manager. Create course modules, add lessons and resources, enrol students or cohorts, publish assignments and mark submissions from the Academy Learning section. Payments and file hosting are not included in this release.</p></div>${state.portalModal?portalEditorModal():''}`);}
 function openPortalEditor(type,id=''){const config=state.portalConfig||portalClone(PORTAL_DEFAULT_CONFIG);let item;if(type==='exam'){item=id?config.exams.find(x=>x.id===id):null;state.portalModal={type,id:id||'',item:portalClone(item||{id:portalRandomId('exam'),name:'',description:'',logoUrl:'',accent:'#D7A944',status:'draft',subjects:[]}),subjects:portalClone(item?.subjects||[])};}else{item=id?config.programmes.find(x=>x.id===id):null;state.portalModal={type,id:id||'',item:portalClone(item||{id:portalRandomId('programme'),name:'',description:'',details:'',imageUrl:'',status:'draft',duration:'',ctaLabel:'Enrolment information',ctaUrl:'',outline:[]})};}render();}
 function portalEditorModal(){const m=state.portalModal,item=m.item;const isExam=m.type==='exam';return `<div class="modal-backdrop gb-portal-modal-backdrop" onclick="if(event.target===this)closePortalEditor()"><div class="modal modal-wide gb-portal-editor"><div class="modal-head"><div><h2>${m.id?'Edit':'Create'} ${isExam?'examination category':'Academy programme'}</h2><div class="sub">Changes are saved to the central portal catalogue.</div></div><button class="close" onclick="closePortalEditor()" aria-label="Close">×</button></div><div class="gb-portal-editor-body"><div class="gb-portal-form-grid"><div class="field"><label>${isExam?'Examination name':'Programme name'}</label><input id="portalName" maxlength="100" value="${escAttr(item.name)}" placeholder="${isExam?'e.g. JAMB UTME':'e.g. UTME Premium Academic Programme'}"></div><div class="field"><label>Publication status</label><select id="portalStatus"><option value="draft" ${item.status!=='published'?'selected':''}>Draft — hidden from students</option><option value="published" ${item.status==='published'?'selected':''}>Published — visible to students</option></select></div><div class="field gb-span-2"><label>Short description</label><textarea id="portalDescription" rows="2" maxlength="350">${esc(item.description)}</textarea></div>${isExam?`<div class="field"><label>Card accent colour</label><input id="portalAccent" type="color" value="${escAttr(item.accent||'#D7A944')}"></div><div class="field"><label>Logo / image URL (optional)</label><input id="portalImageUrl" value="${escAttr(String(item.logoUrl||'').startsWith('data:')?'':item.logoUrl||'')}" placeholder="https://..."></div><div class="field gb-span-2"><label>Or upload a logo</label><input type="file" accept="image/png,image/jpeg,image/webp" onchange="portalReadImage(this)"><small>Use a square PNG, JPG or WebP logo. It will be resized before saving.</small><div class="gb-portal-upload-preview">${item.logoUrl?`<img src="${escAttr(item.logoUrl)}" alt="Current logo">`:''}</div></div>`:`<div class="field"><label>Programme duration / schedule</label><input id="portalDuration" maxlength="80" value="${escAttr(item.duration||'')}" placeholder="e.g. 12 weeks"></div><div class="field"><label>Cover image URL (optional)</label><input id="portalImageUrl" value="${escAttr(String(item.imageUrl||'').startsWith('data:')?'':item.imageUrl||'')}" placeholder="https://..."></div><div class="field gb-span-2"><label>Or upload a cover image</label><input type="file" accept="image/png,image/jpeg,image/webp" onchange="portalReadImage(this)"><div class="gb-portal-upload-preview">${item.imageUrl?`<img src="${escAttr(item.imageUrl)}" alt="Current cover">`:''}</div></div><div class="field gb-span-2"><label>Programme overview / details</label><textarea id="portalDetails" rows="4" maxlength="4000">${esc(item.details||'')}</textarea></div><div class="field"><label>Button label</label><input id="portalCtaLabel" maxlength="60" value="${escAttr(item.ctaLabel||'Enrolment information')}"></div><div class="field"><label>Enrolment / information link (HTTPS)</label><input id="portalCtaUrl" value="${escAttr(item.ctaUrl||'')}" placeholder="https://..."></div><div class="field gb-span-2"><label>Programme outline (one item per line)</label><textarea id="portalOutline" rows="5">${esc((item.outline||[]).join('\n'))}</textarea></div>`}</div>${isExam?`<div class="gb-portal-subject-editor"><div class="section-head"><div><h3>Subjects and linked CBTs</h3><div class="sub">Each subject can open one or more existing published CBTs.</div></div><button class="btn btn-ghost" onclick="portalAddSubject()">＋ Add subject</button></div>${(m.subjects||[]).map((sub,i)=>`<div class="gb-portal-subject-edit-row"><div class="field"><label>Subject ${i+1}</label><input id="portalSubjectName_${i}" value="${escAttr(sub.name)}" placeholder="e.g. Use of English"></div><div class="field"><label>Connect CBTs</label><select id="portalSubjectQuizzes_${i}" multiple size="4">${state.quizzes.map(q=>`<option value="${escAttr(q.id)}" ${(sub.quizIds||[]).includes(q.id)?'selected':''}>${esc(q.title)} (${q.status})</option>`).join('')}</select></div><button class="mini danger" onclick="portalRemoveSubject(${i})">Remove</button></div>`).join('')||`<div class="gb-portal-inline-empty">Add subjects, then select the CBTs that should appear under each subject.</div>`}</div>`:''}</div><div class="modal-actions"><button class="btn btn-ghost" onclick="closePortalEditor()">Cancel</button>${m.id?`<button class="btn btn-ghost" onclick="portalDeleteItem()">Delete</button>`:''}<button class="btn btn-primary" onclick="savePortalEditor()">Save ${isExam?'examination':'programme'}</button></div></div></div>`;}

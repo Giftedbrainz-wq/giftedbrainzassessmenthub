@@ -54,6 +54,26 @@
     return '<header class="gb-portal-header"><button type="button" class="gb-portal-brand" onclick="portalGo(\'home\')"><img src="assets/icon.png" alt="Gifted Brainz logo"><span><strong>'+esc(brand.name)+'</strong><small>'+esc(brand.subtitle)+'</small></span></button>'+nav+actions+'</header>';
   }
 
+  function studentWorkspaceDiscoveryBlocks(){
+    var published=(state.portalQuizzes||[]).filter(function(item){return item.status==='published';});
+    var records=[];
+    try{records=JSON.parse(storage.get(gb59RecentAssessmentsKey())||'[]');}catch(error){records=[];}
+    var bySlug=new Map(published.map(function(item){return [String(item.slug),item];}));
+    var recent=(Array.isArray(records)?records:[]).map(function(item){return bySlug.get(String(item&&item.slug||''));}).filter(Boolean).slice(0,4);
+    function card(quiz,label){
+      return '<article class="gb59-discovery-card"><div class="gb59-discovery-card-top"><span>▤</span><em>'+esc(label)+'</em></div>'+
+        '<strong>'+esc(quiz.title)+'</strong><p>'+esc(quiz.description||'Published assessment')+'</p>'+
+        '<small>'+(Number(quiz.duration)||0)+' minutes · Pass mark '+(Number(quiz.pass_mark)||0)+'%</small>'+
+        '<button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountOpenAssessment(&quot;'+escAttr(quiz.slug)+'&quot;)">Open assessment →</button></article>';
+    }
+    return '<section class="gb59-discovery-section"><div class="gb59-discovery-heading"><div><span class="gb-portal-kicker">PICK UP WHERE YOU LEFT OFF</span><h2>Recently accessed assessments</h2></div></div>'+
+      (recent.length?'<div class="gb59-discovery-grid">'+recent.map(function(quiz){return card(quiz,'RECENTLY OPENED');}).join('')+'</div>':'<div class="gb59-discovery-empty">Assessments you open will appear here for quick access.</div>')+
+      '</section>'+
+      '<section class="gb59-discovery-section"><div class="gb59-discovery-heading"><div><span class="gb-portal-kicker">FRESH FROM GIFTED BRAINZ</span><h2>Recently published assessments</h2></div><button type="button" class="gb-text-link" onclick="state.studentPortalPage=\'\';portalGo(\'assessments\')">Browse all examinations →</button></div>'+
+      (published.length?'<div class="gb59-discovery-grid">'+published.slice(0,4).map(function(quiz){return card(quiz,'PUBLISHED');}).join('')+'</div>':'<div class="gb59-discovery-empty">New assessments will appear here when they are published.</div>')+
+      '</section>';
+  }
+
   function workspaceHeading(kicker,title,description){
     return '<div class="gb-student-workspace-heading"><span class="gb-portal-kicker">'+esc(kicker)+'</span><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p></div>';
   }
@@ -295,7 +315,7 @@
           '<button type="button" onclick="studentAccountNavigate(\'results\')"><span>📊</span><strong>My results</strong><small>Review scores and released corrections</small><b>View →</b></button>'+
           '<button type="button" onclick="studentAccountNavigate(\'services\')"><span>✉</span><strong>Student support</strong><small>Announcements, certificates and messages</small><b>Open →</b></button>'+
         '</div>'+
-        studentDashboardDiscoveryBlocks()+
+        studentWorkspaceDiscoveryBlocks()+
         (state.studentDashboardError?dataWarning('Your dashboard could not be refreshed.',state.studentDashboardError,'studentAccountNavigate(\'dashboard\')'):'')+
         '<div class="gb-student-section-head"><div><span class="gb-portal-kicker">YOUR LEARNING</span><h2>Continue your courses</h2><p>Pick up where you left off in Gifted Brainz Academy.</p></div><button type="button" class="gb-text-link" onclick="studentAccountNavigate(\'my-academy\')">View all courses →</button></div>'+
         coursePanel+

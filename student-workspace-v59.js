@@ -78,9 +78,9 @@
     }
     state.studentPortalPage=page;
     render();
-    if((page==='libraries'||page==='pools')&&!state.studentLearningCatalogue&&!state.studentLearningCatalogueLoading)loadStudentLearningCatalogue(false);
-    if(page==='my-academy'&&!state.studentAcademyData&&!state.studentAcademyLoading)loadStudentAcademyData(false);
-    if(page==='services'&&!state.studentEngagementData&&!state.studentEngagementLoading)loadStudentEngagementData(false);
+    if((page==='libraries'||page==='pools')&&!state.studentLearningCatalogue&&!state.studentLearningCatalogueLoading)loadStudentLearningCatalogue(true);
+    if(page==='my-academy'&&!state.studentAcademyData&&!state.studentAcademyLoading)loadStudentAcademyData(true);
+    if(page==='services'&&!state.studentEngagementData&&!state.studentEngagementLoading)loadStudentEngagementData(true);
   }
 
   function studentOpenLearningCatalogue(page){
@@ -185,7 +185,7 @@
       state.studentPendingPage='';
       state.studentPortalPage=pending||'dashboard';
       render();
-      if(pending==='libraries'||pending==='pools')await loadStudentLearningCatalogue(false);
+      if(pending==='libraries'||pending==='pools')await loadStudentLearningCatalogue(true);
       if(state.studentEnrolAfterLogin){
         var courseId=state.studentEnrolAfterLogin;
         state.studentEnrolAfterLogin='';

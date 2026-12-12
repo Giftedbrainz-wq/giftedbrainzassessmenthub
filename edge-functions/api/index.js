@@ -337,10 +337,16 @@ let googleJwksExpiresAt = 0;
 async function googleSigningKey(kid, forceRefresh = false) {
   const now = Date.now();
   if (forceRefresh || !googleJwksCache.length || googleJwksExpiresAt <= now) {
-    const response = await fetch('https://www.googleapis.com/oauth2/v3/certs', { headers: { accept: 'application/json' } });
-    if (!response.ok) throw new Error('Google sign-in verification is temporarily unavailable.');
+    let response;
+    try {
+      response = await fetch('https://www.googleapis.com/oauth2/v3/certs', { headers: { accept: 'application/json' } });
+    } catch (error) {
+      throw new Error('EdgeOne could not reach Google signing keys: ' + String(error?.message || 'network request failed').slice(0, 140));
+    }
+    if (!response.ok) throw new Error('Google signing-key service returned HTTP ' + response.status + '.');
     const payload = await response.json();
     googleJwksCache = Array.isArray(payload.keys) ? payload.keys : [];
+    if (!googleJwksCache.length) throw new Error('Google signing-key service returned an empty public-key set.');
     const cacheControl = response.headers.get('cache-control') || '';
     const maxAge = Number(cacheControl.match(/max-age=(\d+)/i)?.[1] || 3600);
     googleJwksExpiresAt = now + Math.max(60, Math.min(maxAge, 86400)) * 1000;

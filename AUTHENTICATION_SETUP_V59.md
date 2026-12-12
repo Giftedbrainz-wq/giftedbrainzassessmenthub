@@ -1,4 +1,4 @@
-# Gifted Brainz Assessment Hub — Student Authentication (main v64.0.0)
+# Gifted Brainz Assessment Hub — Student Authentication (main v64.1.0)
 
 ## Student sign-in
 
@@ -11,6 +11,12 @@ Students can enter using either:
 The Create Account tab collects full name, email address and a password. The server creates the student record immediately and starts the session. No signup verification code, OTP, confirmation email or resend step is used.
 
 Passwords are hashed server-side through the existing PostgreSQL password-hashing RPC. Raw passwords are not stored in the student record.
+
+## Forgot password
+
+The student sign-in screen includes a Forgot password? action. A student enters the registered email address and receives a single-use password reset link when an active account matches. The link expires after 30 minutes. Completing a reset revokes the student's existing sessions so the new password is required on every device.
+
+Password reset emails use the existing server-side `RESEND_API_KEY` and `RESEND_FROM_EMAIL` settings. If the email service is not configured, students are asked to contact the administrator. Signup itself never sends an email or verification code.
 
 ## Required server configuration
 
@@ -26,7 +32,7 @@ Do not place the Supabase secret, administrator password or session secret in br
 
 ## Database
 
-The no-code student signup uses the existing `gb_students`, `gb_student_sessions` tables and `gb_student_password_hash` RPC. No email-verification table or new SQL migration is required for this release.
+The no-code student signup uses the existing `gb_students`, `gb_student_sessions` tables and `gb_student_password_hash` RPC. Password recovery uses two server-only columns on `gb_students` and the existing `gb_admin_reset_student_password` RPC to update the credential and revoke sessions. Migration `20261212144829_gb_student_password_reset_v64` adds the reset-token hash and expiry fields; it has been applied to the connected Gifted Brainz Supabase project. The old email-verification table is not used by signup.
 
 ## Branch and deployment
 

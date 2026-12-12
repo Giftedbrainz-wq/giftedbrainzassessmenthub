@@ -156,6 +156,15 @@ assert.match(api, /publishedPublicQuizzes/);
 assert.match(api, /generalPublicQuizIds/);
 assert.match(api, /Your programme subscription is not active/);
 assert.match(api, /STUDENT_IDLE_SESSION_MS = 14 \* 24 \* 60 \* 60 \* 1000/);
+const learnerOnlyStart = api.indexOf('const learnerOnlyActions = new Set([');
+const learnerOnlyEnd = api.indexOf(']);', learnerOnlyStart);
+assert.ok(learnerOnlyStart >= 0 && learnerOnlyEnd > learnerOnlyStart);
+const learnerOnlyActionList = api.slice(learnerOnlyStart, learnerOnlyEnd);
+for (const publicChallengeAction of ['challenge-public','challenge-submit','challenge-result','challenge-grade-submitted']) {
+  assert.doesNotMatch(learnerOnlyActionList, new RegExp("'" + publicChallengeAction + "'"));
+}
+assert.match(api, /if\(action\.startsWith\('challenge-'\)[\s\S]*?handleDailyChallengePublic\(context, request, url, action, body\)/);
+
 const studentSession = api.slice(api.indexOf('async function studentSessionForRequest'), api.indexOf('async function studentGroupsFor'));
 assert.match(studentSession, /now \+ STUDENT_IDLE_SESSION_MS/);
 assert.match(studentSession, /last_seen_at: nowIso, expires_at: nextExpiry/);

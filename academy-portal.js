@@ -77,8 +77,8 @@
     const title=signup?'Create your account':reset?'Reset your password':recovery?'Choose a new password':'Welcome back';
     const desc=signup?'Create a personal account to access the examination academy.':reset?'Enter the email address associated with your account.':recovery?'Set a new password to restore access to your account.':'Sign in to continue to your examinations and learning dashboard.';
     const backgrounds=[
-      'assets/cover-bg-jamb-cbt.jpg',
       'assets/cover-bg-student-female.jpg',
+      'assets/cover-bg-cbt-hall.png',
       'assets/cover-bg-answer-sheet.jpg',
       'assets/cover-bg-books.jpg'
     ];

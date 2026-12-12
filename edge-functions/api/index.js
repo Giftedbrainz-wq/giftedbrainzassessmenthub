@@ -3121,35 +3121,6 @@ async function handler(context) {
 
     // Student sign-in and student-facing account dashboard.
     if (action === 'student-login' && request.method === 'POST') {
-      const ip = `student-register:${clientIp(request)}`, now = Date.now();
-      if (loginBlocked(ip, now)) return bad('Too many registration attempts. Please try again later.', 429);
-      const fullName = cleanText(body.fullName).replace(/\s+/g, ' ').slice(0, 160);
-      const email = cleanText(body.email).toLowerCase().slice(0, 254);
-      const password = String(body.password || '');
-      if (fullName.length < 2) { recordLoginFailure(ip, now); return bad('Enter your full name.'); }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { recordLoginFailure(ip, now); return bad('Enter a valid email address.'); }
-      if (password.length < 8 || password.length > 128) { recordLoginFailure(ip, now); return bad('Your password must contain between 8 and 128 characters.'); }
-      const existing = await sb(context, 'gb_students', { query: `select=id&email=eq.${enc(email)}&limit=1` });
-      if (existing?.length) { recordLoginFailure(ip, now); return bad('An account with this email already exists. Please sign in or continue with Google.', 409); }
-      const derived = await deriveStudentPassword(context, password);
-      const newStudent = { student_code: `GB-${randomToken(7).toUpperCase()}`, full_name: fullName, email, phone: '', password_salt: derived.salt, password_hash: derived.hash, status: 'active' };
-      let inserted;
-      try {
-        inserted = await sb(context, 'gb_students', { method: 'POST', query: 'select=id,student_code,full_name,email,phone,status', body: newStudent, headers: { prefer: 'return=representation' } });
-      } catch (error) {
-        if (Number(error?.supabaseStatus || error?.status) === 409 || /23505|duplicate key|unique constraint/i.test(String(error?.responseBody || error?.message || ''))) {
-          recordLoginFailure(ip, now); return bad('An account with this email already exists. Please sign in or continue with Google.', 409);
-        }
-        throw error;
-      }
-      const student=inserted?.[0];
-      if(!student)throw new Error('Your account could not be created. Please try again.');
-      loginFailures.delete(ip);
-      return json(await createStudentSession(context,student,now));
-    }
-
-    // Student sign-in and student-facing account dashboard.
-    if (action === 'student-login' && request.method === 'POST') {
       const ip = `student:${clientIp(request)}`, now = Date.now();
       if (loginBlocked(ip, now)) return bad('Too many failed sign-in attempts. Please try again later.', 429);
       const email = cleanText(body.email).toLowerCase().slice(0, 254), password = String(body.password || '');

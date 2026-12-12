@@ -1,4 +1,4 @@
-/* Gifted Brainz v60 — public homepage, entry choices and persistent appearance mode. */
+/* Gifted Brainz v61 — public homepage with one consistent light appearance. */
 (function(){
   'use strict';
   var heroTimer=null;
@@ -13,10 +13,8 @@
     document.documentElement.style.colorScheme='light';
     document.documentElement.classList.remove('dark','dark-mode');
     document.body&&document.body.classList.remove('admin-theme','student-dark','dark','dark-mode');
-    try{localStorage.removeItem('gb:appearance-mode');}catch(error){}
     var meta=document.querySelector('meta[name="theme-color"]');
     if(meta)meta.content='#0b2d5c';
-    document.querySelectorAll('.gb-theme-toggle').forEach(function(button){button.remove();});
   }
   function stopCarousel(){
     if(heroTimer){window.clearInterval(heroTimer);heroTimer=null;}
@@ -68,8 +66,6 @@
     }
   }
   window.gb60ApplyTheme=apply;
-  window.gb60ToggleTheme=undefined;
-  window.gb60ThemeToggleButton=undefined;
   window.gb60RenderPublicHome=render;
   apply();
 })();

@@ -302,10 +302,21 @@ async function isAdmin(context, request) {
 // Student accounts use opaque random sessions stored only as SHA-256 hashes.
 // Passwords are derived server-side with PBKDF2; raw passwords are never stored.
 async function deriveStudentPassword(password, saltText) {
-  const salt = saltText ? ub64u(saltText) : crypto.getRandomValues(new Uint8Array(16));
-  const key = await crypto.subtle.importKey('raw', te.encode(String(password)), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 210000, hash: 'SHA-256' }, key, 256);
-  return { salt: saltText || b64u(salt), hash: b64u(new Uint8Array(bits)) };
+  // Pass explicit ArrayBuffer inputs and algorithm dictionaries for consistent
+  // WebCrypto handling across EdgeOne runtimes. These parameters produce the
+  // same PBKDF2-HMAC-SHA-256 output and preserve all previously stored hashes.
+  const saltBytes = saltText ? ub64u(saltText) : crypto.getRandomValues(new Uint8Array(16));
+  if (!(saltBytes instanceof Uint8Array) || saltBytes.byteLength !== 16) throw new Error('The stored learner password salt is invalid.');
+  const salt = saltBytes.buffer.slice(saltBytes.byteOffset, saltBytes.byteOffset + saltBytes.byteLength);
+  const passwordBytes = te.encode(String(password));
+  const key = await crypto.subtle.importKey('raw', passwordBytes, { name: 'PBKDF2' }, false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({
+    name: 'PBKDF2',
+    salt,
+    iterations: 210000,
+    hash: { name: 'SHA-256' }
+  }, key, 256);
+  return { salt: saltText || b64u(saltBytes), hash: b64u(new Uint8Array(bits)) };
 }
 function constantTimeTextEqual(a, b) {
   const left = te.encode(String(a || '')), right = te.encode(String(b || ''));

@@ -16,11 +16,11 @@ for (const [name, description] of academyHandlers) {
     description + ' must be callable from inline browser event handlers.');
 }
 
-assert.match(workspace, /onclick="openStudentAcademyProgramme\\(&quot;/,
+assert.match(workspace, /onclick="openStudentAcademyProgramme\(&quot;/,
   'My Academy programme cards must call the exported programme navigation handler.');
-assert.match(workspace, /onclick="openStudentAcademyCatalogue\\(\\)"/,
+assert.match(workspace, /onclick="openStudentAcademyCatalogue\(\)"/,
   'Empty/subscription Academy states must call the exported catalogue navigation handler.');
-assert.match(workspace, /onclick="studentOpenCourseFromAcademy\\(&quot;/,
+assert.match(workspace, /onclick="studentOpenCourseFromAcademy\(&quot;/,
   'Legacy Academy course cards must call the exported course navigation handler.');
 
 console.log('Academy navigation regression checks passed.');

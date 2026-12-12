@@ -32,7 +32,7 @@
     var initials=name.split(/\s+/).filter(Boolean).slice(0,2).map(function(part){return part.charAt(0).toUpperCase();}).join('')||'S';
     var groups=[
       {label:'OVERVIEW',items:[['dashboard','grid','Dashboard']]},
-      {label:'LEARNING',items:[['assessments','clipboard','Assessments'],['pools','puzzle','Question Pools'],['my-academy','book-open','My Academy']]},
+      {label:'LEARNING',items:[['assessments','clipboard','Assessments'],['libraries','book-open','CBT Library'],['pools','puzzle','Question Pools'],['my-academy','book-open','My Academy']]},
       {label:'MY PROGRESS',items:[['results','chart','Results']]},
       {label:'ACCOUNT',items:[['services','message','Support'],['profile','user','My Profile']]}
     ];
@@ -120,7 +120,7 @@
   }
 
   function studentAccountNavigate(page){
-    var allowed=['dashboard','assessments','pools','my-academy','results','services','profile'];
+    var allowed=['dashboard','assessments','libraries','pools','my-academy','results','services','profile'];
     if(allowed.indexOf(page)<0)return;
     if(!studentAuth.token){
       state.studentPendingPage=page;
@@ -136,7 +136,7 @@
     }
     state.studentPortalPage=page;
     render();
-    if(page==='pools'&&!state.studentLearningCatalogue&&!state.studentLearningCatalogueLoading)loadStudentLearningCatalogue(true);
+    if((page==='pools'||page==='libraries')&&!state.studentLearningCatalogue&&!state.studentLearningCatalogueLoading)loadStudentLearningCatalogue(true);
     if(page==='my-academy'&&!state.studentAcademyData&&!state.studentAcademyLoading)loadStudentAcademyData(true);
     if(page==='services'&&!state.studentEngagementData&&!state.studentEngagementLoading)loadStudentEngagementData(true);
     if(page==='results')loadStudentResultsPage(0,true);
@@ -377,7 +377,7 @@
     var rows=state.studentLearningCatalogue&&state.studentLearningCatalogue[kind]||[];
     var content='';
     if(state.studentLearningCatalogueLoading&&!state.studentLearningCatalogue){
-      content='<div class="gb-portal-loading"><img src="assets/icon.png" alt=""><span>Loading '+esc(title.toLowerCase())+'…</span></div>';
+      content='<div class="gb-portal-loading"><span class="gb63-small-loading" aria-label="Loading"></span><span>Loading...</span></div>';
     }else if(state.studentLearningCatalogueError){
       content=dataWarning('We could not load '+title.toLowerCase()+'.',state.studentLearningCatalogueError,'loadStudentLearningCatalogue(true)');
     }else if(rows.length){
@@ -545,7 +545,7 @@
     if(state.studentPortalPage==='dashboard-error'){app.innerHTML=studentAccountDashboardError();renderMath(app);return;}
     if(state.studentPortalPage==='dashboard'&&state.studentAccountData){app.innerHTML=studentAccountDashboard();renderMath(app);return;}
     if(state.studentPortalPage==='assessments'){app.innerHTML=studentAccountAssessmentsPage();renderMath(app);return;}
-    if(state.studentPortalPage==='libraries'){state.studentPortalPage='assessments';}
+    if(state.studentPortalPage==='libraries'){app.innerHTML=studentAccountCataloguePage('libraries');renderMath(app);return;}
     if(state.studentPortalPage==='pools'){app.innerHTML=studentAccountCataloguePage('pools');renderMath(app);return;}
     if(state.studentPortalPage==='my-academy'){app.innerHTML=studentAccountAcademyPage();renderMath(app);return;}
     if(state.studentPortalPage==='results'){app.innerHTML=studentAccountResultsPage();renderMath(app);return;}

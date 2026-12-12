@@ -306,22 +306,22 @@ const api=async(action,{method='GET',query={},body,timeoutMs=0}={})=>{
 function formatDateTime(value){try{const d=new Date(value);return Number.isNaN(d.getTime())?'Recently':d.toLocaleString(undefined,{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});}catch{return 'Recently';}}
 function pageName(){return {dashboard:'Dashboard',portal:'Portal Manager',academy:'Academy Learning',students:'Students & Access',operations:'Engagement & Operations',intelligence:'Intelligence Centre',quizzes:'Quiz Management',questions:'Question Bank',challenges:'Theory Questions',ai:'AI Question Studio',results:'Student Results',libraries:'CBT Libraries',pools:'Question Pools',analytics:'Performance Analytics',feedback:'Student Feedback',settings:'Settings'}[state.page]||'Gifted Brainz';}
 function shell(content){
-  const item=(page,icon,label)=>`<button type="button" class="${state.page===page?'active':''}" aria-current="${state.page===page?'page':'false'}" onclick="nav('${page}')"><span class="ic" aria-hidden="true">${icon}</span><span>${label}</span></button>`;
+  const item=(page,icon,label)=>`<button type="button" class="${state.page===page?'active':''}" aria-current="${state.page===page?'page':'false'}" onclick="nav('${page}')"><span class="ic" aria-hidden="true">${window.gb62Icon?window.gb62Icon(icon,18):''}</span><span>${label}</span></button>`;
   const group=(name,items)=>`<div class="nav-group"><div class="nav-group-title">${name}</div>${items.join('')}</div>`;
   return `<div class="app-shell"><aside class="sidebar" id="sidebar" aria-label="Assessment Hub administrator navigation">
     <div class="brand"><img src="assets/icon-light.png" alt="Gifted Brainz"><div><strong>GIFTED BRAINZ</strong><small>ASSESSMENT HUB</small></div><button class="hub-side-close" aria-label="Close menu" type="button" onclick="document.getElementById('sidebar').classList.remove('open')">×</button></div>
     <nav class="nav" aria-label="Admin sections">
-      ${group('OVERVIEW',[item('dashboard','🏠','Dashboard'),item('analytics','📊','Analytics')])}
-      ${group('PLATFORM',[item('portal','🌐','Portal Manager'),item('academy','🎓','Academy Learning'),item('students','👥','Students & Access'),item('operations','📣','Engagement & Operations'),item('intelligence','📈','Intelligence Centre')])}
-      ${group('ASSESSMENTS',[item('quizzes','📝','CBT Tests'),item('questions','📚','Question Bank'),item('challenges','✍','Theory Questions'),item('ai','✦','AI Question Studio')])}
-      ${group('STUDENT ACTIVITY',[item('results','🏆','Results & Leaderboards'),item('feedback','💬','Student Feedback')])}
-      ${group('LEARNING LIBRARIES',[item('libraries','🗂️','CBT Libraries'),item('pools','🧠','Question Pools')])}
-      ${group('ACCOUNT',[item('settings','⚙️','Settings')])}
+      ${group('OVERVIEW',[item('dashboard','house','Dashboard'),item('analytics','chart','Analytics')])}
+      ${group('PLATFORM',[item('portal','globe','Portal Manager'),item('academy','graduation','Academy Learning'),item('students','users','Students & Access'),item('operations','megaphone','Engagement & Operations'),item('intelligence','trend','Intelligence Centre')])}
+      ${group('ASSESSMENTS',[item('quizzes','clipboard','CBT Tests'),item('questions','book','Question Bank'),item('challenges','pen','Theory Questions'),item('ai','sparkles','AI Question Studio')])}
+      ${group('STUDENT ACTIVITY',[item('results','trophy','Results & Leaderboards'),item('feedback','message','Student Feedback')])}
+      ${group('LEARNING LIBRARIES',[item('libraries','library','CBT Libraries'),item('pools','brain','Question Pools')])}
+      ${group('ACCOUNT',[item('settings','settings','Settings')])}
     </nav>
     <div class="sidebar-footer">No cramming, just understanding.<br>Gifted Brainz • Assessment Hub</div>
   </aside>
   <button id="hubMenuScrim" class="hub-menu-scrim" type="button" aria-label="Close navigation" onclick="document.getElementById('sidebar').classList.remove('open')"></button>
-  <main class="main"><header class="topbar"><div class="top-left"><button type="button" class="mobile-menu" aria-label="Open navigation" onclick="document.getElementById('sidebar').classList.toggle('open')">☰ Menu</button><span class="crumb">${esc(pageName())}</span></div>
+  <main class="main"><header class="topbar"><div class="top-left"><button type="button" class="mobile-menu" aria-label="Open navigation" onclick="document.getElementById('sidebar').classList.toggle('open')">${window.gb62Icon?window.gb62Icon('menu',16):''}<span>Menu</span></button><span class="crumb">${esc(pageName())}</span></div>
     <div class="user-chip"><span class="admin-label">Administrator</span><button class="mini hub-signout" onclick="logoutAdmin()" title="Sign out">Sign out</button></div></header>
   <section class="content">${state.bootstrapWarnings?.length?`<div class="system-warning" role="status"><div><strong>Some dashboard data is temporarily unavailable.</strong><div>${state.bootstrapWarnings.slice(0,3).map(w=>`<span>${esc(w)}</span>`).join('')}</div></div><button class="mini" onclick="retryAdminLoad()">↻ Retry</button></div>`:''}${content}</section></main></div>`;
 }
@@ -1546,12 +1546,14 @@ function openAiForQuiz(id){state.page='ai';state.builderQuizId=id;state.builderP
 function openAiForPoolTopic(poolId,topicId){state.page='ai';state.builderPoolId=poolId;state.builderTopicId=topicId;state.builderQuizId=null;render();}
 function render(){
   gbStartGlobalScheduleClock();
-  if(!state.adminRequested&&!auth.token&&!studentAuth.token&&!state.studentPortalPage&&!state.studentQuiz&&!state.studentPool&&!state.portalPreview){
-    const params=new URLSearchParams(location.search);
-    if(params.has('student'))state.studentPortalPage='login';
-    else if(!(typeof gbHasPendingProtectedRoute==='function'&&gbHasPendingProtectedRoute())){
-      if(window.gb60RenderPublicHome){window.gb60RenderPublicHome();return;}
-    }
+  const params=new URLSearchParams(location.search);
+  const hasProtectedRoute=typeof gbHasPendingProtectedRoute==='function'&&gbHasPendingProtectedRoute();
+  if(params.has('student')&&!studentAuth.token&&!state.studentQuiz&&!state.studentPool)state.studentPortalPage='login';
+  const publicRoot=!params.has('admin')&&!params.has('student')&&!params.has('portal')&&!hasProtectedRoute;
+  if(publicRoot&&!auth.token&&!studentAuth.token&&!state.studentQuiz&&!state.studentPool&&!state.adminRequested&&!state.authRecovery){
+    state.studentPortalPage='';
+    state.portalPreview=false;
+    if(window.gb60RenderPublicHome){window.gb60RenderPublicHome();return;}
   }
   if(state.studentPortalPage){applyStudentTheme();renderStudentAccountPage();return}
   if(state.studentPool){applyStudentTheme();renderStudentPool();return}

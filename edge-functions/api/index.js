@@ -3323,6 +3323,52 @@ async function handler(context) {
           });
         return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, programmeSubscriptions });
       }
+      if (action === 'admin-academy-programme-delete' && request.method === 'POST') {
+        const id = cleanText(body.id || body.programmeId).slice(0,100);
+        if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,99}$/.test(id)) return bad('Choose a valid Academy programme.');
+        const programmeRows = await sb(context, 'gb_academy_programmes', {
+          query: `select=id,name,plan_id&id=eq.${enc(id)}&limit=1`
+        });
+        const programme = programmeRows?.[0];
+        if (!programme) return bad('Academy programme not found.', 404);
+
+        const [courses, subscriptions] = await Promise.all([
+          sb(context, 'gb_academy_courses', {
+            query: `select=id&portal_programme_id=eq.${enc(id)}&limit=1`
+          }),
+          programme.plan_id
+            ? sb(context, 'gb_subscriptions', {
+                query: `select=id&plan_id=eq.${enc(programme.plan_id)}&limit=1`
+              })
+            : Promise.resolve([])
+        ]);
+        if (courses?.length) {
+          return bad('This programme still contains subjects. Delete its subjects first; their learning records are not removed automatically.', 409);
+        }
+        if (subscriptions?.length) {
+          return bad('This programme has subscription or payment history. Archive it instead of deleting it so student records are preserved.', 409);
+        }
+
+        if (programme.plan_id) {
+          await sb(context, 'gb_plan_entitlements', {
+            method: 'DELETE',
+            query: `plan_id=eq.${enc(programme.plan_id)}&resource_type=eq.programme&resource_id=eq.${enc(id)}`
+          });
+          await sb(context, 'gb_plans', {
+            method: 'PATCH',
+            query: `id=eq.${enc(programme.plan_id)}`,
+            body: { status: 'archived', updated_at: new Date().toISOString() },
+            headers: { prefer: 'return=minimal' }
+          });
+        }
+
+        await sb(context, 'gb_academy_programmes', {
+          method: 'DELETE',
+          query: `id=eq.${enc(id)}`
+        });
+        return json({ ok: true, programmeId: id });
+      }
+
       if (action === 'admin-academy-programme-save' && request.method === 'POST') {
         const id = cleanText(body.id || body.programmeId).slice(0,100);
         const name = cleanText(body.name).slice(0,120);

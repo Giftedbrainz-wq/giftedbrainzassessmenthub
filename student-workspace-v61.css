@@ -1,6 +1,7 @@
 /* Gifted Brainz v61 — Student Workspace visual system, inspired by the supplied clean academic dashboard reference. */
 
 /* Workspace frame */
+.gb-theme-toggle{display:none!important;}
 .gb-portal.gb61-student-shell{
   width:100%;min-height:100vh;margin:0;padding:0;display:grid;
   grid-template-columns:258px minmax(0,1fr);align-items:stretch;

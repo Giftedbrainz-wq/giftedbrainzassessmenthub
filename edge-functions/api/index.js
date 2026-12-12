@@ -2281,12 +2281,13 @@ async function handler(context) {
     if (action === 'student-engagement' && request.method === 'GET') {
       const student = await studentSessionForRequest(context, request);
       if (!student) return bad('Your student session has expired. Please sign in again.', 401);
-      const [announcements, certificates, subscriptions, threads, plans] = await Promise.all([
+      const [announcements, certificates, subscriptions, threads, plans, academyProgrammes] = await Promise.all([
         sbAll(context, 'gb_announcements', 'select=id,title,body,audience_type,audience_ids,status,publish_at,expires_at,created_at&status=eq.published&order=created_at.desc', 100, 5000),
         sbAll(context, 'gb_certificates', `select=id,title,programme_name,description,certificate_code,issued_at,status,revoked_at,course_id&student_id=eq.${enc(student.id)}&order=issued_at.desc`, 100, 5000),
         sbAll(context, 'gb_subscriptions', `select=id,plan_id,plan_name,amount_kobo,currency,status,starts_at,ends_at,notes,created_at&student_id=eq.${enc(student.id)}&order=created_at.desc`, 100, 5000),
         sbAll(context, 'gb_portal_threads', `select=id,subject,status,created_at,updated_at,last_message_at&student_id=eq.${enc(student.id)}&order=last_message_at.desc`, 50, 1000),
-        sbAll(context, 'gb_plans', 'select=id,plan_code,name,description,amount_kobo,currency,duration_days,status&status=eq.published&order=created_at.desc', 100, 5000)
+        sbAll(context, 'gb_plans', 'select=id,plan_code,name,description,amount_kobo,currency,duration_days,status&status=eq.published&order=created_at.desc', 100, 5000),
+        sbAll(context,'gb_academy_programmes','select=id,name,plan_id,access_mode,status&plan_id=not.is.null',100,10000)
       ]);
       const groups = await studentGroupsFor(context, student.id);
       const now = Date.now();
@@ -2306,11 +2307,18 @@ async function handler(context) {
         if (!messageMap.has(key)) messageMap.set(key, []);
         messageMap.get(key).push(message);
       }
+      const programmeByPlan=new Map((academyProgrammes||[]).map(p=>[String(p.plan_id),p]));
       return json({
         announcements: visibleAnnouncements,
         certificates: certificates || [],
-        subscriptions: (subscriptions || []).map(x => ({ ...x, status: x.status === 'active' && x.ends_at && Date.parse(x.ends_at) <= now ? 'expired' : x.status })),
-        plans: (plans || []).map(plan => ({ ...plan, amount_ngn: Number(plan.amount_kobo || 0) / 100 })),
+        subscriptions: (subscriptions || []).map(x => {
+          const programme=programmeByPlan.get(String(x.plan_id));
+          return {...x,programmeId:programme?.id||null,programmeName:programme?.name||'',status:x.status==='active'&&x.ends_at&&Date.parse(x.ends_at)<=now?'expired':x.status};
+        }),
+        plans: (plans || []).map(plan => {
+          const programme=programmeByPlan.get(String(plan.id));
+          return {...plan,amount_ngn:Number(plan.amount_kobo||0)/100,programmeId:programme?.id||null,programmeName:programme?.name||'',planType:programme?'academy-programme':'general'};
+        }),
         threads: (threads || []).slice(0, 30).map(thread => ({ ...thread, messages: messageMap.get(String(thread.id)) || [] }))
       });
     }

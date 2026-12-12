@@ -497,7 +497,7 @@ async function studentGroupsFor(context, studentId) {
   return linkedIds.filter(id => activeIds.has(id));
 }
 async function studentEntitledResourceIds(context, studentId, resourceType) {
-  if (!studentId || !['assessment','course'].includes(resourceType)) return [];
+  if (!studentId || !['assessment','course','programme','question_pool','question_bank'].includes(resourceType)) return [];
   const now = Date.now();
   // A learner may have many historical/overlapping plan records. Fetch active
   // subscriptions and their entitlements in bounded pages rather than silently
@@ -522,6 +522,41 @@ async function studentHasEntitlement(context, studentId, resourceType, resourceI
   if (!studentId || !resourceId) return false;
   const ids = await studentEntitledResourceIds(context, studentId, resourceType);
   return ids.includes(String(resourceId));
+}
+
+async function programmeResourceGate(context, request, resourceType, resourceId) {
+  const links = await sb(context, 'gb_academy_programme_resources', {
+    query: `select=programme_id&resource_type=eq.${enc(resourceType)}&resource_id=eq.${enc(resourceId)}`
+  });
+  const programmeIds = [...new Set((links || []).map(row => String(row.programme_id)).filter(Boolean))];
+  if (!programmeIds.length) return { linked: false, ok: true, student: null };
+
+  const programmes = await sb(context, 'gb_academy_programmes', {
+    query: `select=id,status,access_mode&status=eq.published&id=in.(${programmeIds.map(enc).join(',')})`
+  });
+  if (!programmes?.length) return {
+    linked: true, ok: false, status: 403,
+    message: 'This resource is assigned to a programme that is not currently available.'
+  };
+
+  const student = await studentSessionForRequest(context, request);
+  const activeProgrammeIds = student
+    ? await studentEntitledResourceIds(context, student.id, 'programme')
+    : [];
+  const hasPublicProgramme = programmes.some(programme => programme.access_mode === 'public');
+  const hasActivePrivateProgramme = programmes.some(programme =>
+    programme.access_mode === 'private' && activeProgrammeIds.includes(String(programme.id))
+  );
+  if (hasPublicProgramme || hasActivePrivateProgramme) {
+    return { linked: true, ok: true, student, programmes };
+  }
+  return {
+    linked: true, ok: false, status: student ? 403 : 401,
+    studentAccountRequired: true,
+    message: student
+      ? 'Your access to the programme containing this resource is not active. Renew the programme subscription to continue.'
+      : 'Sign in and enrol in the programme containing this resource to continue.'
+  };
 }
 async function hmacSha512Hex(secret, message) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(secret)), { name: 'HMAC', hash: 'SHA-512' }, false, ['sign']);

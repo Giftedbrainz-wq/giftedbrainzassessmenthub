@@ -101,6 +101,11 @@ const certificateLoader = app.slice(app.indexOf('async function loadCertificateV
 assert.doesNotMatch(libraryLoader, /studentLoadingMarkup/);
 assert.doesNotMatch(poolLoader, /studentLoadingMarkup/);
 assert.doesNotMatch(certificateLoader, /studentLoadingMarkup/);
+const examLoadingMarkup = app.slice(app.indexOf('function studentLoadingMarkup'), app.indexOf('function renderStudent()'));
+assert.match(examLoadingMarkup, /gb63-loader-screen/);
+assert.match(examLoadingMarkup, /Please wait/);
+assert.doesNotMatch(examLoadingMarkup, /Setting up a focused examination experience|ONLINE ASSESSMENT WORKSPACE|Preparing your assessment/);
+
 assert.match(libraryLoader, /gb63-loading-reserved/);
 assert.match(poolLoader, /gb63-loading-reserved/);
 assert.match(certificateLoader, /gb63-loading-reserved/);

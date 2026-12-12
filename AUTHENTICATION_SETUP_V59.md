@@ -1,39 +1,56 @@
-# Gifted Brainz v59.0.0 — authentication setup
+# Gifted Brainz v60.0.0 — learner sign-in and administrator access
 
-## New sign-in experience
-The public website now opens at a mandatory learner sign-in gateway. Learners can:
-- Sign in using their existing Gifted Brainz email/password account.
-- Continue with Google. A verified Gmail or Google Workspace sign-in creates a learner account on first use, or links to an existing Gifted Brainz learner record with the same verified email. The Google account profile name becomes the displayed learner name.
+## Public entry
 
-The administrator sign-in remains separate and is still available through the administrator route.
+The root website opens the public Gifted Brainz Assessment Examination Academy homepage. Visitors choose either Student Login or Administrator Login.
+
+- Student Login opens the learner gateway at `?student=1`.
+- Administrator Login opens the existing administrator password route at `?admin=1`.
+- The learner gateway no longer displays email/password sign-in, public email registration, or the former promotional blue side panel.
+
+## Google learner authentication
+
+The student login page uses Google Identity Services in popup mode. The existing server-side `student-google-login` endpoint verifies the Google credential and nonce.
+
+A verified Google sign-in creates a learner record on first use or links to an existing learner with the same verified email address. The Google profile name is used as the learner's display name.
 
 ## Google Cloud configuration
-1. In Google Cloud Console, configure an OAuth 2.0 Client ID of type Web application.
-2. Add the exact EdgeOne Preview origin (scheme and host only) under Authorized JavaScript origins.
-3. Use the generated Web client ID in EdgeOne Preview.
-4. No redirect URI is required for the popup flow used by this release.
 
-## EdgeOne Preview environment
-Add this variable to Preview only:
-- GOOGLE_CLIENT_ID — the public Google OAuth Web client ID, usually ending in .apps.googleusercontent.com.
+1. Configure an OAuth 2.0 Client ID of type Web application in Google Cloud Console.
+2. Add the exact EdgeOne website origin (scheme and host only) under Authorized JavaScript origins.
+3. Set the generated Web client ID in the EdgeOne environment as `GOOGLE_CLIENT_ID`.
+4. The popup flow does not require a redirect URI.
+5. Do not add a Google client secret for this Google Identity Services popup flow.
 
-Do not add a Google client secret for this Google Identity Services popup flow. Do not expose Supabase secret values in browser code.
+## EdgeOne environment
 
-Retain existing v58 environment variables:
-- SUPABASE_URL
-- SUPABASE_SECRET_KEY (or the supported legacy SUPABASE_SERVICE_ROLE_KEY)
-- ADMIN_PASSWORD
-- SESSION_SECRET
-- GROQ_API_KEY when AI services are enabled
-- existing optional email and EduSpace integration variables where those features are in use.
+Retain the existing Preview environment variables:
+- `GOOGLE_CLIENT_ID` — public Google OAuth Web client ID, usually ending in `.apps.googleusercontent.com`.
+- `SUPABASE_URL`
+- `SUPABASE_SECRET_KEY` (or supported legacy `SUPABASE_SERVICE_ROLE_KEY`)
+- `ADMIN_PASSWORD`
+- `SESSION_SECRET`
+- `GROQ_API_KEY` when AI services are enabled
+- Existing optional email and EduSpace integration variables where those features are in use.
 
-After Preview acceptance, add GOOGLE_CLIENT_ID to Production and register the production website origin with the same OAuth web client.
+Do not expose Supabase secret values in browser code. Keep the administrator credential and session secret server-side.
 
-## Email sign-in behaviour
-Email/password sign-in is for learner accounts already created by a Gifted Brainz administrator. New learners can create their learner profile through Google sign-in. This release does not add unverified public email/password registration.
+## Appearance preferences
 
-## Database
-No SQL migration is introduced. The release reuses gb_students and gb_student_sessions. The v58 database migration does not need to be rerun.
+Light mode is the default. The Light/Dark mode control saves the selected preference in the browser and applies it to the homepage, learner sign-in, student workspace, examination screens and administrator workspace.
 
-## Access controls
-The public homepage, catalogue, subject pages, and student workspace are gated by the student sign-in screen. The API also requires a valid student session to retrieve public quiz, CBT Library and Question Pool resources. The administrator route remains separate.
+## Database and API
+
+No SQL migration is introduced by v60.0.0. The current student authentication uses the existing `gb_students` and `gb_student_sessions` data structures and the existing `student-google-login` API action. Deploy the existing EdgeOne API handler together with the updated static frontend so the Google authentication API version remains compatible.
+
+## Preview acceptance
+
+After deploying the `v58-preview` branch to EdgeOne Preview, verify:
+- The root URL shows the new public homepage.
+- Student Login opens the Google-only learner screen.
+- Google popup login and first-use student creation work.
+- Administrator Login still accepts the existing administrator password.
+- Student sign-out returns to the public homepage.
+- Light/Dark mode persists across page reloads and works on the dashboard and active CBT screens.
+
+Do not promote the preview branch to Production until the preview has passed acceptance testing.

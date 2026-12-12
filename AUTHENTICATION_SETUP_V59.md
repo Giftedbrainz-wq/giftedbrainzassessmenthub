@@ -1,4 +1,4 @@
-# Gifted Brainz Assessment Hub — Student Authentication (main v64.4.0)
+# Gifted Brainz Assessment Hub — Student Authentication (main v65.3.0)
 
 ## Student sign-in
 

@@ -774,16 +774,16 @@ function academyModalHtml(){
     title='Enrol student in private programme';saveLabel='Create enrolment / payment';
     body=`<div class="field"><label>Programme</label><strong>${esc(programme?.name||'')}</strong><small>₦${(Number(programme?.price_kobo||0)/100).toLocaleString('en-NG')} · ${Number(programme?.subscription_days)||0} days</small></div>
       ${field('Gifted Brainz student code','gbAcStudentCode','','text','required placeholder="GB-XXXXXXX"')}
-      <div class="field"><label>Payment method</label><select id="gbAcPaymentMethod"><option value="bank_transfer">Bank transfer · Pending verification</option><option value="cash">Cash · Pending verification</option><option value="pos">POS · Pending verification</option><option value="complimentary">Complimentary · Activate immediately</option><option value="scholarship">Scholarship · Activate immediately</option></select></div>
+      <div class="field"><label>Payment method</label><select id="gbAcPaymentMethod"><option value="bank_transfer">Bank transfer · ${(Number(programme?.price_kobo||0)/100).toLocaleString('en-NG')} · Pending verification</option><option value="cash">Cash · Pending verification</option><option value="pos">POS · Pending verification</option><option value="complimentary">Complimentary · Activate immediately</option><option value="scholarship">Scholarship · Activate immediately</option></select></div>
       ${field('Payment reference','gbAcPaymentReference')}<div class="field gb-academy-span"><label>Notes</label><textarea id="gbAcPaymentNotes" rows="3"></textarea></div>
-      <p class="gb-academy-modal-help">Payment records remain pending until verified, except complimentary and zero-value scholarship grants.</p>`;
+      <p class="gb-academy-modal-help">Bank transfer, cash and POS records use the programme price and remain locked until verified. Complimentary or scholarship grants activate immediately.</p>`;
   }else if(m.type==='course'){
     title=m.id?'Edit subject':'Create subject';saveLabel='Save subject';
     body=`${field('Subject name','gbAcTitle',i.title,'text','maxlength="140" required')}
       <div class="field"><label>Programme</label><select id="gbAcProgramme"><option value="">Choose programme</option>${d.programmes.map(p=>`<option value="${escAttr(p.id)}" ${String(p.id)===String(i.portal_programme_id||programme?.id)?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
       <div class="field gb-academy-span"><label>Subject description</label><textarea id="gbAcDescription" rows="4" maxlength="2500">${esc(i.description||'')}</textarea></div>
       ${field('Cover image URL (HTTPS)','gbAcCover',i.cover_image_url)}
-      <div class="field"><label>Access policy</label><select id="gbAcMode"><option value="assigned_only" ${i.enrollment_mode!=='open'?'selected':''}>Programme-controlled access</option><option value="open" ${i.enrollment_mode==='open'?'selected':''}>Open self-enrolment</option></select></div>
+      <div class="field"><label>Access policy</label><div class="gb-academy-modal-help">Access to this subject is controlled by its programme. Private programmes require an active programme subscription.</div><input id="gbAcMode" type="hidden" value="assigned_only"></div>
       <div class="field"><label>Publication status</label><select id="gbAcStatus"><option value="draft" ${i.status==='draft'?'selected':''}>Draft</option><option value="published" ${i.status==='published'?'selected':''}>Published</option><option value="archived" ${i.status==='archived'?'selected':''}>Archived</option></select></div>`;
   }else if(m.type==='module'){
     title=m.id?'Edit topic':'Add topic';saveLabel='Save topic';
@@ -843,10 +843,19 @@ async function academySaveModal(){
       action='admin-academy-programme-resources-save';body={programmeId:programme.id,resources:[...preserved,...selected]};
     }
     if(m.type==='programme-enrolment'){
-      const programme=academySelectedProgramme();if(!programme||programme.access_mode!=='private'||!programme.plan_id)throw new Error('This programme does not have an active private subscription plan.');
-      const studentCode=$('#gbAcStudentCode')?.value?.trim()||'';if(!studentCode)throw new Error('Enter the student’s Gifted Brainz code.');
+      const programme=academySelectedProgramme();
+      if(!programme||programme.access_mode!=='private'||!programme.plan_id)throw new Error('This programme does not have an active private subscription plan.');
+      const studentCode=$('#gbAcStudentCode')?.value?.trim()||'';
+      if(!studentCode)throw new Error('Enter the student’s Gifted Brainz code.');
+      const paymentMethod=$('#gbAcPaymentMethod')?.value||'bank_transfer';
+      const noCharge=['complimentary','scholarship'].includes(paymentMethod);
       action='admin-engagement-payment-create';
-      body={studentCode,planId:programme.plan_id,paymentMethod:$('#gbAcPaymentMethod')?.value||'bank_transfer',amountNgn:0,reference:$('#gbAcPaymentReference')?.value||'',notes:$('#gbAcPaymentNotes')?.value||('Academy programme: '+programme.name)};
+      body={
+        studentCode,planId:programme.plan_id,paymentMethod,
+        amountNgn:noCharge?0:Number(programme.price_kobo||0)/100,
+        reference:$('#gbAcPaymentReference')?.value||'',
+        notes:$('#gbAcPaymentNotes')?.value||('Academy programme: '+programme.name)
+      };
     }
     if(m.type==='course'){
       action='admin-academy-course-save';

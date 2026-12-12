@@ -450,24 +450,35 @@ async function verifyGoogleIdToken(token, expectedClientId, expectedNonce) {
   return { subject: String(claims.sub), email, fullName: cleanText(claims.name || [claims.given_name, claims.family_name].filter(Boolean).join(' ')).slice(0, 160) };
 }
 
+const STUDENT_IDLE_SESSION_MS = 14 * 24 * 60 * 60 * 1000;
 async function createStudentSession(context, student, now = Date.now()) {
   const token = randomToken(54);
   const tokenHash = await sha256Hex(token);
-  const expiresAt = new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString();
-  await sb(context, 'gb_student_sessions', { method: 'POST', query: 'select=id', body: { student_id: student.id, token_hash: tokenHash, expires_at: expiresAt }, headers: { prefer: 'return=representation' } });
-  await sb(context, 'gb_students', { method: 'PATCH', query: `id=eq.${enc(student.id)}`, body: { last_login_at: new Date(now).toISOString(), updated_at: new Date(now).toISOString() }, headers: { prefer: 'return=minimal' } });
+  const issuedAt = new Date(now).toISOString();
+  const expiresAt = new Date(now + STUDENT_IDLE_SESSION_MS).toISOString();
+  await sb(context, 'gb_student_sessions', { method: 'POST', query: 'select=id', body: { student_id: student.id, token_hash: tokenHash, expires_at: expiresAt, last_seen_at: issuedAt }, headers: { prefer: 'return=representation' } });
+  await sb(context, 'gb_students', { method: 'PATCH', query: `id=eq.${enc(student.id)}`, body: { last_login_at: issuedAt, updated_at: issuedAt }, headers: { prefer: 'return=minimal' } });
   return { token, expiresAt, student: { id: student.id, studentCode: student.student_code, fullName: student.full_name, email: student.email, phone: student.phone } };
 }
 async function studentSessionForRequest(context, request) {
   const token = String(request.headers.get('x-student-session') || '').trim();
   if (token.length < 24 || token.length > 200) return null;
   const tokenHash = await sha256Hex(token);
-  const sessions = await sb(context, 'gb_student_sessions', { query: `select=id,student_id,expires_at&token_hash=eq.${enc(tokenHash)}&revoked_at=is.null&expires_at=gt.${enc(new Date().toISOString())}&limit=1` });
+  const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+  const sessions = await sb(context, 'gb_student_sessions', { query: `select=id,student_id,expires_at,last_seen_at,created_at&token_hash=eq.${enc(tokenHash)}&revoked_at=is.null&expires_at=gt.${enc(nowIso)}&limit=1` });
   if (!sessions?.length) return null;
-  const rows = await sb(context, 'gb_students', { query: `select=id,student_code,full_name,email,phone,status&status=eq.active&id=eq.${enc(sessions[0].student_id)}&limit=1` });
+  const session = sessions[0];
+  const lastSeen = Date.parse(session.last_seen_at || session.created_at || '');
+  if (!Number.isFinite(lastSeen) || now - lastSeen >= STUDENT_IDLE_SESSION_MS) {
+    await sb(context, 'gb_student_sessions', { method: 'PATCH', query: `id=eq.${enc(session.id)}`, body: { revoked_at: nowIso }, headers: { prefer: 'return=minimal' } }).catch(() => {});
+    return null;
+  }
+  const rows = await sb(context, 'gb_students', { query: `select=id,student_code,full_name,email,phone,status&status=eq.active&id=eq.${enc(session.student_id)}&limit=1` });
   if (!rows?.length) return null;
-  sb(context, 'gb_student_sessions', { method: 'PATCH', query: `id=eq.${enc(sessions[0].id)}`, body: { last_seen_at: new Date().toISOString() }, headers: { prefer: 'return=minimal' } }).catch(() => {});
-  return { ...rows[0], sessionId: sessions[0].id };
+  const nextExpiry = new Date(now + STUDENT_IDLE_SESSION_MS).toISOString();
+  await sb(context, 'gb_student_sessions', { method: 'PATCH', query: `id=eq.${enc(session.id)}`, body: { last_seen_at: nowIso, expires_at: nextExpiry }, headers: { prefer: 'return=minimal' } });
+  return { ...rows[0], sessionId: session.id };
 }
 async function studentGroupsFor(context, studentId) {
   if (!studentId) return [];
@@ -519,8 +530,11 @@ async function hmacSha512Hex(secret, message) {
 }
 async function sendPortalEmail(context, to, subject, textBody, htmlBody = '') {
   const apiKey = String(env(context, 'RESEND_API_KEY') || '').trim();
-  const from = String(env(context, 'RESEND_FROM_EMAIL') || '').trim();
-  if (!apiKey || !from || !to) return { sent: false, skipped: true };
+  const configuredFrom = String(env(context, 'RESEND_FROM_EMAIL') || '').trim();
+  const fromMatch = configuredFrom.match(/<([^>]+)>/);
+  const fromAddress = String(fromMatch?.[1] || configuredFrom).trim();
+  const from = apiKey && fromAddress && to ? `Gifted Brainz Tutorial <${fromAddress}>` : '';
+  if (!apiKey || !fromAddress || !to) return { sent: false, skipped: true };
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -2955,9 +2969,151 @@ async function handler(context) {
       }
       return json(await createStudentSession(context, student, now));
     }
-    // Public learner registration. Passwords are PBKDF2-hashed server-side;
-    // only an opaque session token is returned to the browser.
+    // Email registration is a two-step, one-time-code flow. Passwords are PBKDF2-hashed
+    // before they are stored in the short-lived pending-registration record.
+    if (action === 'student-send-email-code' && request.method === 'POST') {
+      const ip = `student-email-send:${clientIp(request)}`, now = Date.now();
+      if (loginBlocked(ip, now)) return bad('Too many verification requests. Please try again later.', 429);
+      const fullName = cleanText(body.fullName).replace(/\\s+/g, ' ').slice(0, 160);
+      const email = cleanText(body.email).toLowerCase().slice(0, 254);
+      const password = String(body.password || '');
+      if (fullName.length < 2) return bad('Enter your full name.');
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return bad('Enter a valid email address.');
+      if (password.length < 8 || password.length > 128) return bad('Your password must contain between 8 and 128 characters.');
+      const sessionSecret = String(env(context, 'SESSION_SECRET') || '').trim();
+      if (!sessionSecret || !env(context, 'RESEND_API_KEY') || !env(context, 'RESEND_FROM_EMAIL')) {
+        return bad('Email verification is not configured yet. Please contact the administrator.', 503);
+      }
+      const existing = await sb(context, 'gb_students', { query: `select=id&email=eq.${enc(email)}&limit=1` });
+      if (existing?.length) return bad('An account with this email already exists. Sign in with Google or your password.', 409);
+      const pendingRows = await sb(context, 'gb_student_email_verifications', { query: `select=email,last_sent_at,send_count,send_window_started_at&email=eq.${enc(email)}&limit=1` });
+      const prior = pendingRows?.[0] || null;
+      if (prior?.last_sent_at && now - Date.parse(prior.last_sent_at) < 60 * 1000) {
+        return bad('A verification code was sent recently. Wait one minute before requesting another.', 429);
+      }
+      const windowStarted = prior?.send_window_started_at ? Date.parse(prior.send_window_started_at) : 0;
+      const inSendWindow = Number.isFinite(windowStarted) && now - windowStarted < 60 * 60 * 1000;
+      const sendCount = inSendWindow ? Number(prior?.send_count || 0) : 0;
+      if (sendCount >= 5) return bad('You have reached the verification email limit. Try again in one hour.', 429);
+      const derived = await deriveStudentPassword(context, password);
+      const codeBytes = new Uint32Array(1); crypto.getRandomValues(codeBytes);
+      const code = String(codeBytes[0] % 1000000).padStart(6, '0');
+      const codeHash = await hmacSha512Hex(sessionSecret, `student-email-verification:${email}:${code}`);
+      const expiresAt = new Date(now + 10 * 60 * 1000).toISOString();
+      const nextCount = sendCount + 1;
+      await sb(context, 'gb_student_email_verifications', {
+        method: 'POST',
+        query: 'on_conflict=email&select=email',
+        body: {
+          email, full_name: fullName, password_salt: derived.salt, password_hash: derived.hash,
+          code_hash: codeHash, expires_at: expiresAt, attempts: 0, send_count: nextCount,
+          send_window_started_at: inSendWindow ? prior.send_window_started_at : new Date(now).toISOString(),
+          last_sent_at: new Date(now).toISOString()
+        },
+        headers: { prefer: 'resolution=merge-duplicates,return=representation' }
+      });
+      const sent = await sendPortalEmail(
+        context, email, 'Verify your Gifted Brainz student account',
+        `Hello ${fullName},\\n\\nYour Gifted Brainz Tutorial verification code is: ${code}\\n\\nThis code expires in 10 minutes. Do not share it with anyone. If you did not request this code, you can ignore this email.`,
+        `<p>Hello ${htmlEscape(fullName)},</p><p>Use this verification code to create your Gifted Brainz student account:</p><p style="font-size:30px;font-weight:800;letter-spacing:8px;color:#0b2d5c">${code}</p><p>This code expires in <strong>10 minutes</strong>. Do not share it with anyone.</p><p>If you did not request this code, you can ignore this email.</p><p>Gifted Brainz Tutorial</p>`
+      );
+      if (!sent.sent) {
+        await sb(context, 'gb_student_email_verifications', { method: 'DELETE', query: `email=eq.${enc(email)}` }).catch(() => {});
+        return bad('The verification email could not be sent. Check the email service configuration and try again.', 503);
+      }
+      loginFailures.delete(ip);
+      return json({ ok: true, email, expiresInSeconds: 600, resendAfterSeconds: 60 });
+    }
+
+    if (action === 'student-resend-email-code' && request.method === 'POST') {
+      const ip = `student-email-resend:${clientIp(request)}`, now = Date.now();
+      if (loginBlocked(ip, now)) return bad('Too many verification requests. Please try again later.', 429);
+      const email = cleanText(body.email).toLowerCase().slice(0, 254);
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return bad('Enter the email address used to create the account.');
+      const sessionSecret = String(env(context, 'SESSION_SECRET') || '').trim();
+      const rows = await sb(context, 'gb_student_email_verifications', { query: `select=email,full_name,send_count,send_window_started_at,last_sent_at&email=eq.${enc(email)}&limit=1` });
+      const pending = rows?.[0];
+      if (!pending) return bad('Your registration request has expired. Start creating your account again.', 404);
+      if (!sessionSecret || !env(context, 'RESEND_API_KEY') || !env(context, 'RESEND_FROM_EMAIL')) return bad('Email verification is not configured yet. Please contact the administrator.', 503);
+      if (pending.last_sent_at && now - Date.parse(pending.last_sent_at) < 60 * 1000) return bad('Wait one minute before requesting another code.', 429);
+      const windowStarted = Date.parse(pending.send_window_started_at || '');
+      const inSendWindow = Number.isFinite(windowStarted) && now - windowStarted < 60 * 60 * 1000;
+      const sendCount = inSendWindow ? Number(pending.send_count || 0) : 0;
+      if (sendCount >= 5) return bad('You have reached the verification email limit. Try again in one hour.', 429);
+      const codeBytes = new Uint32Array(1); crypto.getRandomValues(codeBytes);
+      const code = String(codeBytes[0] % 1000000).padStart(6, '0');
+      const codeHash = await hmacSha512Hex(sessionSecret, `student-email-verification:${email}:${code}`);
+      const expiresAt = new Date(now + 10 * 60 * 1000).toISOString();
+      await sb(context, 'gb_student_email_verifications', { method: 'PATCH', query: `email=eq.${enc(email)}`, body: { code_hash: codeHash, expires_at: expiresAt, attempts: 0, send_count: sendCount + 1, send_window_started_at: inSendWindow ? pending.send_window_started_at : new Date(now).toISOString(), last_sent_at: new Date(now).toISOString() }, headers: { prefer: 'return=minimal' } });
+      const sent = await sendPortalEmail(
+        context, email, 'Your Gifted Brainz verification code',
+        `Your new Gifted Brainz Tutorial verification code is: ${code}\\n\\nIt expires in 10 minutes. Do not share it with anyone.`,
+        `<p>Your new Gifted Brainz Tutorial verification code is:</p><p style="font-size:30px;font-weight:800;letter-spacing:8px;color:#0b2d5c">${code}</p><p>This code expires in <strong>10 minutes</strong>. Do not share it with anyone.</p><p>Gifted Brainz Tutorial</p>`
+      );
+      if (!sent.sent) return bad('The verification email could not be sent. Please try again later.', 503);
+      loginFailures.delete(ip);
+      return json({ ok: true, email, expiresInSeconds: 600, resendAfterSeconds: 60 });
+    }
+
+    if (action === 'student-verify-email-code' && request.method === 'POST') {
+      const ip = `student-email-verify:${clientIp(request)}`, now = Date.now();
+      if (loginBlocked(ip, now)) return bad('Too many verification attempts. Please try again later.', 429);
+      const email = cleanText(body.email).toLowerCase().slice(0, 254);
+      const code = String(body.code || '').trim();
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return bad('Enter the email address used to create the account.');
+      if (!/^\\d{6}$/.test(code)) return bad('Enter the six-digit verification code.');
+      const rows = await sb(context, 'gb_student_email_verifications', { query: `select=email,full_name,password_salt,password_hash,code_hash,expires_at,attempts&email=eq.${enc(email)}&limit=1` });
+      const pending = rows?.[0];
+      if (!pending) return bad('Your registration request has expired. Request a new verification code.', 404);
+      if (Date.parse(pending.expires_at) <= now) {
+        await sb(context, 'gb_student_email_verifications', { method: 'DELETE', query: `email=eq.${enc(email)}` });
+        return bad('Your verification code has expired. Request a new code.', 410);
+      }
+      if (Number(pending.attempts) >= 5) return bad('Too many incorrect codes. Request a new verification code.', 429);
+      const secret = String(env(context, 'SESSION_SECRET') || '').trim();
+      if (!secret) return bad('Email verification is not configured. Contact the administrator.', 503);
+      const suppliedHash = await hmacSha512Hex(secret, `student-email-verification:${email}:${code}`);
+      if (suppliedHash !== pending.code_hash) {
+        const attempts = Number(pending.attempts || 0) + 1;
+        await sb(context, 'gb_student_email_verifications', { method: 'PATCH', query: `email=eq.${enc(email)}`, body: { attempts }, headers: { prefer: 'return=minimal' } });
+        recordLoginFailure(ip, now);
+        return bad(attempts >= 5 ? 'Too many incorrect codes. Request a new verification code.' : `That code is not correct. ${5 - attempts} attempts remaining.`, 400);
+      }
+      const existing = await sb(context, 'gb_students', { query: `select=id&email=eq.${enc(email)}&limit=1` });
+      if (existing?.length) {
+        await sb(context, 'gb_student_email_verifications', { method: 'DELETE', query: `email=eq.${enc(email)}` });
+        return bad('An account with this email already exists. Sign in instead.', 409);
+      }
+      const studentData = {
+        student_code: `GB-${randomToken(7).toUpperCase()}`,
+        full_name: pending.full_name, email, phone: '',
+        password_salt: pending.password_salt, password_hash: pending.password_hash, status: 'active'
+      };
+      let inserted;
+      try {
+        inserted = await sb(context, 'gb_students', { method: 'POST', query: 'select=id,student_code,full_name,email,phone,status', body: studentData, headers: { prefer: 'return=representation' } });
+      } catch (error) {
+        if (Number(error?.supabaseStatus || error?.status) === 409 || /23505|duplicate key|unique constraint/i.test(String(error?.responseBody || error?.message || ''))) {
+          await sb(context, 'gb_student_email_verifications', { method: 'DELETE', query: `email=eq.${enc(email)}` }).catch(() => {});
+          return bad('An account with this email already exists. Sign in instead.', 409);
+        }
+        throw error;
+      }
+      const student = inserted?.[0];
+      if (!student) throw new Error('Your account could not be created. Please try again.');
+      await sb(context, 'gb_student_email_verifications', { method: 'DELETE', query: `email=eq.${enc(email)}` });
+      loginFailures.delete(ip);
+      return json(await createStudentSession(context, student, now));
+    }
+
+    // Direct public registration is intentionally disabled. All new email accounts
+    // must pass the verification-code workflow above before an account is inserted.
     if (action === 'student-register' && request.method === 'POST') {
+      return bad('Email verification is required. Request a verification code to create your account.', 410);
+    }
+
+    // Student sign-in and student-facing account dashboard.
+    if (action === 'student-login' && request.method === 'POST') {
       const ip = `student-register:${clientIp(request)}`, now = Date.now();
       if (loginBlocked(ip, now)) return bad('Too many registration attempts. Please try again later.', 429);
       const fullName = cleanText(body.fullName).replace(/\s+/g, ' ').slice(0, 160);
@@ -3000,10 +3156,7 @@ async function handler(context) {
         return bad('The email address or password is incorrect, or the account is inactive.', 401);
       }
       loginFailures.delete(ip);
-      const token = randomToken(54), tokenHash = await sha256Hex(token), expiresAt = new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString();
-      await sb(context, 'gb_student_sessions', { method: 'POST', query: 'select=id', body: { student_id: student.id, token_hash: tokenHash, expires_at: expiresAt }, headers: { prefer: 'return=representation' } });
-      await sb(context, 'gb_students', { method: 'PATCH', query: `id=eq.${enc(student.id)}`, body: { last_login_at: new Date().toISOString(), updated_at: new Date().toISOString() }, headers: { prefer: 'return=minimal' } });
-      return json({ token, expiresAt, student: { id: student.id, studentCode: student.student_code, fullName: student.full_name, email: student.email, phone: student.phone } });
+      return json(await createStudentSession(context, student, now));
     }
     if (action === 'student-logout' && request.method === 'POST') {
       const student = await studentSessionForRequest(context, request);

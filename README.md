@@ -1,4 +1,10 @@
-# Gifted Brainz Assessment Hub — v51.15.3
+# Gifted Brainz Assessment Hub — v51.18.1
+
+**Current release:** v51.18.1. Public academy landing page, separate Google-only student login, existing administrator login route, and persistent light/dark appearance modes. See `RELEASE_NOTES_v51.18.1_PUBLIC_HOME_GOOGLE_LOGIN_THEMES.md` for the changes and deployment file list.
+
+Previous release details follow.
+
+# Historical release: v51.15.3
 
 This is the **Assessment Hub**, not EduSpace. This deployment builds on v51.11.0 and preserves existing Question Pools, CBT Libraries, Study Mode, Ask AI, first-attempt leaderboards, private-library approval, engagement counts, and other CBT workflows. **No Paystack integration or ₦3,000/month registration message is included.**
 

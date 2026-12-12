@@ -2361,8 +2361,8 @@ async function handler(context) {
         sbAll(context, 'gb_academy_programmes', 'select=id,name,description,details,image_url,status,access_mode,price_kobo,currency,subscription_days,duration_label,cta_label,cta_url,outline,plan_id&status=eq.published&order=created_at.asc', 100, 10000),
         sbAll(context, 'gb_academy_courses', 'select=id,portal_programme_id,title,description,duration,cover_image_url,enrollment_mode,status,created_at&status=eq.published&order=created_at.desc', 100, 5000)
       ]);
-      const programmeIds = new Set((programmes||[]).map(p=>String(p.id)));
-      const visibleCourses = (courses||[]).filter(c=>programmeIds.has(String(c.portal_programme_id)));
+      const programmeMap = new Map((programmes||[]).map(p=>[String(p.id),p]));
+      const visibleCourses = (courses||[]).filter(c=>programmeMap.get(String(c.portal_programme_id))?.access_mode==='public');
       const courseIds = visibleCourses.map(c=>String(c.id));
       let modules = [], lessons = [];
       if (courseIds.length) {
@@ -2900,7 +2900,14 @@ async function handler(context) {
         return json({ ok: true, certificate: rows[0] });
       }
       if (action === 'admin-engagement-payment-create' && request.method === 'POST') {
-        const studentId = cleanText(body.studentId), requestedPlanName = cleanText(body.planName).slice(0, 140), planId = cleanText(body.planId), method = ['bank_transfer','cash','pos','scholarship','complimentary','other'].includes(body.paymentMethod) ? body.paymentMethod : 'bank_transfer';
+        let studentId = cleanText(body.studentId);
+        const studentCode = cleanText(body.studentCode).toUpperCase().slice(0,80);
+        const requestedPlanName = cleanText(body.planName).slice(0, 140), planId = cleanText(body.planId), method = ['bank_transfer','cash','pos','scholarship','complimentary','other'].includes(body.paymentMethod) ? body.paymentMethod : 'bank_transfer';
+        if (!studentId && studentCode) {
+          const matched = await sb(context,'gb_students',{query:`select=id,student_code,status&student_code=eq.${enc(studentCode)}&limit=1`});
+          if (!matched?.length || matched[0].status !== 'active') return bad('No active student was found with that Gifted Brainz student code.',404);
+          studentId = String(matched[0].id);
+        }
         let plan = null;
         if (planId) { if (!isUuid(planId)) return bad('Choose a valid access plan.'); const planRows = await sb(context, 'gb_plans', { query: `select=id,name,amount_kobo,duration_days,status&id=eq.${enc(planId)}&status=eq.published&limit=1` }); plan = planRows?.[0] || null; if (!plan) return bad('The selected access plan is not currently published.', 404); }
         const planName = plan?.name || requestedPlanName;
@@ -3062,7 +3069,9 @@ async function handler(context) {
       }
       if (action === 'admin-academy-course-save' && request.method === 'POST') {
         const id = cleanText(body.id), title = cleanText(body.title).slice(0, 140), description = String(body.description || '').trim().slice(0, 2500), duration = cleanText(body.duration).slice(0, 100), programmeId = cleanText(body.portalProgrammeId).slice(0, 80), status = ['draft','published','archived'].includes(body.status) ? body.status : 'draft', enrollmentMode = body.enrollmentMode === 'open' ? 'open' : 'assigned_only';
-        if (!title || (id && !isUuid(id))) return bad('Enter a course title and choose a valid course record.');
+        if (!title || (id && !isUuid(id)) || !programmeId) return bad('Choose a programme and enter a subject name.');
+        const programmeRows=await sb(context,'gb_academy_programmes',{query:`select=id,status& id=eq.${enc(programmeId)}&limit=1`.replace('& id','&id')});
+        if(!programmeRows?.length||programmeRows[0].status==='archived')return bad('Choose an available Academy programme.',404);
         let coverImageUrl = '';
         if (body.coverImageUrl) { try { const u = new URL(String(body.coverImageUrl)); if (u.protocol !== 'https:' || u.username || u.password) throw new Error(); coverImageUrl = u.href.slice(0, 1000); } catch { return bad('The course cover must be a valid HTTPS image URL.'); } }
         const values = { portal_programme_id: programmeId, title, description, duration, cover_image_url: coverImageUrl, enrollment_mode: enrollmentMode, status, certificate_on_completion: Boolean(body.certificateOnCompletion), updated_at: new Date().toISOString() };

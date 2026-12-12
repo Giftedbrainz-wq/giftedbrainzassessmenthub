@@ -154,7 +154,7 @@
     return [
       'health','bootstrap','bootstrapAdmin','login',
       'student-dashboard','student-google-login','student-login',
-      'public-quiz','public-pool','pool-session-start',
+      'public-quiz','public-library','public-pool','pool-session-start',
       'attempt-start','attempt','attempt-submit'
     ].indexOf(details.action)>=0;
   }
@@ -189,6 +189,8 @@
     var title='Please wait…';
     if(['public-quiz','attempt-start','attempt','attempt-submit'].indexOf(action)>=0){
       title='Preparing your examination…';
+    }else if(action==='public-library'){
+      title='Opening your CBT Library…';
     }else if(['public-pool','pool-session-start'].indexOf(action)>=0){
       title='Opening your Question Pool…';
     }else if(['student-dashboard','student-google-login','student-login'].indexOf(action)>=0){

@@ -1,7 +1,6 @@
 /* Gifted Brainz v60 — public homepage, entry choices and persistent appearance mode. */
 (function(){
   'use strict';
-  var KEY='gb:appearance-mode';
   var heroTimer=null;
   var backgrounds=[
     'assets/cover-bg-student-female.jpg',
@@ -9,35 +8,15 @@
     'assets/cover-bg-answer-sheet.jpg',
     'assets/cover-bg-books.jpg'
   ];
-  function mode(){
-    try{return localStorage.getItem(KEY)==='dark'?'dark':'light';}
-    catch(error){return 'light';}
-  }
   function apply(){
-    var value=mode();
-    document.documentElement.dataset.gbTheme=value;
-    document.documentElement.style.colorScheme=value;
+    document.documentElement.dataset.gbTheme='light';
+    document.documentElement.style.colorScheme='light';
+    document.documentElement.classList.remove('dark','dark-mode');
+    document.body&&document.body.classList.remove('admin-theme','student-dark','dark','dark-mode');
+    try{localStorage.removeItem('gb:appearance-mode');}catch(error){}
     var meta=document.querySelector('meta[name="theme-color"]');
-    if(meta)meta.content=value==='dark'?'#0b1422':'#0b2d5c';
-    document.querySelectorAll('.gb-theme-toggle').forEach(function(button){
-      var dark=value==='dark';
-      var icon=button.querySelector('.gb-theme-icon');
-      var label=button.querySelector('.gb-theme-label');
-      if(icon)icon.textContent=dark?'☀':'◐';
-      if(label)label.textContent=dark?'Light mode':'Dark mode';
-      button.setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');
-      button.setAttribute('aria-pressed',dark?'true':'false');
-      button.title=dark?'Switch to light mode':'Switch to dark mode';
-    });
-  }
-  function toggle(){
-    try{localStorage.setItem(KEY,mode()==='dark'?'light':'dark');}
-    catch(error){}
-    apply();
-  }
-  function button(){
-    var dark=mode()==='dark';
-    return '<button type="button" class="gb-theme-toggle" onclick="gb60ToggleTheme()" aria-label="'+(dark?'Switch to light mode':'Switch to dark mode')+'" aria-pressed="'+(dark?'true':'false')+'" title="'+(dark?'Switch to light mode':'Switch to dark mode')+'"><span class="gb-theme-icon" aria-hidden="true">'+(dark?'☀':'◐')+'</span><span class="gb-theme-label">'+(dark?'Light mode':'Dark mode')+'</span></button>';
+    if(meta)meta.content='#0b2d5c';
+    document.querySelectorAll('.gb-theme-toggle').forEach(function(button){button.remove();});
   }
   function stopCarousel(){
     if(heroTimer){window.clearInterval(heroTimer);heroTimer=null;}
@@ -53,7 +32,7 @@
       '<main class="gb60-public-home">'+
         '<header class="gb60-home-nav">'+
           '<a class="gb60-brand" href="'+location.pathname+'"><img src="assets/logo-full.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>ASSESSMENT HUB · EXAMINATION &amp; ACADEMY</small></span></a>'+
-          '<div class="gb60-home-actions">'+button()+
+          '<div class="gb60-home-actions">'+
             '<a class="gb60-nav-admin" href="'+location.pathname+'?admin=1">Administrator Login</a>'+
             '<a class="gb60-nav-student" href="'+location.pathname+'?student=1">Student Login</a>'+
           '</div>'+
@@ -89,8 +68,8 @@
     }
   }
   window.gb60ApplyTheme=apply;
-  window.gb60ToggleTheme=toggle;
-  window.gb60ThemeToggleButton=button;
+  window.gb60ToggleTheme=undefined;
+  window.gb60ThemeToggleButton=undefined;
   window.gb60RenderPublicHome=render;
   apply();
 })();

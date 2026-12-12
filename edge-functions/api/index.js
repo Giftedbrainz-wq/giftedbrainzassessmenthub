@@ -2565,14 +2565,22 @@ async function handler(context) {
       );
       const accessibleProgrammeMap = new Map(accessibleProgrammes.map(p=>[String(p.id),p]));
       const programmePlanIds = new Set((programmes||[]).map(p=>String(p.plan_id||'')).filter(Boolean));
+      const nowMs = Date.now();
       const learnerProgrammeSubscriptions = (programmeSubscriptionRows||[])
         .filter(row=>programmePlanIds.has(String(row.plan_id||'')))
-        .map(row=>({
-          id:row.id,planId:row.plan_id,planName:row.plan_name,
-          amountKobo:Number(row.amount_kobo)||0,status:row.status,
-          startsAt:row.starts_at||null,endsAt:row.ends_at||null,
-          createdAt:row.created_at||null
-        }));
+        .map(row=>{
+          const startMs=row.starts_at?Date.parse(row.starts_at):0;
+          const endMs=row.ends_at?Date.parse(row.ends_at):Infinity;
+          const status=row.status==='active'&&startMs>nowMs?'scheduled'
+            :row.status==='active'&&endMs<=nowMs?'expired'
+            :row.status;
+          return {
+            id:row.id,planId:row.plan_id,planName:row.plan_name,
+            amountKobo:Number(row.amount_kobo)||0,status,
+            startsAt:row.starts_at||null,endsAt:row.ends_at||null,
+            createdAt:row.created_at||null
+          };
+        });
       const existingEnrollments = new Map((allStudentEnrollments||[]).map(row=>[String(row.course_id),row]));
       for (const courseId of paidCourseIds) {
         if (existingEnrollments.has(courseId)) continue;

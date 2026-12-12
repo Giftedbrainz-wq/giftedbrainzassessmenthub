@@ -1,8 +1,8 @@
 /* Gifted Brainz v63 — shared SVG icon family and one central application loader. */
 (function(){
   'use strict';
-  if(window.__gb62FeedbackInstalled)return;
-  window.__gb62FeedbackInstalled=true;
+  if(window.__gb63FeedbackInstalled)return;
+  window.__gb63FeedbackInstalled=true;
 
   var iconPaths={
     house:'<path d="m3 10 9-7 9 7"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-7h6v7"/>',
@@ -114,7 +114,7 @@
   window.gb62Icon=icon;
   window.gb62NormalizeIcons=normalizeIcons;
 
-  var indicator=null,showTimer=null,hideTimer=null,messageTimer=null,sequence=0;
+  var indicator=null,showTimer=null,hideTimer=null,messageTimer=null,sequence=0,messageIndex=0;
   var fullPageActive=0,inlineActive=0;
   var controlCandidate=null,candidateTimer=null;
   var controls=new Map();
@@ -230,7 +230,7 @@
     if(!indicator||!fullPageActive)return;
     var list=Array.from(tickets.values()).filter(function(ticket){return ticket.fullPage;}).map(function(ticket){return ticket.message;});
     if(!list.length)return;
-    var message=list[(sequence+list.length-1)%list.length]||list[list.length-1];
+    var message=list[(messageIndex++)%list.length]||list[list.length-1];
     var title=indicator.querySelector('.gb63-loader-title');
     if(title)title.textContent=message;
   }

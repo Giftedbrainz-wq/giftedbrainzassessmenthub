@@ -124,6 +124,7 @@
   window.gb62NormalizeIcons=normalizeIcons;
 
   var indicator=null,showTimer=null,hideTimer=null,messageTimer=null,sequence=0,messageIndex=0;
+  var compactIndicator=null,compactShowTimer=null,compactHideTimer=null,compactActive=0;
   var fullPageActive=0,inlineActive=0;
   var controlCandidate=null,candidateTimer=null;
   var controls=new Map();
@@ -213,8 +214,14 @@
     return 'Preparing Gifted Brainz…';
   }
   function isFullPageOperation(details){
-    if(details.method==='GET'||details.method==='HEAD')return true;
-    return ['login','student-google-login','student-login','student-verify-email-code','attempt-start'].indexOf(details.action)>=0;
+    // Full-screen loading is reserved for genuine entry points and critical
+    // transitions. Ordinary list reads, tab changes, saves and updates use
+    // the compact indicator or the spinner attached to the initiating control.
+    return [
+      'health','bootstrap','bootstrapAdmin','login',
+      'student-dashboard','student-google-login','student-login',
+      'attempt-start'
+    ].indexOf(details.action)>=0;
   }
   function makeOverlay(){
     if(indicator)return indicator;
@@ -234,6 +241,48 @@
       '</section>';
     (document.body||document.documentElement).appendChild(indicator);
     return indicator;
+  }
+  function makeCompactIndicator(){
+    if(compactIndicator)return compactIndicator;
+    compactIndicator=document.createElement('div');
+    compactIndicator.className='gb63-compact-indicator';
+    compactIndicator.setAttribute('role','status');
+    compactIndicator.setAttribute('aria-live','polite');
+    compactIndicator.setAttribute('aria-atomic','true');
+    compactIndicator.innerHTML='<i class="gb63-compact-spinner" aria-hidden="true"></i><span class="gb63-compact-label">Loading…</span>';
+    (document.body||document.documentElement).appendChild(compactIndicator);
+    return compactIndicator;
+  }
+  function setCompactMessage(){
+    if(!compactActive||fullPageActive)return;
+    var activeTickets=Array.from(tickets.entries()).filter(function(entry){return entry[1].compact;}).sort(function(a,b){return a[0]-b[0];});
+    if(!activeTickets.length)return;
+    var ticket=activeTickets[activeTickets.length-1][1];
+    var label=labelFor(ticket.action);
+    var node=makeCompactIndicator();
+    var text=node.querySelector('.gb63-compact-label');
+    if(text&&text.textContent!==label)text.textContent=label;
+  }
+  function scheduleCompactIndicator(){
+    if(!compactActive||fullPageActive)return;
+    if(compactHideTimer){clearTimeout(compactHideTimer);compactHideTimer=null;}
+    if(compactShowTimer)clearTimeout(compactShowTimer);
+    compactShowTimer=setTimeout(function(){
+      compactShowTimer=null;
+      if(!compactActive||fullPageActive)return;
+      var node=makeCompactIndicator();
+      setCompactMessage();
+      node.classList.add('is-visible');
+    },160);
+  }
+  function hideCompactIndicator(){
+    if(compactShowTimer){clearTimeout(compactShowTimer);compactShowTimer=null;}
+    if(compactHideTimer)clearTimeout(compactHideTimer);
+    compactHideTimer=setTimeout(function(){
+      compactHideTimer=null;
+      if(compactActive||fullPageActive)return;
+      if(compactIndicator)compactIndicator.classList.remove('is-visible');
+    },140);
   }
   function messageSteps(action){
     var steps={
@@ -307,13 +356,14 @@
   function begin(details){
     var id=++sequence;
     var candidateReady=Boolean(controlCandidate&&candidateAllowed(controlCandidate.node)&&Date.now()-controlCandidate.time<2500);
-    // When a handler has already replaced its button before the request starts,
-    // use the central loader rather than leaving an operation without visible feedback.
-    var fullPage=isFullPageOperation(details)||!candidateReady;
-    tickets.set(id,{fullPage:fullPage,action:details.action,startedAt:Date.now()});
+    var fullPage=isFullPageOperation(details);
+    var compact=!fullPage&&!candidateReady;
+    tickets.set(id,{fullPage:fullPage,compact:compact,action:details.action,startedAt:Date.now()});
     if(fullPage){
       fullPageActive++;
       clearControls();
+      if(compactShowTimer){clearTimeout(compactShowTimer);compactShowTimer=null;}
+      if(compactIndicator)compactIndicator.classList.remove('is-visible');
       if(hideTimer){clearTimeout(hideTimer);hideTimer=null;}
       if(showTimer)clearTimeout(showTimer);
       showTimer=setTimeout(function(){
@@ -327,8 +377,11 @@
       }
     }else{
       inlineActive++;
-      if(controlCandidate&&candidateAllowed(controlCandidate.node)&&Date.now()-controlCandidate.time<2500&&!fullPageActive){
+      if(candidateReady&&!fullPageActive){
         setControlBusy(controlCandidate.node);
+      }else if(compact){
+        compactActive++;
+        scheduleCompactIndicator();
       }
     }
     return id;
@@ -346,9 +399,19 @@
         if(fullPageActive)return;
         if(indicator)indicator.classList.remove('is-visible');
         clearControls();
+        if(compactActive)scheduleCompactIndicator();
       },160);
     }else{
       inlineActive=Math.max(0,inlineActive-1);
+      if(ticket.compact){
+        compactActive=Math.max(0,compactActive-1);
+        if(compactActive){
+          setCompactMessage();
+          scheduleCompactIndicator();
+        }else{
+          hideCompactIndicator();
+        }
+      }
       if(!inlineActive&&!fullPageActive){
         setTimeout(clearControls,100);
       }

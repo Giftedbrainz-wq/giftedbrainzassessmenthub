@@ -351,7 +351,7 @@ function shell(content){
 }
 // ------------------------- Public portal and academy catalogue -------------------------
 function portalGo(page,selection={}){state.studentPortalPage='';state.portalPage=page;state.portalSelection=selection;render();window.scrollTo({top:0,behavior:'smooth'});}
-function openAdminLogin(){state.studentPortalPage='';state.adminRequested=true;render();if(!state.healthChecked)checkHealth();}
+function openAdminLogin(){window.__gb63EntryMode='admin';state.studentPortalPage='';state.adminRequested=true;render();if(!state.healthChecked)checkHealth();}
 function portalPublicExams(){return (state.portalConfig?.exams||[]).filter(x=>x.status==='published');}
 function portalPublicProgrammes(){
   if(state.academyProgrammesLoaded){
@@ -603,13 +603,6 @@ async function loadStudentAcademyData(showLoading=true){
 }
 
 // ------------------------- Administrator: Academy LMS management -------------------------
-async function loadAcademyAdminData(silent=false){
-  if(state.academyAdminRequestInFlight)return;state.academyAdminRequestInFlight=true;state.academyAdminLoading=!silent;if(!silent)render();
-  try{const data=await api('admin-academy',{feedback:silent?'none':'auto'});state.academyAdminData=data;state.academyAdminError='';state.academyAdminLoaded=true;if(!state.academySelectedCourseId&&data.courses?.length)state.academySelectedCourseId=data.courses[0].id;}
-  catch(error){state.academyAdminError=error.message||'Academy management data could not be loaded.';}
-  finally{state.academyAdminRequestInFlight=false;state.academyAdminLoading=false;render();}
-}
-
 function academyAdminData(){
   return state.academyAdminData||{courses:[],modules:[],lessons:[],assignments:[],enrollments:[],submissions:[],students:[],groups:[],memberships:[],quizzes:[],programmes:[],programmeResources:[],pools:[]};
 }
@@ -920,6 +913,7 @@ async function academyRevokeStudent(studentId){if(!await appConfirm('Revoke this
 
 // ------------------------- Student accounts and dashboard (v53) -------------------------
 function openStudentAccount(){
+  window.__gb63EntryMode='student';
   const params=new URLSearchParams(location.search);
   const resetToken=String(params.get('reset')||'').trim();
   if(resetToken){
@@ -1053,6 +1047,7 @@ async function loadStudentAccountDashboard(){
   }
 }
 async function studentAccountLogout(){
+  window.__gb63EntryMode='public';
   try{window.google?.accounts?.id?.disableAutoSelect?.();}catch{}
   try{await api('student-logout',{method:'POST',body:{}});}catch{}
   studentAuth.token='';storage.remove('gb_student_token');state.studentAccount=null;state.studentAccountData=null;state.studentAcademyData=null;state.studentEngagementData=null;state.studentCourseId='';state.studentLessonId='';state.studentPortalError='';state.studentPortalPage='';history.replaceState({},'',location.pathname);render();
@@ -2050,7 +2045,7 @@ async function saveDraftToPoolTopic(){try{
   toast('AI questions saved to the topic');
   state.modal={type:'poolTopic',poolId,topicId};renderModal();
 }catch(e){toast(e.message)}}
-function logoutAdmin(){storage.remove('gb_admin_token');auth.token='';state.adminRequested=false;state.page='dashboard';state.quizzes=[];state.questions=[];state.attempts=[];state.leaderboards={};state.bootstrapWarnings=[];state.portalLoaded=false;state.portalQuizzes=[];state.portalConfig=null;state.modal=null;render()}
+function logoutAdmin(){window.__gb63EntryMode='public';storage.remove('gb_admin_token');auth.token='';state.adminRequested=false;state.page='dashboard';state.quizzes=[];state.questions=[];state.attempts=[];state.leaderboards={};state.bootstrapWarnings=[];state.portalLoaded=false;state.portalQuizzes=[];state.portalConfig=null;state.modal=null;render()}
 async function checkHealth(force=false){if(state.healthLoading||(!force&&state.healthChecked))return;state.healthLoading=true;state.healthChecked=true;if(!state.studentQuiz)render();try{state.health=await api('health');state.authError=state.health.databaseOk?'':(state.health.databaseError||'The database is not ready. Run the supplied schema.sql in Supabase.');}catch(e){state.health={databaseOk:false,aiConfigured:false,databaseError:e.message};if(!state.studentQuiz)state.authError=e.message;}finally{state.healthLoading=false;if(!state.studentQuiz)render();}}
 async function loginAdmin(){try{const password=$('#loginPassword')?.value;if(!password)return toast('Enter your password.');const r=await api('login',{method:'POST',body:{password}});auth.token=r.token;storage.set('gb_admin_token',auth.token);state.authError='';state.authRecovery=false;const loaded=await loadAdmin(true);if(loaded)toast('Welcome to Gifted Brainz');}catch(e){if(e.status===401){state.authError='Invalid admin password.';}else{state.authError=e.message;}render();}}
 async function retryAdminLoad(){state.authRecovery=true;state.authError='';render();await loadAdmin(true);}
@@ -2109,7 +2104,17 @@ function render(){
   }
   applyAdminTheme();
   const views={dashboard,portal:portalManager,academy:academyAdminPage,students:studentsPage,operations:operationsPage,intelligence:intelligencePage,quizzes,questions,ai,results,pools,analytics,feedback,settings,challenges:dailyAdminPage};
-  const view=views[state.page]||dashboard;app.innerHTML=view();applyAdminTheme();
+  const view=views[state.page]||dashboard;
+  try{
+    app.innerHTML=view();
+  }catch(error){
+    if(state.page!=='academy')throw error;
+    console.error('Gifted Brainz Academy render failure:',error);
+    app.innerHTML='<main class="gb-academy-render-recovery"><section class="card"><h2>Academy could not be displayed</h2><p>There was a problem preparing the Academy workspace. Your courses, topics and learning resources have not been deleted.</p><button class="btn btn-primary" type="button" onclick="loadAcademyAdminData(false)">Reload Academy</button></section></main>';
+    applyAdminTheme();
+    return;
+  }
+  applyAdminTheme();
   if(state.page==='questions')filterAdminQuestionBank(false);else renderMath(app);
 }
 // Student experience: dedicated quiz-only environment. No admin routes are exposed when a quiz is open.

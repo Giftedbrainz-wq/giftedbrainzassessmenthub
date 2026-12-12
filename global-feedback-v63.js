@@ -284,7 +284,7 @@
         var node=makeOverlay();
         setLoaderMessage();
         node.classList.add('is-visible');
-      },35);
+      },0);
       if(!messageTimer){
         messageTimer=setInterval(function(){setLoaderMessage();},1700);
       }

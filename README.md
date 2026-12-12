@@ -1,4 +1,4 @@
-# Gifted Brainz Assessment Hub — v65.1.0
+# Gifted Brainz Assessment Hub — v65.2.0
 
 **Canonical branch: `main`.** EdgeOne should deploy `main` only. The v58-preview line has been consolidated into main; archived branches are not deployment targets.
 
@@ -17,7 +17,7 @@ Programme entitlements can include CBT assessments, Question Pools and the progr
 The deployed schema migrations for this model are:
 - `supabase/migrations/20261212182435_academy_programme_v65.sql`
 - `supabase/migrations/20261212194047_academy_programme_entitlement_ids_text_v66.sql`
-- `supabase/migrations/20261212195000_academy_plan_entitlement_text_cast_v67.sql`
+- `supabase/migrations/20261212195122_academy_plan_entitlement_text_cast_v67.sql`
 
 Migration v66 stores entitlement resource identifiers as text so human-readable programme IDs can share the entitlement table with UUID-backed assessments, subjects and Question Pools. Migration v67 keeps the existing paid-plan editor compatible by explicitly converting UUID resource IDs to text.
 

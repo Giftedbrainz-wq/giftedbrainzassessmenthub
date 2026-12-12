@@ -3209,16 +3209,17 @@ async function handler(context) {
       if (action === 'admin-engagement-payment-review' && request.method === 'POST') {
         const id = cleanText(body.id), status = ['verified','rejected','refunded'].includes(body.status) ? body.status : '';
         if (!isUuid(id) || !status) return bad('Choose a payment and a valid review decision.');
-        const existing = await sb(context, 'gb_payments', { query: `select=id,subscription_id,status,payment_method&id=eq.${enc(id)}&limit=1` });
+        const existing = await sb(context, 'gb_payments', { query: `select=id,subscription_id,status,payment_method,student_id,amount_kobo,reference&id=eq.${enc(id)}&limit=1` });
         if (!existing?.length) return bad('Payment record not found.', 404);
         if (existing[0].status === 'refunded' && status !== 'refunded') return bad('A refunded payment cannot be reactivated.', 409);
         const now = new Date().toISOString();
         const rows = await sb(context, 'gb_payments', { method: 'PATCH', query: `id=eq.${enc(id)}&select=*`, body: { status, paid_at: status === 'verified' ? now : null, verified_at: status === 'verified' ? now : null, updated_at: now }, headers: { prefer: 'return=representation' } });
         const subId = existing[0].subscription_id;
+        let activationDetails = null;
         if (subId) {
           const subStatus = status === 'verified' ? 'active' : 'cancelled';
           if (status === 'verified') {
-            const pendingSub = await sb(context, 'gb_subscriptions', { query: `select=id,status,starts_at,ends_at&id=eq.${enc(subId)}&limit=1` });
+            const pendingSub = await sb(context, 'gb_subscriptions', { query: `select=id,status,starts_at,ends_at,student_id,plan_name,plan_id&id=eq.${enc(subId)}&limit=1` });
             const sub = pendingSub?.[0];
             if (sub?.status === 'pending') {
               // Start an offline-payment subscription when the administrator
@@ -3230,12 +3231,34 @@ async function handler(context) {
               const startsAt = new Date(Math.max(Date.parse(now), requestedStart)).toISOString();
               const endsAt = durationMs > 0 ? new Date(Date.parse(startsAt) + durationMs).toISOString() : null;
               await sb(context, 'gb_subscriptions', { method: 'PATCH', query: `id=eq.${enc(subId)}`, body: { status: subStatus, starts_at: startsAt, ends_at: endsAt, updated_at: now }, headers: { prefer: 'return=minimal' } });
+              activationDetails={...sub,status:subStatus,starts_at:startsAt,ends_at:endsAt};
             } else {
               await sb(context, 'gb_subscriptions', { method: 'PATCH', query: `id=eq.${enc(subId)}`, body: { status: subStatus, updated_at: now }, headers: { prefer: 'return=minimal' } });
+              if(sub)activationDetails={...sub,status:subStatus};
             }
           } else {
             await sb(context, 'gb_subscriptions', { method: 'PATCH', query: `id=eq.${enc(subId)}`, body: { status: subStatus, updated_at: now }, headers: { prefer: 'return=minimal' } });
           }
+        }
+        if(status==='verified'&&existing[0].status!=='verified'&&activationDetails?.student_id){
+          try{
+            const studentRows=await sb(context,'gb_students',{
+              query:`select=full_name,email&id=eq.${enc(activationDetails.student_id)}&status=eq.active&limit=1`
+            });
+            const learner=studentRows?.[0];
+            if(learner?.email){
+              const programmeName=String(activationDetails.plan_name||'your Gifted Brainz programme');
+              const dateLabel=value=>value
+                ?new Intl.DateTimeFormat('en-GB',{dateStyle:'long',timeZone:'Africa/Lagos'}).format(new Date(value))
+                :'to be confirmed';
+              const starts=dateLabel(activationDetails.starts_at),ends=dateLabel(activationDetails.ends_at);
+              await sendPortalEmail(
+                context,learner.email,'Your Gifted Brainz programme payment has been verified',
+                'Hello '+(learner.full_name||'Student')+',\\n\\nYour payment for '+programmeName+' has been verified. Your programme access is active.\\n\\nAccess begins: '+starts+'\\nAccess ends: '+ends+'\\n\\nSign in to your Gifted Brainz Student Portal to continue learning.\\n\\nGifted Brainz Tutorial',
+                '<p>Hello '+htmlEscape(learner.full_name||'Student')+',</p><p>Your payment for <strong>'+htmlEscape(programmeName)+'</strong> has been verified. Your programme access is now active.</p><p><strong>Access begins:</strong> '+htmlEscape(starts)+'<br><strong>Access ends:</strong> '+htmlEscape(ends)+'</p><p>Sign in to your Gifted Brainz Student Portal to continue learning.</p><p>Gifted Brainz Tutorial</p>'
+              );
+            }
+          }catch(error){console.error('Programme activation email could not be sent:',error?.message||error);}
         }
         return json({ ok: true, payment: rows?.[0] || null });
       }

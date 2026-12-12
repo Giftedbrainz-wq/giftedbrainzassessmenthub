@@ -2,16 +2,24 @@
 var gb59AuthMode='signin';
 function gb59SetAuthMode(mode){
   if(state.authBusy)return;
-  gb59AuthMode=mode==='signup'?'signup':'signin';
+  var allowed=['signin','signup','forgot','reset'];
+  gb59AuthMode=allowed.includes(mode)?mode:'signin';
+  if(gb59AuthMode==='reset'&&!state.passwordResetToken&&!new URLSearchParams(location.search).get('reset'))gb59AuthMode='forgot';
   state.studentPortalError='';
+  state.studentPortalNotice='';
   renderStudentAccountPage();
 }
 function gb59LoginMarkup(){
   var mode=gb59AuthMode||'signin';
+  if(mode==='reset'&&!state.passwordResetToken&&!new URLSearchParams(location.search).get('reset'))mode='forgot';
   var errorHtml=state.studentPortalError?'<div class="gb60-login-error" role="alert">'+esc(state.studentPortalError)+'</div>':'';
-  var tabs='<div class="gb63-auth-tabs" role="tablist" aria-label="Student account access">'+
-    '<button type="button" role="tab" aria-selected="'+(mode==='signin'?'true':'false')+'" class="'+(mode==='signin'?'active':'')+'" onclick="gb59SetAuthMode(\'signin\')">Sign In</button>'+
-    '<button type="button" role="tab" aria-selected="'+(mode==='signup'?'true':'false')+'" class="'+(mode==='signup'?'active':'')+'" onclick="gb59SetAuthMode(\'signup\')">Create Account</button></div>';
+  var noticeHtml=state.studentPortalNotice?'<div class="gb63-login-notice" role="status">'+esc(state.studentPortalNotice)+'</div>':'';
+  var tabs=(mode==='signin'||mode==='signup')
+    ? '<div class="gb63-auth-tabs" role="tablist" aria-label="Student account access">'+
+      '<button type="button" role="tab" aria-selected="'+(mode==='signin'?'true':'false')+'" class="'+(mode==='signin'?'active':'')+'" onclick="gb59SetAuthMode(\'signin\')">Sign In</button>'+
+      '<button type="button" role="tab" aria-selected="'+(mode==='signup'?'true':'false')+'" class="'+(mode==='signup'?'active':'')+'" onclick="gb59SetAuthMode(\'signup\')">Create Account</button></div>'
+    : '';
+  var title=mode==='forgot'?'Forgot your password?':mode==='reset'?'Create a new password':'Student Login';
   var form='';
   if(mode==='signin'){
     form='<div class="gb63-auth-pane">'+
@@ -24,8 +32,9 @@ function gb59LoginMarkup(){
       '<label class="gb63-field-label" for="gbStudentPassword">Password</label>'+
       '<input class="gb63-auth-input" id="gbStudentPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="Enter your password" onkeydown="if(event.key===\'Enter\')studentAccountLoginSubmit()">'+
       '<button type="button" class="gb63-auth-primary" onclick="studentAccountLoginSubmit()" '+(state.authBusy?'disabled':'')+'>'+(state.authBusy?'Signing in…':'Sign in with email')+'</button>'+
+      '<button type="button" class="gb63-auth-text" onclick="gb59SetAuthMode(\'forgot\')">Forgot password?</button>'+
       '</div>';
-  }else{
+  }else if(mode==='signup'){
     form='<div class="gb63-auth-pane">'+
       '<p class="gb63-auth-intro">Create your Gifted Brainz student account with your name, email address and password.</p>'+
       '<label class="gb63-field-label" for="gbStudentFullName">Full name</label>'+
@@ -39,6 +48,24 @@ function gb59LoginMarkup(){
       '<button type="button" class="gb63-auth-primary" onclick="studentAccountRegisterSubmit()" '+(state.authBusy?'disabled':'')+'>'+(state.authBusy?'Creating account…':'Create account')+'</button>'+
       '<p class="gb63-auth-footnote">Your account is ready immediately after creation. No verification code or confirmation email is required.</p>'+
       '</div>';
+  }else if(mode==='forgot'){
+    form='<div class="gb63-auth-pane">'+
+      '<p class="gb63-auth-intro">Enter the email address linked to your student account. If it matches an active account, we will send a secure password reset link.</p>'+
+      '<label class="gb63-field-label" for="gbPasswordResetEmail">Email address</label>'+
+      '<input class="gb63-auth-input" id="gbPasswordResetEmail" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com">'+
+      '<button type="button" class="gb63-auth-primary" onclick="studentAccountPasswordResetRequest()" '+(state.authBusy?'disabled':'')+'>'+(state.authBusy?'Sending link…':'Send password reset link')+'</button>'+
+      '<button type="button" class="gb63-auth-text" onclick="gb59SetAuthMode(\'signin\')">Back to sign in</button>'+
+      '</div>';
+  }else{
+    form='<div class="gb63-auth-pane">'+
+      '<p class="gb63-auth-intro">Choose a new password for your Gifted Brainz student account.</p>'+
+      '<label class="gb63-field-label" for="gbStudentNewPassword">New password</label>'+
+      '<input class="gb63-auth-input" id="gbStudentNewPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters">'+
+      '<label class="gb63-field-label" for="gbStudentConfirmNewPassword">Confirm new password</label>'+
+      '<input class="gb63-auth-input" id="gbStudentConfirmNewPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Enter the password again" onkeydown="if(event.key===\'Enter\')studentAccountPasswordResetConfirm()">'+
+      '<button type="button" class="gb63-auth-primary" onclick="studentAccountPasswordResetConfirm()" '+(state.authBusy?'disabled':'')+'>'+(state.authBusy?'Updating password…':'Update password')+'</button>'+
+      '<button type="button" class="gb63-auth-text" onclick="gb59SetAuthMode(\'signin\')">Back to sign in</button>'+
+      '</div>';
   }
   return '<main class="gb60-student-login">'+
     '<header class="gb60-login-nav">'+
@@ -47,8 +74,8 @@ function gb59LoginMarkup(){
     '<section class="gb60-login-main"><div class="gb60-login-card gb63-login-card">'+
       '<div class="gb60-login-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div>'+
       '<span class="gb60-login-kicker">STUDENT PORTAL</span>'+
-      '<h1>Student Login</h1>'+
-      tabs+errorHtml+form+
+      '<h1>'+title+'</h1>'+
+      tabs+errorHtml+noticeHtml+form+
       '<a class="gb60-back-home" href="'+location.pathname+'">← Back to homepage</a>'+
     '</div></section>'+
     '<footer class="gb60-login-footer">Gifted Brainz Assessment Examination Academy</footer>'+

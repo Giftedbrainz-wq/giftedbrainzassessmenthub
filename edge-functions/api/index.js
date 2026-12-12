@@ -301,22 +301,28 @@ async function isAdmin(context, request) {
 
 // Student accounts use opaque random sessions stored only as SHA-256 hashes.
 // Passwords are derived server-side with PBKDF2; raw passwords are never stored.
-async function deriveStudentPassword(password, saltText) {
-  // Pass explicit ArrayBuffer inputs and algorithm dictionaries for consistent
-  // WebCrypto handling across EdgeOne runtimes. These parameters produce the
-  // same PBKDF2-HMAC-SHA-256 output and preserve all previously stored hashes.
-  const saltBytes = saltText ? ub64u(saltText) : crypto.getRandomValues(new Uint8Array(16));
-  if (!(saltBytes instanceof Uint8Array) || saltBytes.byteLength !== 16) throw new Error('The stored learner password salt is invalid.');
-  const salt = saltBytes.buffer.slice(saltBytes.byteOffset, saltBytes.byteOffset + saltBytes.byteLength);
-  const passwordBytes = te.encode(String(password));
-  const key = await crypto.subtle.importKey('raw', passwordBytes, { name: 'PBKDF2' }, false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({
-    name: 'PBKDF2',
-    salt,
-    iterations: 210000,
-    hash: { name: 'SHA-256' }
-  }, key, 256);
-  return { salt: saltText || b64u(saltBytes), hash: b64u(new Uint8Array(bits)) };
+// Password cryptography runs in PostgreSQL pgcrypto rather than EdgeOne WebCrypto.
+// This avoids runtime-specific "param invalid" failures and keeps raw passwords
+// and derived hashes out of browser code.
+async function deriveStudentPassword(context, password) {
+  const passwordText = String(password);
+  if (passwordText.length < 8 || passwordText.length > 128) {
+    throw new Error('Password must contain between 8 and 128 characters.');
+  }
+  const rows = await sbRpc(context, 'gb_student_password_hash', { p_password: passwordText });
+  const row = Array.isArray(rows) ? rows[0] : rows;
+  if (!row?.password_salt || !row?.password_hash) {
+    throw new Error('The password service did not return a valid hash.');
+  }
+  return { salt: String(row.password_salt), hash: String(row.password_hash) };
+}
+async function verifyStudentPassword(context, password, salt, expected) {
+  if (!salt || !expected) return false;
+  const result = await sbRpc(context, 'gb_student_password_verify', {
+    p_password: String(password),
+    p_password_hash: String(expected)
+  });
+  return result === true;
 }
 function constantTimeTextEqual(a, b) {
   const left = te.encode(String(a || '')), right = te.encode(String(b || ''));
@@ -2794,7 +2800,7 @@ async function handler(context) {
       let rows = await sb(context, 'gb_students', { query: `select=id,student_code,full_name,email,phone,status&email=eq.${enc(identity.email)}&limit=1` });
       let student = rows?.[0] || null;
       if (!student) {
-        const derived = await deriveStudentPassword(randomToken(64));
+        const derived = await deriveStudentPassword(context, randomToken(64));
         const newStudent = { student_code: `GB-${randomToken(7).toUpperCase()}`, full_name: identity.fullName || identity.email.split('@')[0], email: identity.email, phone: '', password_salt: derived.salt, password_hash: derived.hash, status: 'active' };
         try {
           const inserted = await sb(context, 'gb_students', { method: 'POST', query: 'select=id,student_code,full_name,email,phone,status', body: newStudent, headers: { prefer: 'return=representation' } });
@@ -2826,7 +2832,7 @@ async function handler(context) {
       if (password.length < 8 || password.length > 128) { recordLoginFailure(ip, now); return bad('Your password must contain between 8 and 128 characters.'); }
       const existing = await sb(context, 'gb_students', { query: `select=id&email=eq.${enc(email)}&limit=1` });
       if (existing?.length) { recordLoginFailure(ip, now); return bad('An account with this email already exists. Please sign in or continue with Google.', 409); }
-      const derived = await deriveStudentPassword(password);
+      const derived = await deriveStudentPassword(context, password);
       const newStudent = { student_code: `GB-${randomToken(7).toUpperCase()}`, full_name: fullName, email, phone: '', password_salt: derived.salt, password_hash: derived.hash, status: 'active' };
       let inserted;
       try {
@@ -2851,7 +2857,7 @@ async function handler(context) {
       if (!email || !/^.{3,254}$/.test(email) || !password) return bad('Enter your registered email address and password.');
       const rows = await sb(context, 'gb_students', { query: `select=id,student_code,full_name,email,phone,password_salt,password_hash,status&email=eq.${enc(email)}&limit=1` });
       const student = rows?.[0];
-      if (!student || student.status !== 'active' || !(await verifyStudentPassword(password, student.password_salt, student.password_hash))) {
+      if (!student || student.status !== 'active' || !(await verifyStudentPassword(context, password, student.password_salt, student.password_hash))) {
         const rec = loginFailures.get(ip);
         if (!rec || now - rec.windowStart > LOGIN_WINDOW_MS) loginFailures.set(ip, { count: 1, windowStart: now, lockedUntil: 0 });
         else { rec.count += 1; if (rec.count >= LOGIN_MAX_ATTEMPTS) rec.lockedUntil = now + LOGIN_LOCK_MS; }
@@ -2941,7 +2947,7 @@ async function handler(context) {
         if (!id) {
           const password = String(body.password || '');
           if (password.length < 10) return bad('Set an initial password of at least 10 characters.');
-          const derived = await deriveStudentPassword(password);
+          const derived = await deriveStudentPassword(context, password);
           passwordSalt = derived.salt;
           passwordHash = derived.hash;
           studentCode = `GB-${randomToken(7).toUpperCase()}`;
@@ -2969,7 +2975,7 @@ async function handler(context) {
       if (action === 'admin-student-password' && request.method === 'POST') {
         const id = cleanText(body.id), password = String(body.password || '');
         if (!/^[0-9a-f-]{36}$/i.test(id) || password.length < 10) return bad('Choose a student and enter a new password of at least 10 characters.');
-        const derived = await deriveStudentPassword(password);
+        const derived = await deriveStudentPassword(context, password);
         // Updating password credentials and revoking all active sessions must
         // be atomic; a failed session-revocation write must not leave old
         // browser sessions valid after an administrator password reset.

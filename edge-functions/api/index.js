@@ -1668,6 +1668,8 @@ async function handler(context) {
     }
 
     if (action === 'academy-signup' && request.method === 'POST') {
+      const origin = String(request.headers.get('origin') || '');
+      if (origin && origin !== new URL(request.url).origin) return bad('Account creation requests must come from the academy website.', 403);
       const email = cleanText(body.email).toLowerCase();
       const password = String(body.password || '');
       const fullName = cleanText(body.fullName).slice(0, 100);

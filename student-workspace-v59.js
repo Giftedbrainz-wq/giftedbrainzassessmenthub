@@ -21,7 +21,7 @@
   });
 
   function workspaceHeader(){
-    var workspacePages=['dashboard','dashboard-error','assessments','libraries','pools','my-academy','results','services','profile','course'];
+    var workspacePages=['dashboard','dashboard-error','assessments','pools','my-academy','results','services','profile','course'];
     var active=Boolean(studentAuth.token&&workspacePages.indexOf(state.studentPortalPage)>=0);
     if(!active){
       var brand=portalBrand();
@@ -390,7 +390,6 @@
   function studentOpenCourseFromAcademy(courseId){
     studentAccountOpenCourse(courseId);
   }
-
   function studentAccountAcademyPage(){
     var courses=state.studentAcademyData&&state.studentAcademyData.courses||[];
     var content='';
@@ -403,15 +402,15 @@
         var completed=Number(course.completedTopics)||0,total=Number(course.totalTopics)||0;
         var percent=total?Math.round(completed/total*100):0;
         var programme=course.programme||{};
-        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">'+(course.cover_image_url?'<img src="'+escAttr(course.cover_image_url)+'" alt="">':'🎓')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">PROGRAMME SUBJECT</span><h3>'+esc(course.title)+'</h3><p>'+esc(programme.name||course.description||'Continue your programme learning.')+'</p><div class="gb-student-course-progress"><span style="width:'+percent+'%"></span></div><small>'+completed+'/'+total+' topics completed</small><button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountOpenCourse(\\''+escAttr(course.id)+'\\')">Continue learning →</button></div></article>';
+        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">'+(course.cover_image_url?'<img src="'+escAttr(course.cover_image_url)+'" alt="">':'🎓')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">PROGRAMME SUBJECT</span><h3>'+esc(course.title)+'</h3><p>'+esc(programme.name||course.description||'Continue your programme learning.')+'</p><div class="gb-student-course-progress"><span style="width:'+percent+'%"></span></div><small>'+completed+'/'+total+' topics completed</small><button type="button" class="gb-btn gb-btn-navy" onclick="studentOpenCourseFromAcademy(&quot;'+escAttr(course.id)+'&quot;)">Continue learning →</button></div></article>';
       }).join('')+'</div>';
     }else{
-      content='<div class="gb-portal-empty"><span>🎓</span><strong>You are not enrolled in an Academy programme yet</strong><p>Explore public programmes or check with the administrator about private programme enrolment.</p><button type="button" class="gb-btn gb-btn-outline" onclick="state.studentPortalPage=\\'\\';portalGo(\\'academy\\')">Browse Academy programmes →</button></div>';
+      content='<div class="gb-portal-empty"><span>🎓</span><strong>You are not enrolled in an Academy programme yet</strong><p>Explore public programmes or check with the administrator about private programme enrolment.</p><button type="button" class="gb-btn gb-btn-outline" onclick="openStudentAcademyCatalogue()">Browse Academy programmes →</button></div>';
     }
     return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('GIFTED BRAINZ ACADEMY','My Academy','Open your programme subjects, review administrator-confirmed topic completion and access learning resources.')+content+'</section>');
   }
 
-  async function loadStudentResultsPage(page,showLoading){
+    async function loadStudentResultsPage(page,showLoading){
     if(state.studentResultsLoading)return;
     var targetPage=Math.max(0,Number(page)||0);
     var pageSize=20;

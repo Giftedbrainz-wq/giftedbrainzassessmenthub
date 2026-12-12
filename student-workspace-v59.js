@@ -1,4 +1,4 @@
-/* Gifted Brainz student workspace v59.3.0
+/* Gifted Brainz student workspace v59.4.0
  * A dedicated student navigation and page structure, kept separate from the
  * administrator workspace and public marketing catalogue.
  */
@@ -319,7 +319,6 @@
     try{
       var response=await api('student-results',{query:{offset:targetPage*pageSize,limit:pageSize}});
       state.studentResultsRows=Array.isArray(response.results)?response.results:[];
-      state.studentResultsHasMore===Boolean(response.hasMore);
       state.studentResultsHasMore=Boolean(response.hasMore);
       state.studentResultsLoaded=true;
     }catch(error){

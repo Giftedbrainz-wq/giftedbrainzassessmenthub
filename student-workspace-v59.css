@@ -348,3 +348,8 @@
   .gb-student-course-grid-preview{grid-template-columns:1fr}
   .gb-student-return-link{margin-bottom:9px}
 }
+.gb-student-results-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 15px;border:1px solid #e3e9f0;border-top:0;border-radius:0 0 13px 13px;background:#fafbfd;color:#738299;font-size:10px;font-weight:700}
+.gb-student-results-pagination>div{display:flex;align-items:center;gap:9px}
+.gb-student-results-pagination .gb-btn{min-height:34px;padding:7px 11px;font-size:10px}
+.gb-student-results-pagination .gb-btn:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:560px){.gb-student-results-pagination{align-items:stretch;flex-direction:column}.gb-student-results-pagination>div{justify-content:space-between}.gb-student-results-pagination .gb-btn{flex:1}}

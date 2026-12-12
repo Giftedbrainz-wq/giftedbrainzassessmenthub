@@ -70,57 +70,60 @@
       slides[active].classList.add('is-active');
     },6500);
   }
-  function authView(mode,msg,kind){
-    mode=mode||'signin';state.recovery=mode==='recovery';
-    const signup=mode==='signup',reset=mode==='reset',recovery=mode==='recovery',root=document.getElementById('app');
-    if(!root)return;
-    const title=signup?'Create your account':reset?'Reset your password':recovery?'Choose a new password':'Welcome back';
-    const desc=signup?'Create a personal account to access the examination academy.':reset?'Enter the email address associated with your account.':recovery?'Set a new password to restore access to your account.':'Sign in to continue to your examinations and learning dashboard.';
+  function themeControl(){
+    return '<button type="button" class="gb-theme-toggle academy-theme-toggle" onclick="toggleGbTheme()" aria-label="Toggle colour theme"><span class="gb-theme-icon" aria-hidden="true">◐</span><span class="gb-theme-label">Dark mode</span></button>';
+  }
+  function heroSlidesMarkup(){
     const backgrounds=[
       'assets/cover-bg-student-female.jpg',
       'assets/cover-bg-cbt-hall.png',
       'assets/cover-bg-answer-sheet.jpg',
       'assets/cover-bg-books.jpg'
     ];
-    const heroSlides=backgrounds.map(function(src,index){
+    return backgrounds.map(function(src,index){
       return '<div class="academy-hero-slide'+(index===0?' is-active':'')+'" style="background-image:url(&quot;'+src+'&quot;)" aria-hidden="true"></div>';
     }).join('');
+  }
+  function landingView(){
+    const root=document.getElementById('app');
+    if(!root)return;
     root.innerHTML=
-      '<main class="academy-page academy-homepage academy-auth-page">'+
+      '<main class="academy-page academy-public-home">'+
       '<header class="academy-home-nav">'+
       '<a class="academy-brand" href="'+esc(location.pathname)+'"><img src="assets/icon.png" alt=""><span><strong>GIFTED BRAINZ</strong><small>ASSESSMENT EXAMINATION ACADEMY</small></span></a>'+
-      '<nav class="academy-main-nav" aria-label="Main navigation"><a href="#academyHome">Home</a><a href="#academyStudentAccess">Student access</a></nav>'+
-      '<div class="academy-nav-actions"><a class="academy-admin-link" href="'+esc(location.pathname)+'?admin=1">Administrator</a><a class="academy-nav-cta" href="#academyStudentAccess">Student sign in</a></div></header>'+
-      '<section class="academy-hero" id="academyHome">'+
-      '<div class="academy-hero-slides" aria-hidden="true">'+heroSlides+'</div><div class="academy-hero-overlay" aria-hidden="true"></div>'+
-      '<div class="academy-hero-inner"><div class="academy-hero-copy">'+
+      '<nav class="academy-main-nav" aria-label="Main navigation"><a href="#academyHome">Home</a><a href="#academyAbout">About the academy</a></nav>'+
+      '<div class="academy-nav-actions">'+themeControl()+'<a class="academy-admin-link academy-nav-login" href="'+esc(location.pathname)+'?admin=1">Administrator Login</a><a class="academy-nav-cta" href="'+esc(location.pathname)+'?student=1">Student Login</a></div></header>'+
+      '<section class="academy-hero academy-public-hero" id="academyHome">'+
+      '<div class="academy-hero-slides" aria-hidden="true">'+heroSlidesMarkup()+'</div><div class="academy-hero-overlay" aria-hidden="true"></div>'+
+      '<div class="academy-public-hero-inner"><div class="academy-hero-copy">'+
       '<div class="academy-hero-overline">GIFTED BRAINZ <span>•</span> ASSESSMENT EXAMINATION ACADEMY</div>'+
       '<h1>Prepare with purpose.<br><em>Perform with confidence.</em></h1>'+
-      '<p>A focused digital space to practise, learn and prepare for your next examination. Access published assessments and keep your learning activity organised in one secure place.</p>'+
-      '<div class="academy-hero-actions"><a class="academy-hero-primary" href="#academyStudentAccess">Enter the academy <span aria-hidden="true">→</span></a><a class="academy-hero-secondary" href="#academyStudentAccess">Create a student account</a></div>'+
+      '<p>A dedicated digital space for examination practice, focused learning and academic growth. Access assessments and build confidence for every next step.</p>'+
+      '<div class="academy-hero-actions"><a class="academy-hero-primary" href="'+esc(location.pathname)+'?student=1">Student Login <span aria-hidden="true">→</span></a><a class="academy-hero-secondary" href="'+esc(location.pathname)+'?admin=1">Administrator Login</a></div>'+
       '<div class="academy-hero-note"><span aria-hidden="true">✦</span> Learn with focus. Practise with confidence. Keep moving forward.</div>'+
-      '</div><section class="academy-auth-card" id="academyStudentAccess"><div class="academy-auth-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div>'+
-      '<div class="academy-kicker academy-centre">STUDENT PORTAL</div><h2>'+title+'</h2><p class="academy-auth-sub">'+desc+'</p>'+
-      '<div id="academyAuthMessage" class="academy-message" role="alert" hidden></div>'+
-      ((!reset&&!recovery)?'<button id="academyGoogleSignIn" class="academy-google-button" type="button"><span class="academy-google-mark">G</span><span>Continue with Google</span></button><div class="academy-divider"><span>OR CONTINUE WITH EMAIL</span></div>':'')+
-      '<form id="academyEmailForm" class="academy-auth-form" novalidate>'+
-      (signup?'<label>Full name<input name="fullName" type="text" autocomplete="name" maxlength="100" placeholder="Enter your name" required></label>':'')+
-      (!recovery?'<label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required></label>':'')+
-      (!reset?'<label>'+(recovery?'New password':'Password')+'<input name="password" type="password" autocomplete="'+((signup||recovery)?'new-password':'current-password')+'" minlength="8" placeholder="At least 8 characters" required></label>':'')+
-      (recovery?'<label>Confirm new password<input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Re-enter your password" required></label>':'')+
-      '<button class="academy-primary-button" type="submit" data-academy-submit>'+(signup?'Create account':reset?'Send reset email':recovery?'Update password':'Sign in')+'</button></form>'+
-      ((!signup&&!reset&&!recovery)?'<button class="academy-text-button academy-forgot" id="academyForgot" type="button">Forgot password?</button>':'')+
-      '<div class="academy-auth-switch">'+(signup?'Already have an account? <button class="academy-text-button" id="academySwitch" type="button">Sign in</button>':(reset||recovery)?'<button class="academy-text-button" id="academyBack" type="button">Return to sign in</button>':'New to the academy? <button class="academy-text-button" id="academySwitch" type="button">Create an account</button>')+'</div>'+
-      '<p class="academy-privacy-note">Your account details are used to personalise your academy experience.</p></section></div></section>'+
+      '</div></div></section>'+
+      '<section class="academy-public-footer" id="academyAbout"><span>GIFTED BRAINZ</span><span>Assessment Examination Academy</span><span class="academy-public-footer-spacer"></span>'+themeControl()+'</section>'+
       '<footer class="academy-footer">Gifted Brainz Assessment Examination Academy <span>•</span> Prepare well. Achieve more.</footer></main>';
     startHeroCarousel(root);
-    if(msg)message(msg,kind||'error');
-    const form=document.getElementById('academyEmailForm');
-    if(form)form.addEventListener('submit',function(e){e.preventDefault();if(!state.busy)submit(mode,new FormData(form));});
-    const google=document.getElementById('academyGoogleSignIn');if(google)google.addEventListener('click',googleSignIn);
-    const sw=document.getElementById('academySwitch');if(sw)sw.addEventListener('click',function(){authView(signup?'signin':'signup');});
-    const back=document.getElementById('academyBack');if(back)back.addEventListener('click',function(){authView('signin');});
-    const forgot=document.getElementById('academyForgot');if(forgot)forgot.addEventListener('click',function(){authView('reset');});
+  }
+  function authView(mode,msg,kind){
+    const root=document.getElementById('app');
+    if(!root)return;
+    stopHeroCarousel(root);
+    root.innerHTML=
+      '<main class="academy-page academy-student-login-page">'+
+      '<header class="academy-login-nav"><a class="academy-brand" href="'+esc(location.pathname)+'"><img src="assets/icon.png" alt=""><span><strong>GIFTED BRAINZ</strong><small>ASSESSMENT EXAMINATION ACADEMY</small></span></a>'+themeControl()+'</header>'+
+      '<section class="academy-google-only-wrap"><div class="academy-google-only-card">'+
+      '<a class="academy-login-logo" href="'+esc(location.pathname)+'" aria-label="Return to homepage"><img src="assets/icon.png" alt="Gifted Brainz"></a>'+
+      '<div class="academy-kicker academy-centre">STUDENT PORTAL</div><h1>Student Login</h1>'+
+      '<p class="academy-google-only-sub">Sign in securely with your Google account.</p>'+
+      (msg?'<div id="academyAuthMessage" class="academy-message '+(kind||'error')+'" role="alert">'+esc(msg)+'</div>':'<div id="academyAuthMessage" class="academy-message" role="alert" hidden></div>')+
+      '<button id="academyGoogleSignIn" class="academy-google-button academy-google-only-button" type="button"><span class="academy-google-mark">G</span><span>Sign in with Google</span></button>'+
+      '<a class="academy-login-home-link" href="'+esc(location.pathname)+'">← Back to homepage</a>'+
+      '</div></section>'+
+      '<footer class="academy-footer">Gifted Brainz Assessment Examination Academy</footer></main>';
+    const google=document.getElementById('academyGoogleSignIn');
+    if(google)google.addEventListener('click',googleSignIn);
   }
   async function submit(mode,values){
     try{
@@ -233,7 +236,7 @@
     if(!root)return;
     const published=state.catalog.slice().sort(function(a,b){return (Date.parse(b.createdAt||'')||0)-(Date.parse(a.createdAt||'')||0);}).slice(0,4);
     root.innerHTML='<main class="academy-page academy-home"><header class="academy-homebar"><a class="academy-brand" href="'+esc(location.pathname)+'"><img src="assets/icon.png" alt=""><span><strong>GIFTED BRAINZ</strong><small>ASSESSMENT EXAMINATION ACADEMY</small></span></a>'+
-      '<div class="academy-account">'+(avatar?'<img class="academy-avatar" src="'+esc(avatar)+'" alt="">':'<span class="academy-avatar academy-avatar-fallback">'+esc(name.slice(0,1).toUpperCase())+'</span>')+
+      '<div class="academy-account">'+themeControl()+(avatar?'<img class="academy-avatar" src="'+esc(avatar)+'" alt="">':'<span class="academy-avatar academy-avatar-fallback">'+esc(name.slice(0,1).toUpperCase())+'</span>')+
       '<span class="academy-account-name">'+esc(name)+'</span><button type="button" id="academySignOut" class="academy-signout">Sign out</button></div></header>'+
       '<section class="academy-welcome"><div><div class="academy-kicker">STUDENT DASHBOARD</div><h1>Welcome, '+esc(name)+'.</h1><p>Your examinations, recent activity and newly published assessments are gathered here.</p></div><div class="academy-welcome-mark"><img src="assets/icon.png" alt=""></div></section>'+
       '<section class="academy-section"><div class="academy-section-heading"><div><div class="academy-kicker">PICK UP WHERE YOU LEFT OFF</div><h2>Recent assessments</h2></div></div>'+recentMarkup()+'</section>'+
@@ -267,10 +270,22 @@
   async function startHome(){
     try{
       await init();
-      if(state.recovery||new URLSearchParams(location.search).has('reset'))return authView('recovery','Enter and confirm your new password.');
-      if(!state.user)return authView('signin');
-      await renderHome();
-    }catch(e){authView('signin',e&&e.message?e.message:'The student sign-in service is unavailable.');}
+      const params=new URLSearchParams(location.search);
+      if(state.recovery||params.has('reset'))return authView('signin','Password recovery is not available on the Google-only student portal. Use your Google account to sign in.');
+      if(state.user)return renderHome();
+      if(params.get('student')==='1')return authView('signin');
+      return landingView();
+    }catch(e){
+      const params=new URLSearchParams(location.search);
+      if(params.get('student')==='1')authView('signin',e&&e.message?e.message:'The student sign-in service is unavailable.');
+      else landingView();
+      const root=document.getElementById('app');
+      if(root&&!params.has('student')){
+        const note=document.createElement('div');note.className='academy-message error academy-home-service-note';
+        note.textContent=e&&e.message?e.message:'The academy sign-in service is unavailable.';
+        const hero=root.querySelector('.academy-hero-copy');if(hero)hero.appendChild(note);
+      }
+    }
   }
   window.GBAcademyPortal={
     startHome:startHome,

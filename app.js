@@ -293,7 +293,7 @@ async function bulkDeleteQuestions(){
   if(!await appConfirm('Delete selected questions?',`${ids.length} question${ids.length===1?'':'s'} will be permanently removed from the Question Bank.`,'Delete selected'))return;
   try{const r=await api('question-bulk-delete',{method:'POST',body:{ids}});state.selectedQuestionIds.clear();await refreshAdmin(`${r.removed||0} question${Number(r.removed)===1?'':'s'} deleted`);}catch(e){toast(e.message)}
 }
-const api=async(action,{method='GET',query={},body,timeoutMs=0}={})=>{
+const api=async(action,{method='GET',query={},body,timeoutMs=0,feedback='auto'}={})=>{
   const u=new URL(API,location.origin);u.searchParams.set('action',action);Object.entries(query||{}).forEach(([k,v])=>u.searchParams.set(k,v));
   const h={'content-type':'application/json','accept':'application/json'};if(auth.token)h.authorization=`Bearer ${auth.token}`;if(studentAuth.token)h['x-student-session']=studentAuth.token;const activationActions=['resource-access-status','result-access','public-library','public-quiz','feedback-submit','question-media','attempt-study-feedback','attempt-study-ai','attempt-start','attempt','leaderboard','public-pool','pool-session-start','pool-study-answer'];const activationCodes=activationActions.includes(action)?getStoredResourceActivationCodes():[];if(activationCodes.length)h['x-gb-activation-codes']=JSON.stringify(activationCodes);if(['result-access','public-library','public-quiz','attempt-start','attempt','question-media','leaderboard','public-pool','pool-session-start','pool-study-answer','pool-study-ai','pool-study-position','pool-study-reset','pool-practice-submit','challenge-submit','biltz-public','biltz-register','biltz-leaderboard','boost-public','boost-register','boost-start','boost-submit'].includes(action))h['x-device-id']=getDeviceId();
   const safeToRetry=['GET','HEAD'].includes(String(method).toUpperCase()) || action==='attempt';
@@ -304,7 +304,7 @@ const api=async(action,{method='GET',query={},body,timeoutMs=0}={})=>{
     const controller=timeoutMs>0?new AbortController():null;
     const timer=controller?setTimeout(()=>controller.abort(),timeoutMs):null;
     try{
-      r=await fetch(u,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body),...(controller?{signal:controller.signal}:{})});
+      r=await fetch(u,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body),...(controller?{signal:controller.signal}:{}),...(feedback!=='auto'?{gbFeedback:feedback}:{})});
       text=await r.text();
     }catch(error){
       lastError=error;
@@ -626,8 +626,21 @@ async function studentAccountPasswordResetConfirm(){
   }
 }
 async function loadStudentAccountDashboard(){
-  try{const data=await api('student-dashboard');state.studentAccountData=data;state.studentAccount=data.student;try{const catalogue=await api('portal-public');state.portalConfig=portalNormalizeConfig(catalogue.config||PORTAL_DEFAULT_CONFIG);state.portalQuizzes=catalogue.quizzes||[];state.portalLoaded=true;}catch{state.portalConfig=portalClone(PORTAL_DEFAULT_CONFIG);state.portalQuizzes=[];}try{const academyCatalogue=await api('academy-public');state.academyPublicCourses=academyCatalogue.courses||[];}catch{state.academyPublicCourses=[];}try{state.studentAcademyData=await api('student-academy');state.studentAcademyError='';}catch(academyError){state.studentAcademyData={courses:[]};state.studentAcademyError=academyError.message||'Academy information is temporarily unavailable.';}try{state.studentEngagementData=await api('student-engagement');}catch(engagementError){state.studentEngagementData={announcements:[],certificates:[],subscriptions:[],threads:[]};}state.studentPortalPage='dashboard';render();if(state.studentEnrolAfterLogin){const pending=state.studentEnrolAfterLogin;state.studentEnrolAfterLogin='';setTimeout(()=>portalCourseStartEnrol(pending),0);}}
-  catch(error){studentAuth.token='';storage.remove('gb_student_token');state.studentAccount=null;state.studentAccountData=null;state.studentAcademyData=null;state.studentPortalError=error.message||'Please sign in again.';state.studentPortalPage='login';render();}
+  try{
+    const data=await api('student-dashboard');
+    state.studentAccountData=data;state.studentAccount=data.student;
+    // These four requests are part of the initial dashboard hydration, not
+    // separate user actions. Keep one continuous entry loader while they
+    // finish, rather than flashing a new indicator for each background read.
+    try{const catalogue=await api('portal-public',{feedback:'full'});state.portalConfig=portalNormalizeConfig(catalogue.config||PORTAL_DEFAULT_CONFIG);state.portalQuizzes=catalogue.quizzes||[];state.portalLoaded=true;}catch{state.portalConfig=portalClone(PORTAL_DEFAULT_CONFIG);state.portalQuizzes=[];}
+    try{const academyCatalogue=await api('academy-public',{feedback:'full'});state.academyPublicCourses=academyCatalogue.courses||[];}catch{state.academyPublicCourses=[];}
+    try{state.studentAcademyData=await api('student-academy',{feedback:'full'});state.studentAcademyError='';}catch(academyError){state.studentAcademyData={courses:[]};state.studentAcademyError=academyError.message||'Academy information is temporarily unavailable.';}
+    try{state.studentEngagementData=await api('student-engagement',{feedback:'full'});}catch(engagementError){state.studentEngagementData={announcements:[],certificates:[],subscriptions:[],threads:[]};}
+    state.studentPortalPage='dashboard';render();
+    if(state.studentEnrolAfterLogin){const pending=state.studentEnrolAfterLogin;state.studentEnrolAfterLogin='';setTimeout(()=>portalCourseStartEnrol(pending),0);}
+  }catch(error){
+    studentAuth.token='';storage.remove('gb_student_token');state.studentAccount=null;state.studentAccountData=null;state.studentAcademyData=null;state.studentPortalError=error.message||'Please sign in again.';state.studentPortalPage='login';render();
+  }
 }
 async function studentAccountLogout(){
   try{window.google?.accounts?.id?.disableAutoSelect?.();}catch{}

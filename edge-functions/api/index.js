@@ -2478,8 +2478,13 @@ async function handler(context) {
       const submissionMap = new Map((submissions||[]).map(row=>[String(row.assignment_id),row]));
       const resourceRows = programmeResourceRows||[];
       const poolResourceIds=[...new Set(resourceRows.filter(r=>r.resource_type==='question_pool').map(r=>String(r.resource_id)).filter(isUuid))];
-      const poolRows=poolResourceIds.length ? await sb(context,'question_pools',{query:`select=id,slug,name,description,access_mode&id=in.(${poolResourceIds.map(enc).join(',')})`}) : [];
+      const assessmentResourceIds=[...new Set(resourceRows.filter(r=>r.resource_type==='assessment').map(r=>String(r.resource_id)).filter(isUuid))];
+      const [poolRows,resourceQuizRows]=await Promise.all([
+        poolResourceIds.length?sb(context,'question_pools',{query:`select=id,slug,name,description,access_mode&id=in.(${poolResourceIds.map(enc).join(',')})`}):Promise.resolve([]),
+        assessmentResourceIds.length?sb(context,'quizzes',{query:`select=id,slug,title,description,duration,status&id=in.(${assessmentResourceIds.map(enc).join(',')})&status=eq.published`}):Promise.resolve([])
+      ]);
       const poolMap=new Map((poolRows||[]).map(pool=>[String(pool.id),pool]));
+      const resourceQuizMap=new Map((resourceQuizRows||[]).map(quiz=>[String(quiz.id),quiz]));
 
       const result = visibleCourses.map(course => {
         const programmeId=String(course.portal_programme_id||'');
@@ -2500,8 +2505,9 @@ async function handler(context) {
         const courseAssignments=(assignments||[]).filter(a=>String(a.course_id)===String(course.id)).map(a=>({...a,submission:submissionMap.get(String(a.id))||null}));
         const subjectResources=resourceRows.filter(r=>String(r.programme_id)===programmeId&&(!r.subject_course_id||String(r.subject_course_id)===String(course.id))).map(r=>({
           ...r,
-          questionPool:r.resource_type==='question_pool'?poolMap.get(String(r.resource_id))||null:null
-        }));
+          questionPool:r.resource_type==='question_pool'?poolMap.get(String(r.resource_id))||null:null,
+          assessment:r.resource_type==='assessment'?resourceQuizMap.get(String(r.resource_id))||null:null
+        })).filter(r=>r.resource_type!=='assessment'||r.assessment);
         const totalLessons=modules.reduce((n,m)=>n+m.lessons.length,0);
         const completedLessons=modules.reduce((n,m)=>n+m.lessons.filter(l=>l.progress?.status==='completed').length,0);
         const totalTopics=modules.length;

@@ -524,6 +524,24 @@ async function studentHasEntitlement(context, studentId, resourceType, resourceI
   return ids.includes(String(resourceId));
 }
 
+// A resource linked to a private programme is never made public merely because
+// it also has a public-programme link. At least one linked private programme must
+// have an active subscription. Public programme access applies only when there
+// are no published private-programme links for that resource.
+function programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, activeProgrammeIds) {
+  const linkedIds = new Set((linkedProgrammeIds || []).map(String));
+  const activeIds = new Set((activeProgrammeIds || []).map(String));
+  const linked = (programmeRows || []).filter(programme =>
+    programme && programme.status === 'published' && linkedIds.has(String(programme.id))
+  );
+  if (!linked.length) return false;
+  const privateLinks = linked.filter(programme => programme.access_mode === 'private');
+  if (privateLinks.length) {
+    return privateLinks.some(programme => activeIds.has(String(programme.id)));
+  }
+  return linked.some(programme => programme.access_mode === 'public');
+}
+
 async function programmeResourceGate(context, request, resourceType, resourceId) {
   const links = await sb(context, 'gb_academy_programme_resources', {
     query: `select=programme_id&resource_type=eq.${enc(resourceType)}&resource_id=eq.${enc(resourceId)}`
@@ -543,11 +561,7 @@ async function programmeResourceGate(context, request, resourceType, resourceId)
   const activeProgrammeIds = student
     ? await studentEntitledResourceIds(context, student.id, 'programme')
     : [];
-  const hasPublicProgramme = programmes.some(programme => programme.access_mode === 'public');
-  const hasActivePrivateProgramme = programmes.some(programme =>
-    programme.access_mode === 'private' && activeProgrammeIds.includes(String(programme.id))
-  );
-  if (hasPublicProgramme || hasActivePrivateProgramme) {
+  if (programmeResourceAccessAllowed(programmeIds, programmes, activeProgrammeIds)) {
     return { linked: true, ok: true, student, programmes };
   }
   return {
@@ -2144,9 +2158,8 @@ async function handler(context) {
         sbAll(context,'gb_academy_programmes','select=id,status,access_mode',100,10000),
         studentEntitledResourceIds(context,student.id,'programme')
       ]);
-      const accessibleProgrammeIds=new Set((programmeRows||[]).filter(p=>
-        p.status==='published'&&(p.access_mode==='public'||(p.access_mode==='private'&&entitledProgrammeIds.includes(String(p.id))))
-      ).map(p=>String(p.id)));
+      const activeProgrammeIdSet=new Set((entitledProgrammeIds||[]).map(String));
+      const programmeRowsById=new Map((programmeRows||[]).map(programme=>[String(programme.id),programme]));
       const poolLinksById=new Map();
       for(const link of poolLinks||[]){
         const id=String(link.resource_id);
@@ -2155,7 +2168,7 @@ async function handler(context) {
       }
       const visiblePools=(pools||[]).filter(pool=>{
         const linked=poolLinksById.get(String(pool.id))||[];
-        return !linked.length||linked.some(programmeId=>accessibleProgrammeIds.has(programmeId));
+        return !linked.length||programmeResourceAccessAllowed(linked,programmeRows,activeProgrammeIdSet);
       });
       const poolIds=visiblePools.map(pool=>String(pool.id));
       const poolTopics=poolIds.length
@@ -2186,7 +2199,7 @@ async function handler(context) {
       const visibleLibraryQuizIds=new Set(libraryQuizIds.filter(id=>{
         if(!publishedLibraryQuizIds.has(id))return false;
         const linked=linksByQuiz.get(id)||[];
-        return !linked.length||linked.some(programmeId=>accessibleProgrammeIds.has(programmeId));
+        return !linked.length||programmeResourceAccessAllowed(linked,programmeRows,activeProgrammeIdSet);
       }));
       const libraryCounts=new Map();
       for(const item of libraryItems||[]){
@@ -3669,9 +3682,7 @@ async function handler(context) {
         sbAll(context,'gb_academy_programme_resources','select=programme_id,resource_id&resource_type=eq.assessment',800,50000)
       ]);
       const programmeAccess = new Map((programmeRows||[]).map(p=>[String(p.id),p]));
-      const accessibleProgrammeIds = new Set((programmeRows||[]).filter(p =>
-        p.status==='published' && (p.access_mode==='public' || (p.access_mode==='private' && programmeIds.includes(String(p.id))))
-      ).map(p=>String(p.id)));
+      const activeProgrammeIdSet = new Set((programmeIds||[]).map(String));
       const programmesByQuiz = new Map();
       for (const link of programmeQuizResources||[]) {
         const quizId=String(link.resource_id), programmeId=String(link.programme_id);
@@ -3680,14 +3691,19 @@ async function handler(context) {
       }
       const accessibleProgrammeQuizIds = new Set();
       const excludedPrivateProgrammeQuizIds = new Set();
+      const privateProgrammeQuizIds = new Set();
       for (const [quizId, linkedProgrammeIds] of programmesByQuiz.entries()) {
-        const hasAccessible = linkedProgrammeIds.some(id=>accessibleProgrammeIds.has(id));
-        const hasBlockedProgramme = linkedProgrammeIds.some(id=>!accessibleProgrammeIds.has(id));
-        if(hasAccessible)accessibleProgrammeQuizIds.add(quizId);
-        else if(hasBlockedProgramme)excludedPrivateProgrammeQuizIds.add(quizId);
+        const linkedRows = linkedProgrammeIds.map(id=>programmeAccess.get(String(id))).filter(Boolean);
+        const hasPrivateLink = linkedRows.some(programme=>programme.access_mode==='private');
+        if(hasPrivateLink)privateProgrammeQuizIds.add(quizId);
+        const allowed = programmeResourceAccessAllowed(linkedProgrammeIds,programmeRows,activeProgrammeIdSet);
+        if(allowed)accessibleProgrammeQuizIds.add(quizId);
+        else excludedPrivateProgrammeQuizIds.add(quizId);
       }
+      // Private-programme CBTs are removed from the general public catalogue.
+      // An entitled student receives them separately through programme access.
       const generalPublicQuizIds = (publishedPublicQuizzes||[]).map(q=>String(q.id))
-        .filter(id=>!excludedPrivateProgrammeQuizIds.has(id));
+        .filter(id=>!privateProgrammeQuizIds.has(id));
       const allQuizIds = [...new Set([
         ...assignedQuizIds,
         ...(loginRules || []).map(a => String(a.quiz_id)),

@@ -48,5 +48,11 @@ assert.match(typography, /body\{font-size:14px/);
 assert.match(html, /global-feedback-v63\.js\?v=64\.2\.0/);
 assert.match(html, /brand-and-loading-v63\.css\?v=64\.2\.0/);
 assert.match(html, /unified-typography\.css\?v=64\.2\.0/);
+const portalHomeFallback = app.slice(app.indexOf('function portalHome()'), app.indexOf('function portalPage()'));
+assert.match(portalHomeFallback, /The academy homepage could not be opened/);
+assert.match(portalHomeFallback, /startup-retry/);
+assert.doesNotMatch(portalHomeFallback, /gb63-loader-progress/);
+assert.match(html, /public-home-v60\.js\?v=64\.2\.0/);
+
 
 console.log('Student-facing error regression checks passed.');

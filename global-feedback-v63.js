@@ -74,15 +74,41 @@
     var n=Math.max(12,Math.min(28,Number(size)||18));
     return '<svg class="gb62-svg-icon" xmlns="http://www.w3.org/2000/svg" width="'+n+'" height="'+n+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+path+'</svg>';
   }
+  var iconSelectors='.ic,[class*="icon"],[class*="Icon"],[aria-hidden="true"],.gb61-nav-icon,.gb61-stat-icon,.gb61-quick-icon,.gb-choice-icon,.gb-subject-symbol,.gb-student-assessment-icon,.gb-student-resource-icon,.gb-student-group-icon,.gb-card-logo,.gb-account-emblem,.gb60-entry-icon,.gb61-course-placeholder,.gb61-chart-empty>span,.gb61-sidebar-motto>span,.gb-academy-empty-workspace>span,.gb-programme-image>span,.gb-portal-empty>span,.gb63-admin-tab-icon';
+  var prefixSelectors='.gb55-card-title h3,.gb55-student-card h3,.gb-academy-empty-workspace h2,.gb60-entry-actions strong';
+  function normalizeIconNode(node){
+    if(!node||node.querySelector('svg'))return;
+    var key=(node.textContent||'').trim().replace(/[\\uFE0E\\uFE0F]/g,'');
+    var svg=icon(key,18);
+    if(svg){node.innerHTML=svg;node.classList.add('gb62-icon-ready');}
+  }
+  function normalizePrefixNode(node){
+    if(!node||node.querySelector('.gb63-icon-prefix'))return;
+    var first=node.firstChild;
+    if(!first||first.nodeType!==3)return;
+    var value=first.nodeValue||'',trimmed=value.replace(/^\\s+/,'');
+    var candidates=Object.keys(glyphs).sort(function(a,b){return b.length-a.length;});
+    for(var i=0;i<candidates.length;i++){
+      var glyph=candidates[i];
+      if(trimmed.indexOf(glyph)!==0)continue;
+      var svg=icon(glyph,16);
+      if(!svg)continue;
+      var wrapper=document.createElement('span');
+      wrapper.className='gb63-icon-prefix';
+      wrapper.setAttribute('aria-hidden','true');
+      wrapper.innerHTML=svg;
+      var leading=value.slice(0,value.indexOf(trimmed));
+      node.insertBefore(wrapper,first);
+      first.nodeValue=leading+trimmed.slice(glyph.length).replace(/^\\s+/,' ');
+      return;
+    }
+  }
   function normalizeIcons(root){
     if(!root||!root.querySelectorAll)return;
-    var selectors='.ic,[class*="icon"],[class*="Icon"],[aria-hidden="true"],.gb61-nav-icon,.gb61-stat-icon,.gb61-quick-icon,.gb-choice-icon,.gb-subject-symbol,.gb-student-assessment-icon,.gb-student-resource-icon,.gb-student-group-icon,.gb-card-logo,.gb-account-emblem,.gb60-entry-icon,.gb61-course-placeholder,.gb61-chart-empty>span,.gb61-sidebar-motto>span';
-    root.querySelectorAll(selectors).forEach(function(node){
-      if(node.querySelector('svg'))return;
-      var key=(node.textContent||'').trim().replace(/[\\uFE0E\\uFE0F]/g,'');
-      var svg=icon(key,18);
-      if(svg){node.innerHTML=svg;node.classList.add('gb62-icon-ready');}
-    });
+    if(root.matches&&root.matches(iconSelectors))normalizeIconNode(root);
+    if(root.matches&&root.matches(prefixSelectors))normalizePrefixNode(root);
+    root.querySelectorAll(iconSelectors).forEach(normalizeIconNode);
+    root.querySelectorAll(prefixSelectors).forEach(normalizePrefixNode);
   }
 
   window.gb62Icon=icon;

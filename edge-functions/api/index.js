@@ -4417,10 +4417,15 @@ async function handler(context) {
         }
         const biltzGate = await validateBiltzQuizAccess(context, { quizId: quiz.id, deviceId });
         if (!biltzGate.ok) return bad(biltzGate.message, biltzGate.status);
-        if (quiz.access_mode === 'private' && !(await isResourceActivationCodeValid(context,'quiz',quiz.id,request))) return privateQuizDenied(quiz,await getAdministratorWhatsAppNumber(context));
-        const restrictedLibrary = await privateLibraryForQuiz(context,quiz.id,request);
-        if (restrictedLibrary) return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
-        const paywall=await (await isPaidQuizAuthorized(context,quiz,request) ? null : privateQuizDenied(quiz, await getAdministratorWhatsAppNumber(context)));if(paywall)return paywall;
+        // Account-owned results are retained for the learner who completed the
+        // assessment. A later expiry of a private-library code or paid plan must
+        // not revoke the student's personal released result.
+        if (!tokenAttempt?.student_id) {
+          if (quiz.access_mode === 'private' && !(await isResourceActivationCodeValid(context,'quiz',quiz.id,request))) return privateQuizDenied(quiz,await getAdministratorWhatsAppNumber(context));
+          const restrictedLibrary = await privateLibraryForQuiz(context,quiz.id,request);
+          if (restrictedLibrary) return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
+          const paywall=await (await isPaidQuizAuthorized(context,quiz,request) ? null : privateQuizDenied(quiz, await getAdministratorWhatsAppNumber(context)));if(paywall)return paywall;
+        }
         if (!quiz.result_released) return bad('Results have not been released yet.', 403);
       } else {
         const challenge = linkedBiltzChallenge;

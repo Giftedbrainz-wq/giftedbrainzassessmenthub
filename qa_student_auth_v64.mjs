@@ -15,7 +15,7 @@ assert.doesNotMatch(auth, /six-digit verification|enter the six-digit code|verif
 assert.match(app, /api\('student-register'/);
 assert.doesNotMatch(app, /studentAccountVerifyEmailSubmit|studentAccountResendEmailCode|gbStudentVerificationCode/);
 const start = api.indexOf("if (action === 'student-register'");
-const end = api.indexOf("// Student sign-in and student-facing account dashboard.", start);
+const end = api.indexOf("// Retired verification-code actions remain disabled", start);
 assert.ok(start >= 0 && end > start);
 const signup = api.slice(start, end);
 assert.match(signup, /deriveStudentPassword\(context, password\)/);

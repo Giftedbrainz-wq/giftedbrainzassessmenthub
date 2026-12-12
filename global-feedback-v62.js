@@ -58,10 +58,10 @@
   }
   function normalizeIcons(root){
     if(!root||!root.querySelectorAll)return;
-    var selectors='.ic,.gb61-nav-icon,.gb61-stat-icon,.gb61-quick-icon,.gb-choice-icon,.gb-subject-symbol,.gb-student-assessment-icon,.gb-student-resource-icon,.gb-student-group-icon,.gb-card-logo,.gb-account-emblem,.gb60-entry-icon,.gb61-course-placeholder,.gb61-chart-empty>span,.gb61-sidebar-motto>span';
+    var selectors='.ic,[class*="icon"],[class*="Icon"],[aria-hidden="true"],.gb61-nav-icon,.gb61-stat-icon,.gb61-quick-icon,.gb-choice-icon,.gb-subject-symbol,.gb-student-assessment-icon,.gb-student-resource-icon,.gb-student-group-icon,.gb-card-logo,.gb-account-emblem,.gb60-entry-icon,.gb61-course-placeholder,.gb61-chart-empty>span,.gb61-sidebar-motto>span';
     root.querySelectorAll(selectors).forEach(function(node){
       if(node.querySelector('svg'))return;
-      var key=(node.textContent||'').trim();
+      var key=(node.textContent||'').trim().replace(/[\\uFE0E\\uFE0F]/g,'');
       var svg=icon(key,18);
       if(svg){node.innerHTML=svg;node.classList.add('gb62-icon-ready');}
     });
@@ -229,7 +229,7 @@
       observer=new MutationObserver(function(records){
         records.forEach(function(record){
           record.addedNodes&&record.addedNodes.forEach(function(node){
-            if(node.nodeType===1){if(node.matches&&node.matches('.ic,.gb61-nav-icon,.gb61-stat-icon,.gb61-quick-icon,.gb-choice-icon,.gb-subject-symbol,.gb-student-assessment-icon,.gb-student-resource-icon,.gb-student-group-icon,.gb-card-logo,.gb-account-emblem,.gb60-entry-icon,.gb61-course-placeholder,.gb61-chart-empty>span,.gb61-sidebar-motto>span'))normalizeIcons(node.parentNode||root);else normalizeIcons(node);}
+            if(node.nodeType===1){if(node.matches&&node.matches('.ic,[class*="icon"],[class*="Icon"],[aria-hidden="true"],.gb61-nav-icon,.gb61-stat-icon,.gb61-quick-icon,.gb-choice-icon,.gb-subject-symbol,.gb-student-assessment-icon,.gb-student-resource-icon,.gb-student-group-icon,.gb-card-logo,.gb-account-emblem,.gb60-entry-icon,.gb61-course-placeholder,.gb61-chart-empty>span,.gb61-sidebar-motto>span'))normalizeIcons(node.parentNode||root);else normalizeIcons(node);}
           });
         });
       });

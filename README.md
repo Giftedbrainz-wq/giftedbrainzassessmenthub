@@ -18,7 +18,7 @@ The mainline contains the upgraded public homepage, central loading experience, 
 
 ## Loading and failure handling
 
-Page-level loading is handled by the central Gifted Brainz loading screen. If critical files fail to load or startup does not complete, students see a simple retry action and are asked to contact the administrator. The student interface never asks learners to inspect EdgeOne or technical settings.
+Page-level loading is reserved for true entry and critical transitions, including application/admin entry, student sign-in and dashboard entry, and examination start or submission. Section changes use a compact indicator only for selected data-loading routes. User-triggered actions use a spinner on the initiating control. Background prefetches and silent refreshes do not display loading UI. Loading text stays brief and static rather than cycling through descriptions of every internal request. If critical files fail to load or startup does not complete, students see a simple retry action and are asked to contact the administrator. The student interface never asks learners to inspect EdgeOne or technical settings.
 
 ## Deployment requirements
 

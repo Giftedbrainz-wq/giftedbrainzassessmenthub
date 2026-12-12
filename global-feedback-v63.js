@@ -59,13 +59,22 @@
     diamond:'<path d="m12 3 9 9-9 9-9-9 9-9Z"/>',
     monitor:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
     certificate:'<circle cx="12" cy="9" r="6"/><path d="m8 14-1 8 5-3 5 3-1-8"/><path d="m9.5 9 1.7 1.7L15 7"/>',
+    play:'<path d="m8 5 12 7-12 7V5Z"/>',
+    download:'<path d="M12 4v12m-5-5 5 5 5-5"/><path d="M4 20h16"/>',
+    refresh:'<path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3"/>',
+    hourglass:'<path d="M6 2h12M6 22h12M7 2v4a5 5 0 0 0 5 5 5 5 0 0 1 5 5v4M17 2v4a5 5 0 0 1-5 5 5 5 0 0 0-5 5v4"/>',
+    copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+    'arrow-left':'<path d="M19 12H5m6 6-6-6 6-6"/>',
+    'arrow-down':'<path d="M12 4v16m-6-6 6 6 6-6"/>',
+    circle:'<circle cx="12" cy="12" r="8"/>',
+    lightbulb:'<path d="M9 18h6M10 22h4M8.5 14.5A7 7 0 1 1 15.5 14.5c-.8.6-1.3 1.3-1.5 2.5h-4c-.2-1.2-.7-1.9-1.5-2.5Z"/><path d="M12 3v2M4.9 5.9l1.4 1.4M19.1 5.9l-1.4 1.4"/>,
   };
   var glyphs={
     '🏠':'house','📊':'chart','🌐':'globe','🎓':'graduation','👥':'users','📣':'megaphone','📈':'trend',
     '📝':'clipboard','📚':'book','✍':'pen','✦':'sparkles','🏆':'trophy','💬':'message','🗂️':'library',
     '🧠':'brain','⚙️':'settings','▦':'grid','▤':'clipboard','▧':'library','⊞':'grid','◷':'clock',
     '⌂':'house','◎':'user','✉':'mail','🗓':'calendar','👤':'user','✓':'check','▥':'chart','📅':'calendar','🔔':'bell','📄':'file','🔒':'shield',
-    '🧩':'puzzle','▣':'grid','🏅':'medal','✅':'check','🔍':'search','📤':'upload','🧮':'calculator','❓':'circle-help','➕':'plus','🗑':'trash','⚠':'alert','🔐':'lock-keyhole','🔒':'lock-keyhole','🔗':'link','★':'star','☆':'star','🤖':'bot','🎯':'target','👑':'crown','👁':'eye','🖼':'image','🏁':'flag','✗':'x','💳':'credit-card','✏':'pen','✎':'pen','📖':'book-open','📕':'book','📘':'book','🗂':'library','⚙':'settings','✧':'sparkles','➤':'arrow-right','🏡':'house','◫':'monitor','♙':'user','₦':'naira','◇':'diamond','▨':'file','▥':'chart'
+    '🧩':'puzzle','▣':'grid','🏅':'medal','✅':'check','🔍':'search','📤':'upload','🧮':'calculator','❓':'circle-help','➕':'plus','🗑':'trash','⚠':'alert','🔐':'lock-keyhole','🔒':'lock-keyhole','🔗':'link','★':'star','☆':'star','🤖':'bot','🎯':'target','👑':'crown','👁':'eye','🖼':'image','🏁':'flag','✗':'x','💳':'credit-card','✏':'pen','✎':'pen','📖':'book-open','📕':'book','📘':'book','🗂':'library','⚙':'settings','✧':'sparkles','➤':'arrow-right','🏡':'house','◫':'monitor','♙':'user','₦':'naira','◇':'diamond','▨':'file','▥':'chart','⏳':'hourglass','⌛':'hourglass','⏱':'clock','▶':'play','↧':'download','↻':'refresh','⧉':'copy','↩':'arrow-left','→':'arrow-right','←':'arrow-left','＋':'plus','○':'circle','💡':'lightbulb'
   };
   function icon(name,size){
     var key=glyphs[String(name||'')]||String(name||'');
@@ -74,8 +83,8 @@
     var n=Math.max(12,Math.min(28,Number(size)||18));
     return '<svg class="gb62-svg-icon" xmlns="http://www.w3.org/2000/svg" width="'+n+'" height="'+n+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+path+'</svg>';
   }
-  var iconSelectors='.ic,[class*="icon"],[class*="Icon"],[aria-hidden="true"],.gb61-nav-icon,.gb61-stat-icon,.gb61-quick-icon,.gb-choice-icon,.gb-subject-symbol,.gb-student-assessment-icon,.gb-student-resource-icon,.gb-student-group-icon,.gb-card-logo,.gb-account-emblem,.gb60-entry-icon,.gb61-course-placeholder,.gb61-chart-empty>span,.gb61-sidebar-motto>span,.gb-academy-empty-workspace>span,.gb-programme-image>span,.gb-portal-empty>span,.gb63-admin-tab-icon';
-  var prefixSelectors='.gb55-card-title h3,.gb55-student-card h3,.gb-academy-empty-workspace h2,.gb60-entry-actions strong';
+  var iconSelectors='.ic,[class*="icon"],[class*="Icon"],[aria-hidden="true"],.gb61-nav-icon,.gb61-stat-icon,.gb61-quick-icon,.gb-choice-icon,.gb-subject-symbol,.gb-student-assessment-icon,.gb-student-resource-icon,.gb-student-group-icon,.gb-card-logo,.gb-account-emblem,.gb60-entry-icon,.gb61-course-placeholder,.gb61-chart-empty>span,.gb61-sidebar-motto>span,.gb-academy-empty-workspace>span,.gb-programme-image>span,.gb-portal-empty>span,.gb63-admin-tab-icon,.gb-academy-row-icon,.gb-student-course-cover,.gb-student-resource-access';
+  var prefixSelectors='button,h1,h2,h3,h4,summary,.empty,.tag,.gb55-card-title h3,.gb55-student-card h3,.gb-academy-empty-workspace h2,.gb60-entry-actions strong,.gb-student-resource-access';
   function normalizeIconNode(node){
     if(!node||node.querySelector('svg'))return;
     var key=(node.textContent||'').trim().replace(/[\\uFE0E\\uFE0F]/g,'');

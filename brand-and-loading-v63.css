@@ -182,3 +182,9 @@ html[data-gb-theme="dark"] .gb63-auth-secondary{background:#fff!important;color:
 
 /* Mainline startup-failure action. */
 .startup-retry{margin-top:12px;min-height:42px;padding:0 20px;border:0;border-radius:10px;background:#0b2d5c;color:#fff;font:800 13px "Plus Jakarta Sans",Arial,sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(11,45,92,.14)}.startup-retry:hover{background:#164f91}.startup-retry:focus-visible{outline:3px solid #d8a52b;outline-offset:3px}
+
+/* Email-verification code field. */
+.gb63-verification-code{
+  text-align:center;font-size:22px!important;font-weight:850!important;
+  letter-spacing:.42em;padding-left:.42em!important;font-variant-numeric:tabular-nums;
+}

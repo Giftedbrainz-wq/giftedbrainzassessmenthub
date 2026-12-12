@@ -14,13 +14,13 @@
 .gb63-loader-overlay.is-visible{opacity:1;visibility:visible;pointer-events:auto}
 .gb63-loader-screen{position:relative;opacity:1;visibility:visible;pointer-events:auto}
 .gb63-loader-card{
-  width:min(600px,100%);min-height:360px;padding:43px 42px 35px;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;
-  border:1px solid #e1eaf4;border-radius:22px;background:#fff;
-  box-shadow:0 22px 75px rgba(12,48,87,.09);text-align:center;
+  width:min(460px,100%);min-height:0;padding:29px 30px 25px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  border:1px solid #e1eaf4;border-radius:18px;background:#fff;
+  box-shadow:0 16px 48px rgba(12,48,87,.08);text-align:center;
 }
 .gb63-loader-emblem{
-  position:relative;width:91px;height:91px;margin:0 auto 2px;
+  position:relative;width:72px;height:72px;margin:0 auto 2px;
   display:grid;place-items:center;border-radius:50%;
   background:linear-gradient(145deg,#f8fbff,#eaf2fa);
 }
@@ -32,20 +32,20 @@
 .gb63-loader-emblem:after{
   content:"";position:absolute;inset:4px;border:1px solid #dbe7f3;border-radius:50%;
 }
-.gb63-loader-emblem img{position:relative;z-index:1;width:57px;height:57px;object-fit:contain}
+.gb63-loader-emblem img{position:relative;z-index:1;width:45px;height:45px;object-fit:contain}
 .gb63-loader-brand{
   margin-top:3px;color:#a27b2b;font-size:9px;font-weight:900;letter-spacing:.2em;
 }
 .gb63-loader-title{
   max-width:100%;margin:2px 0 0;color:#0b2d5c;
-  font-size:clamp(21px,3vw,28px);font-weight:850;line-height:1.2;letter-spacing:-.035em;
+  font-size:clamp(18px,2.2vw,22px);font-weight:800;line-height:1.25;letter-spacing:-.03em;
 }
 .gb63-loader-subtitle{
-  max-width:430px;min-height:18px;margin:0;color:#74879c;
-  font-size:10px;line-height:1.65;
+  max-width:390px;min-height:16px;margin:0;color:#74879c;
+  font-size:9px;line-height:1.6;
 }
 .gb63-loader-progress{
-  position:relative;width:min(390px,100%);height:5px;margin:11px 0 2px;
+  position:relative;width:min(300px,100%);height:4px;margin:8px 0 1px;
   overflow:hidden;border-radius:99px;background:#e8eef5;
 }
 .gb63-loader-progress i{
@@ -60,6 +60,22 @@
   display:inline-block;vertical-align:middle;flex:none;width:14px;height:14px;margin-left:9px;
   border:2px solid currentColor;border-right-color:transparent;border-radius:50%;
   opacity:.82;animation:gb63-inline-spin .72s linear infinite;
+}
+/* Non-blocking feedback for navigation and background requests without a button. */
+.gb63-compact-indicator{
+  position:fixed;z-index:49000;top:12px;right:16px;
+  display:flex;align-items:center;gap:8px;max-width:min(340px,calc(100vw - 24px));
+  padding:8px 12px;border:1px solid rgba(255,255,255,.16);border-radius:999px;
+  background:#0b2d5c;color:#fff;box-shadow:0 8px 24px rgba(11,45,92,.18);
+  font:600 10px/1.25 "Plus Jakarta Sans",Arial,sans-serif;
+  opacity:0;visibility:hidden;transform:translateY(-5px);pointer-events:none;
+  transition:opacity .16s ease,transform .16s ease,visibility .16s;
+}
+.gb63-compact-indicator.is-visible{opacity:1;visibility:visible;transform:translateY(0)}
+.gb63-compact-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gb63-compact-spinner{
+  display:inline-block;flex:none;width:12px;height:12px;border:2px solid rgba(255,255,255,.45);
+  border-top-color:#fff;border-radius:50%;animation:gb63-inline-spin .72s linear infinite;
 }
 button[aria-busy="true"]{cursor:progress!important}
 @keyframes gb63-logo-orbit{to{transform:rotate(360deg)}}
@@ -151,14 +167,14 @@ html[data-gb-theme="dark"] .gb63-auth-secondary{background:#fff!important;color:
 .gb63-loading-reserved{display:none!important;}
 .gb62-operation-indicator,.gb62-boot-spinner{display:none!important}
 @media(max-width:560px){
-  .gb63-loader-card{min-height:320px;padding:31px 20px 26px;border-radius:16px}
-  .gb63-loader-emblem{width:78px;height:78px}
-  .gb63-loader-emblem img{width:49px;height:49px}
-  .gb63-loader-title{font-size:21px}
+  .gb63-loader-card{min-height:0;padding:24px 18px 20px;border-radius:16px}
+  .gb63-loader-emblem{width:64px;height:64px}
+  .gb63-loader-emblem img{width:40px;height:40px}
+  .gb63-loader-title{font-size:19px}
   .gb63-login-card{padding-left:20px;padding-right:20px}
 }
 @media(prefers-reduced-motion:reduce){
-  .gb63-loader-emblem:before,.gb63-loader-progress i,.gb63-inline-spinner{animation:none!important}
+  .gb63-loader-emblem:before,.gb63-loader-progress i,.gb63-inline-spinner,.gb63-compact-spinner{animation:none!important}
   .gb63-loader-progress i{left:0;width:100%;opacity:.55}
 }
 

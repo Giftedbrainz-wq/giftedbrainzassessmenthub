@@ -169,7 +169,7 @@
       await init();busy(true);
       if(mode==='reset'){
         const email=String(values.get('email')||'').trim().toLowerCase();
-        if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))throw new Error('Enter a valid email address.');
+        if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error('Enter a valid email address.');
         const r=await state.client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname+'?reset=1'});
         if(r.error)throw r.error;
         authView('signin','If that email address belongs to an account, a password-reset link has been sent.','success');return;
@@ -184,7 +184,7 @@
         authView('signin','Your password has been updated. Sign in with your new password.','success');return;
       }
       const email=String(values.get('email')||'').trim().toLowerCase(),password=String(values.get('password')||'');
-      if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))throw new Error('Enter a valid email address.');
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error('Enter a valid email address.');
       if(password.length<8)throw new Error('Your password must contain at least 8 characters.');
       if(mode==='signup'){
         const fullName=String(values.get('fullName')||'').trim();

@@ -1,4 +1,4 @@
-# Gifted Brainz Assessment Hub — v64.3.0
+# Gifted Brainz Assessment Hub — v64.4.0
 
 **Canonical branch: `main`.** EdgeOne should deploy `main` only. The v58-preview line has been consolidated into main; archived branches are not deployment targets.
 

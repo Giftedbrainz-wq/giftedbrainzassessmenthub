@@ -2559,7 +2559,50 @@ async function poolBackToTopics(){poolSavePosition(true);poolSavePracticeDraft()
 // list so they can pick another topic or mode.
 function poolExit(){poolBackToTopics();}
 
-const _qs2=new URLSearchParams(location.search);const dailyChallengeSlug=_qs2.get('challenge');const dailyResultId=_qs2.get('challengeResult');const dailyResultToken=_qs2.get('token');const boostSlug=_qs2.get('biltzQuiz')||_qs2.get('boost');const quizSlug=_qs2.get('quiz');const resultSlug=_qs2.get('result');const resultToken=_qs2.get('resultToken');const librarySlug=_qs2.get('library');const poolSlug=_qs2.get('pool');const launchSlug=_qs2.get('launch');const biltzSlug=_qs2.get('biltz');const verifyCode=_qs2.get('verify');if(!verifyCode&&!state.adminRequested&&!auth.token&&!studentAuth.token){render();}else if(verifyCode){loadCertificateVerification(verifyCode);}else if(_qs2.has('student')){openStudentAccount();}else if(dailyResultId){dailyLoadResult(dailyResultId,dailyResultToken||'');}else if(dailyChallengeSlug){dailyLoadChallenge(dailyChallengeSlug);}else if(boostSlug||biltzSlug){applyStudentTheme();app.innerHTML='<main class="student-landing"><section class="student-card"><img src="assets/icon.png" class="student-logo" alt="Gifted Brainz"><h1>This link is no longer available</h1><p class="sub">Please ask your administrator for a current Assessment Hub CBT or Study Mode link.</p></section></main>';}else if(launchSlug){loadStudent(launchSlug);}else if(quizSlug){loadStudent(quizSlug);}else if(resultToken){loadResultToken(resultToken);}else if(resultSlug){loadResult(resultSlug);}else if(librarySlug){loadLibrary(librarySlug);}else if(poolSlug){loadPool(poolSlug);}else{if(auth.token||state.adminRequested){render();if(auth.token)loadAdmin(true);else checkHealth();}else if(studentAuth.token){state.studentPortalPage='loading';render();loadStudentAccountDashboard();}else{state.studentPortalPage='';render();}}
+const _qs2=new URLSearchParams(location.search);
+const dailyChallengeSlug=_qs2.get('challenge');
+const dailyResultId=_qs2.get('challengeResult');
+const dailyResultToken=_qs2.get('token');
+const boostSlug=_qs2.get('biltzQuiz')||_qs2.get('boost');
+const quizSlug=_qs2.get('quiz');
+const resultSlug=_qs2.get('result');
+const resultToken=_qs2.get('resultToken');
+const librarySlug=_qs2.get('library');
+const poolSlug=_qs2.get('pool');
+const launchSlug=_qs2.get('launch');
+const biltzSlug=_qs2.get('biltz');
+const verifyCode=_qs2.get('verify');
+if(verifyCode){
+  loadCertificateVerification(verifyCode);
+}else if(_qs2.has('admin')){
+  render();
+  if(auth.token)loadAdmin(true);else checkHealth();
+}else if(_qs2.has('student')){
+  openStudentAccount();
+}else if(dailyResultId){
+  dailyLoadResult(dailyResultId,dailyResultToken||'');
+}else if(dailyChallengeSlug){
+  dailyLoadChallenge(dailyChallengeSlug);
+}else if(boostSlug||biltzSlug){
+  applyStudentTheme();
+  app.innerHTML='<main class="student-landing"><section class="student-card"><img src="assets/icon.png" class="student-logo" alt="Gifted Brainz"><h1>This link is no longer available</h1><p class="sub">Please ask your administrator for a current Assessment Hub CBT or Study Mode link.</p></section></main>';
+}else if(launchSlug){
+  loadStudent(launchSlug);
+}else if(quizSlug){
+  loadStudent(quizSlug);
+}else if(resultToken){
+  loadResultToken(resultToken);
+}else if(resultSlug){
+  loadResult(resultSlug);
+}else if(librarySlug){
+  loadLibrary(librarySlug);
+}else if(poolSlug){
+  loadPool(poolSlug);
+}else{
+  state.studentPortalPage='';
+  state.portalPreview=false;
+  render();
+}
 window.__gbBooted=true;
 
 

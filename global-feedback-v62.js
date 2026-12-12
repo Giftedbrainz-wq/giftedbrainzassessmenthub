@@ -108,6 +108,7 @@
       'admin-students':'Loading student records…',
       'student-dashboard':'Opening your student workspace…',
       'student-google-login':'Securing your student sign-in…',
+      'public-auth-config':'Preparing secure Google sign-in…',
       'student-logout':'Signing you out…',
       'portal-public':'Loading the assessment catalogue…',
       'academy-public':'Loading Academy programmes…',

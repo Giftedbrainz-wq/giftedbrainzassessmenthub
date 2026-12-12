@@ -1946,8 +1946,8 @@ async function handler(context) {
 
     if (action === 'student-learning-catalogue' && request.method === 'GET') {
       const [libraries, pools] = await Promise.all([
-        sbAll(context, 'cbt_libraries', 'select=id,slug,name,description,access_mode&access_mode=eq.public&order=name.asc', 200, 10000),
-        sbAll(context, 'question_pools', 'select=id,slug,name,description,access_mode&access_mode=eq.public&order=name.asc', 200, 10000)
+        sbAll(context, 'cbt_libraries', 'select=id,slug,name,description,access_mode&order=name.asc', 200, 10000),
+        sbAll(context, 'question_pools', 'select=id,slug,name,description,access_mode&order=name.asc', 200, 10000)
       ]);
       const libraryIds = (libraries || []).map(row => String(row.id));
       const poolIds = (pools || []).map(row => String(row.id));

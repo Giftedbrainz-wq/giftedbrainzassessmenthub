@@ -353,3 +353,6 @@
 .gb-student-results-pagination .gb-btn{min-height:34px;padding:7px 11px;font-size:10px}
 .gb-student-results-pagination .gb-btn:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:560px){.gb-student-results-pagination{align-items:stretch;flex-direction:column}.gb-student-results-pagination>div{justify-content:space-between}.gb-student-results-pagination .gb-btn{flex:1}}
+.gb-student-resource-access{display:inline-flex;align-items:center;align-self:flex-start;width:max-content;max-width:100%;margin:7px 0 2px;padding:5px 8px;border-radius:6px;font-size:8px;font-weight:900;letter-spacing:.045em}
+.gb-student-resource-access.public{background:#edf5f0;color:#38694f}
+.gb-student-resource-access.private{background:#fff5e4;color:#8a6421}

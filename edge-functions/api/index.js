@@ -2025,7 +2025,7 @@ async function handler(context) {
     // Learner-only APIs require a valid persisted student session. The UI gate is
     // backed by this server-side check so direct API calls cannot bypass sign-in.
     const learnerOnlyActions = new Set([
-      'public-quiz','public-library','public-pool','student-learning-catalogue','student-programme-question-bank','student-programme-question-bank-answer','attempt-start','attempt',
+      'public-quiz','public-library','public-pool','student-learning-catalogue','student-programme-question-bank','student-programme-question-bank-answer','student-programme-subscription-request','attempt-start','attempt',
       'attempt-ai-review','attempt-study-ai','attempt-study-feedback',
       'result-access','leaderboard',
       'pool-session-start','pool-study-ai','pool-study-answer','pool-study-position','pool-study-reset','pool-practice-submit',
@@ -2038,13 +2038,108 @@ async function handler(context) {
       if (!signedInStudent) return bad('Sign in to your Gifted Brainz account before accessing this resource.', 401);
     }
 
+    if (action === 'student-programme-subscription-request' && request.method === 'POST') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return bad('Sign in to your Gifted Brainz account before requesting programme access.', 401);
+      const programmeId = cleanText(body.programmeId).slice(0,100);
+      const reference = cleanText(body.reference).slice(0,160);
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,99}$/.test(programmeId)) return bad('Choose a valid Academy programme.');
+      const programmeRows = await sb(context, 'gb_academy_programmes', {
+        query: `select=id,name,status,access_mode,plan_id,price_kobo,currency,subscription_days&status=eq.published&id=eq.${enc(programmeId)}&limit=1`
+      });
+      const programme = programmeRows?.[0];
+      if (!programme) return bad('This Academy programme is not currently available.', 404);
+      if (programme.access_mode !== 'private') return bad('This programme is public and does not require a paid subscription.', 409);
+      if (!programme.plan_id || Number(programme.price_kobo) <= 0 || Number(programme.subscription_days) < 1) {
+        return bad('This programme is not yet configured for paid access. Contact the administrator.', 409);
+      }
+      const planRows = await sb(context, 'gb_plans', {
+        query: `select=id,name,amount_kobo,currency,duration_days,status&id=eq.${enc(programme.plan_id)}&status=eq.published&limit=1`
+      });
+      const plan = planRows?.[0];
+      if (!plan) return bad('The programme subscription is not currently available for payment.', 409);
+      if (Number(plan.amount_kobo) !== Number(programme.price_kobo) || Number(plan.duration_days) !== Number(programme.subscription_days)) {
+        return bad('The programme subscription terms need administrator review. Please contact the administrator.', 409);
+      }
+
+      const pendingRows = await sb(context, 'gb_subscriptions', {
+        query: `select=id,plan_id,plan_name,amount_kobo,status,starts_at,ends_at&student_id=eq.${enc(student.id)}&plan_id=eq.${enc(plan.id)}&status=eq.pending&order=created_at.desc&limit=1`
+      });
+      if (pendingRows?.[0]) {
+        const pending = pendingRows[0];
+        const paymentRows = await sb(context, 'gb_payments', {
+          query: `select=id,reference,status,amount_kobo&subscription_id=eq.${enc(pending.id)}&status=eq.pending&order=created_at.desc&limit=1`
+        });
+        const payment = paymentRows?.[0] || null;
+        if (payment && reference) {
+          await sb(context, 'gb_payments', {
+            method:'PATCH',query:`id=eq.${enc(payment.id)}`,
+            body:{reference,updated_at:new Date().toISOString()},
+            headers:{prefer:'return=minimal'}
+          });
+        }
+        return json({
+          ok:true,reused:true,
+          subscription:{id:pending.id,status:pending.status,startsAt:pending.starts_at,endsAt:pending.ends_at},
+          payment:payment?{id:payment.id,status:payment.status,reference:reference||payment.reference||''}:null,
+          message:'Your programme payment request is already awaiting administrator verification.'
+        });
+      }
+
+      const activeRows = await sb(context, 'gb_subscriptions', {
+        query: `select=id,ends_at&student_id=eq.${enc(student.id)}&plan_id=eq.${enc(plan.id)}&status=eq.active&ends_at=gt.${enc(new Date().toISOString())}&order=ends_at.desc&limit=1`
+      });
+      const now = Date.now();
+      const currentEnd = activeRows?.[0]?.ends_at ? Date.parse(activeRows[0].ends_at) : 0;
+      const startsAtMs = Number.isFinite(currentEnd) ? Math.max(now,currentEnd) : now;
+      const endsAtMs = startsAtMs + Number(plan.duration_days)*86400000;
+      const startsAt = new Date(startsAtMs).toISOString();
+      const endsAt = new Date(endsAtMs).toISOString();
+      const amountKobo = Number(plan.amount_kobo);
+      const notes = `Academy programme subscription: ${programme.name}. Student-submitted bank transfer request.`;
+      let subscription = null;
+      const subRows = await sb(context, 'gb_subscriptions', {
+        method:'POST',query:'select=id,plan_id,plan_name,amount_kobo,status,starts_at,ends_at',
+        body:{
+          student_id:student.id,plan_id:plan.id,plan_name:plan.name,
+          amount_kobo:amountKobo,currency:'NGN',status:'pending',
+          starts_at:startsAt,ends_at:endsAt,notes,
+          created_at:new Date().toISOString(),updated_at:new Date().toISOString()
+        },
+        headers:{prefer:'return=representation'}
+      });
+      subscription = subRows?.[0] || null;
+      if (!subscription) return bad('Your programme subscription request could not be saved. Please try again.', 500);
+      const paymentRows = await sb(context, 'gb_payments', {
+        method:'POST',query:'select=id,subscription_id,amount_kobo,currency,payment_method,reference,status,created_at',
+        body:{
+          student_id:student.id,subscription_id:subscription.id,
+          amount_kobo:amountKobo,currency:'NGN',payment_method:'bank_transfer',
+          reference,status:'pending',paid_at:null,verified_at:null,notes,
+          created_at:new Date().toISOString(),updated_at:new Date().toISOString()
+        },
+        headers:{prefer:'return=representation'}
+      });
+      if (!paymentRows?.length) {
+        await sb(context, 'gb_subscriptions', {method:'DELETE',query:`id=eq.${enc(subscription.id)}`}).catch(()=>{});
+        return bad('The payment request could not be saved. No programme access has been activated.', 500);
+      }
+      return json({
+        ok:true,reused:false,
+        subscription:{id:subscription.id,status:subscription.status,startsAt:subscription.starts_at,endsAt:subscription.ends_at},
+        payment:{id:paymentRows[0].id,status:paymentRows[0].status,reference:paymentRows[0].reference||''},
+        amountKobo,durationDays:Number(plan.duration_days),
+        message:'Payment request submitted. Programme access will begin after the administrator verifies your transfer.'
+      });
+    }
+
     if (action === 'student-learning-catalogue' && request.method === 'GET') {
       const student=await studentSessionForRequest(context,request);
       if(!student)return bad('Sign in to your Gifted Brainz account before accessing this resource.',401);
       const [pools, links, programmes, entitledProgrammeIds] = await Promise.all([
         sbAll(context,'question_pools','select=id,slug,name,description,access_mode&order=name.asc',200,10000),
         sbAll(context,'gb_academy_programme_resources','select=programme_id,resource_id&resource_type=eq.question_pool',800,50000),
-        sbAll(context,'gb_academy_programmes','select=id,status,access_mode&status=eq.published',100,10000),
+        sbAll(context,'gb_academy_programmes','select=id,status,access_mode',100,10000),
         studentEntitledResourceIds(context,student.id,'programme')
       ]);
       const programmeMap=new Map((programmes||[]).map(p=>[String(p.id),p]));
@@ -2456,18 +2551,28 @@ async function handler(context) {
       const student = await studentSessionForRequest(context, request);
       if (!student) return bad('Your student session has expired. Please sign in again.', 401);
 
-      const [allStudentEnrollments, paidCourseIds, activeProgrammeIds, programmes, allCourses] = await Promise.all([
+      const [allStudentEnrollments, paidCourseIds, activeProgrammeIds, programmes, allCourses, programmeSubscriptionRows] = await Promise.all([
         sb(context, 'gb_academy_enrollments', { query: `select=id,course_id,status,enrolled_by,enrolled_at,completed_at&student_id=eq.${enc(student.id)}&order=enrolled_at.desc` }),
         studentEntitledResourceIds(context, student.id, 'course'),
         studentEntitledResourceIds(context, student.id, 'programme'),
         sbAll(context, 'gb_academy_programmes', 'select=id,name,description,status,access_mode,price_kobo,currency,subscription_days,duration_label,plan_id&status=eq.published', 100, 10000),
-        sbAll(context, 'gb_academy_courses', 'select=id,portal_programme_id,title,description,duration,cover_image_url,enrollment_mode,status,certificate_on_completion,created_at&status=eq.published&order=created_at.desc', 100, 10000)
+        sbAll(context, 'gb_academy_courses', 'select=id,portal_programme_id,title,description,duration,cover_image_url,enrollment_mode,status,certificate_on_completion,created_at&status=eq.published&order=created_at.desc', 100, 10000),
+        sbAll(context, 'gb_subscriptions', `select=id,plan_id,plan_name,amount_kobo,currency,status,starts_at,ends_at,created_at&student_id=eq.${enc(student.id)}&order=created_at.desc`, 200, 10000)
       ]);
 
       const accessibleProgrammes = (programmes||[]).filter(p =>
         p.access_mode === 'public' || activeProgrammeIds.includes(String(p.id))
       );
       const accessibleProgrammeMap = new Map(accessibleProgrammes.map(p=>[String(p.id),p]));
+      const programmePlanIds = new Set((programmes||[]).map(p=>String(p.plan_id||'')).filter(Boolean));
+      const learnerProgrammeSubscriptions = (programmeSubscriptionRows||[])
+        .filter(row=>programmePlanIds.has(String(row.plan_id||'')))
+        .map(row=>({
+          id:row.id,planId:row.plan_id,planName:row.plan_name,
+          amountKobo:Number(row.amount_kobo)||0,status:row.status,
+          startsAt:row.starts_at||null,endsAt:row.ends_at||null,
+          createdAt:row.created_at||null
+        }));
       const existingEnrollments = new Map((allStudentEnrollments||[]).map(row=>[String(row.course_id),row]));
       for (const courseId of paidCourseIds) {
         if (existingEnrollments.has(courseId)) continue;
@@ -2489,7 +2594,11 @@ async function handler(context) {
       });
       const courseIds = candidateCourses.map(course=>String(course.id));
       if (!courseIds.length) {
-        return json({courses:[],programmes:accessibleProgrammes.map(p=>({...p,price_ngn:Number(p.price_kobo||0)/100}))});
+        return json({
+          courses:[],
+          programmes:accessibleProgrammes.map(p=>({...p,price_ngn:Number(p.price_kobo||0)/100})),
+          programmeSubscriptions:learnerProgrammeSubscriptions
+        });
       }
 
       const gatedCourses = await sb(context, 'gb_plan_entitlements', {
@@ -2510,7 +2619,11 @@ async function handler(context) {
         return Boolean(enrollment?.enrolled_by==='admin' || paidCourseIds.includes(String(course.id)));
       });
       const visibleCourseIds = visibleCourses.map(c=>String(c.id));
-      if (!visibleCourseIds.length) return json({courses:[],programmes:accessibleProgrammes.map(p=>({...p,price_ngn:Number(p.price_kobo||0)/100}))});
+      if (!visibleCourseIds.length) return json({
+        courses:[],
+        programmes:accessibleProgrammes.map(p=>({...p,price_ngn:Number(p.price_kobo||0)/100})),
+        programmeSubscriptions:learnerProgrammeSubscriptions
+      });
       const filter = visibleCourseIds.map(enc).join(',');
 
       const [progress, assignments, moduleRows, programmeResourceRows] = await Promise.all([
@@ -2573,7 +2686,8 @@ async function handler(context) {
       });
       return json({
         courses:result,
-        programmes:accessibleProgrammes.map(p=>({...p,price_ngn:Number(p.price_kobo||0)/100}))
+        programmes:accessibleProgrammes.map(p=>({...p,price_ngn:Number(p.price_kobo||0)/100})),
+        programmeSubscriptions:learnerProgrammeSubscriptions
       });
     }
     if (action === 'student-academy-enrol' && request.method === 'POST') {
@@ -2614,13 +2728,22 @@ async function handler(context) {
       if (!lessonRows?.length) return bad('Lesson not found or not published.', 404);
       const moduleRows = await sb(context, 'gb_academy_modules', { query: `select=id,course_id&status=eq.published&id=eq.${enc(lessonRows[0].module_id)}&limit=1` });
       if (!moduleRows?.length) return bad('This lesson is not currently available.', 404);
-      const courseRows = await sb(context, 'gb_academy_courses', { query: `select=id,title,certificate_on_completion&status=eq.published&id=eq.${enc(moduleRows[0].course_id)}&limit=1` });
+      const courseRows = await sb(context, 'gb_academy_courses', { query: `select=id,title,certificate_on_completion,portal_programme_id&status=eq.published&id=eq.${enc(moduleRows[0].course_id)}&limit=1` });
       if (!courseRows?.length) return bad('This course is no longer available.', 404);
       const course = courseRows[0];
+      let programmeAccess = false;
+      if (course.portal_programme_id) {
+        const programmeRows = await sb(context, 'gb_academy_programmes', { query: `select=id,status,access_mode&status=eq.published&id=eq.${enc(course.portal_programme_id)}&limit=1` });
+        const programme = programmeRows?.[0];
+        if (!programme) return bad('The programme containing this subject is no longer available.', 403);
+        programmeAccess = programme.access_mode === 'public' ||
+          await studentHasEntitlement(context, student.id, 'programme', programme.id);
+        if (!programmeAccess) return bad('Your private programme subscription is not active. Renew to continue learning.', 403);
+      }
       const enrollment = await sb(context, 'gb_academy_enrollments', { query: `select=id,enrolled_by&course_id=eq.${enc(moduleRows[0].course_id)}&student_id=eq.${enc(student.id)}&status=in.(active,completed)&limit=1` });
-      if (!enrollment?.length) return bad('You are not enrolled in this course.', 403);
+      if (!programmeAccess && !enrollment?.length) return bad('You are not enrolled in this course.', 403);
       const planLinks = await sb(context, 'gb_plan_entitlements', { query: `select=id&resource_type=eq.course&resource_id=eq.${enc(course.id)}&limit=1` });
-      if (planLinks?.length && enrollment[0].enrolled_by !== 'admin' && !(await studentHasEntitlement(context, student.id, 'course', course.id))) return bad('Your paid access to this course is not currently active.', 403);
+      if (!course.portal_programme_id && planLinks?.length && enrollment[0].enrolled_by !== 'admin' && !(await studentHasEntitlement(context, student.id, 'course', course.id))) return bad('Your paid access to this course is not currently active.', 403);
       const saved = await sb(context, 'gb_academy_lesson_progress', { method: 'POST', query: 'on_conflict=lesson_id,student_id&select=id,lesson_id,status,completed_at,updated_at', body: { lesson_id: lessonId, student_id: student.id, status: 'completed', completed_at: new Date().toISOString(), updated_at: new Date().toISOString() }, headers: { prefer: 'resolution=merge-duplicates,return=representation' } });
       const certificate = await maybeIssueCourseCertificate(context, student, course.id, course);
       return json({ ok: true, progress: saved?.[0] || null, certificate: certificate || null });
@@ -2634,12 +2757,22 @@ async function handler(context) {
       const assignment = rows?.[0];
       if (!assignment) return bad('Assignment not found or no longer available.', 404);
       if (assignment.due_at && Date.parse(assignment.due_at) < Date.now()) return bad('The submission deadline has passed.', 409);
-      const courseRows = await sb(context, 'gb_academy_courses', { query: `select=id&status=eq.published&id=eq.${enc(assignment.course_id)}&limit=1` });
+      const courseRows = await sb(context, 'gb_academy_courses', { query: `select=id,portal_programme_id&status=eq.published&id=eq.${enc(assignment.course_id)}&limit=1` });
       if (!courseRows?.length) return bad('This course is no longer available for submissions.', 404);
+      const course = courseRows[0];
+      let programmeAccess = false;
+      if (course.portal_programme_id) {
+        const programmeRows = await sb(context, 'gb_academy_programmes', { query: `select=id,status,access_mode&status=eq.published&id=eq.${enc(course.portal_programme_id)}&limit=1` });
+        const programme = programmeRows?.[0];
+        if (!programme) return bad('The programme containing this subject is no longer available.', 403);
+        programmeAccess = programme.access_mode === 'public' ||
+          await studentHasEntitlement(context, student.id, 'programme', programme.id);
+        if (!programmeAccess) return bad('Your private programme subscription is not active. Renew to continue learning.', 403);
+      }
       const enrollment = await sb(context, 'gb_academy_enrollments', { query: `select=id,enrolled_by&course_id=eq.${enc(assignment.course_id)}&student_id=eq.${enc(student.id)}&status=in.(active,completed)&limit=1` });
-      if (!enrollment?.length) return bad('You are not enrolled in this course.', 403);
+      if (!programmeAccess && !enrollment?.length) return bad('You are not enrolled in this course.', 403);
       const planLinks = await sb(context, 'gb_plan_entitlements', { query: `select=id&resource_type=eq.course&resource_id=eq.${enc(assignment.course_id)}&limit=1` });
-      if (planLinks?.length && enrollment[0].enrolled_by !== 'admin' && !(await studentHasEntitlement(context, student.id, 'course', assignment.course_id))) return bad('Your paid access to this course is not currently active.', 403);
+      if (!course.portal_programme_id && planLinks?.length && enrollment[0].enrolled_by !== 'admin' && !(await studentHasEntitlement(context, student.id, 'course', assignment.course_id))) return bad('Your paid access to this course is not currently active.', 403);
       const priorSubmission = await sb(context, 'gb_academy_submissions', { query: `select=id,status&assignment_id=eq.${enc(assignmentId)}&student_id=eq.${enc(student.id)}&limit=1` });
       if (priorSubmission?.length) return bad('You have already submitted this assignment. Contact your instructor if a resubmission is required.', 409);
       const saved = await sb(context, 'gb_academy_submissions', { method: 'POST', query: 'on_conflict=assignment_id,student_id&select=id,assignment_id,status,submitted_at', body: { assignment_id: assignmentId, student_id: student.id, response_text: responseText, status: 'submitted', score: null, feedback: '', graded_at: null, submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }, headers: { prefer: 'resolution=ignore-duplicates,return=representation' } });
@@ -3027,8 +3160,9 @@ async function handler(context) {
               const oldStart = Date.parse(sub.starts_at || '');
               const oldEnd = Date.parse(sub.ends_at || '');
               const durationMs = Number.isFinite(oldStart) && Number.isFinite(oldEnd) && oldEnd > oldStart ? oldEnd - oldStart : 0;
-              const startsAt = now;
-              const endsAt = durationMs > 0 ? new Date(Date.parse(now) + durationMs).toISOString() : null;
+              const requestedStart = Number.isFinite(oldStart) ? oldStart : Date.parse(now);
+              const startsAt = new Date(Math.max(Date.parse(now), requestedStart)).toISOString();
+              const endsAt = durationMs > 0 ? new Date(Date.parse(startsAt) + durationMs).toISOString() : null;
               await sb(context, 'gb_subscriptions', { method: 'PATCH', query: `id=eq.${enc(subId)}`, body: { status: subStatus, starts_at: startsAt, ends_at: endsAt, updated_at: now }, headers: { prefer: 'return=minimal' } });
             } else {
               await sb(context, 'gb_subscriptions', { method: 'PATCH', query: `id=eq.${enc(subId)}`, body: { status: subStatus, updated_at: now }, headers: { prefer: 'return=minimal' } });
@@ -3460,7 +3594,7 @@ async function handler(context) {
       ]);
       const programmeAccess = new Map((programmeRows||[]).map(p=>[String(p.id),p]));
       const accessibleProgrammeIds = new Set((programmeRows||[]).filter(p =>
-        p.access_mode==='public' || programmeIds.includes(String(p.id))
+        p.status==='published' && (p.access_mode==='public' || (p.access_mode==='private' && programmeIds.includes(String(p.id))))
       ).map(p=>String(p.id)));
       const programmesByQuiz = new Map();
       for (const link of programmeQuizResources||[]) {
@@ -3472,12 +3606,9 @@ async function handler(context) {
       const excludedPrivateProgrammeQuizIds = new Set();
       for (const [quizId, linkedProgrammeIds] of programmesByQuiz.entries()) {
         const hasAccessible = linkedProgrammeIds.some(id=>accessibleProgrammeIds.has(id));
-        const hasInactivePrivate = linkedProgrammeIds.some(id=>{
-          const p=programmeAccess.get(id);
-          return p?.access_mode==='private'&&!programmeIds.includes(id);
-        });
+        const hasBlockedProgramme = linkedProgrammeIds.some(id=>!accessibleProgrammeIds.has(id));
         if(hasAccessible)accessibleProgrammeQuizIds.add(quizId);
-        else if(hasInactivePrivate)excludedPrivateProgrammeQuizIds.add(quizId);
+        else if(hasBlockedProgramme)excludedPrivateProgrammeQuizIds.add(quizId);
       }
       const generalPublicQuizIds = (publishedPublicQuizzes||[]).map(q=>String(q.id))
         .filter(id=>!excludedPrivateProgrammeQuizIds.has(id));
@@ -4234,7 +4365,7 @@ async function handler(context) {
       if(!biltzAccess.challenge){
         if(quiz.access_mode==='private'&&!studentGate.access?.programmeLinked&&!(await isResourceActivationCodeValid(context,'quiz',quiz.id,request)))return privateQuizDenied(quiz,await getAdministratorWhatsAppNumber(context));
         const restrictedLibrary=await privateLibraryForQuiz(context,quiz.id,request);
-        if(restrictedLibrary)return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
+        if(restrictedLibrary&&!studentGate.access?.programmeLinked)return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
         const paywall=await (await isPaidQuizAuthorized(context,quiz,request) ? null : privateQuizDenied(quiz, await getAdministratorWhatsAppNumber(context)));if(paywall)return paywall;
       }
       if(biltzAccess.challenge&&biltzAttemptId){
@@ -4451,9 +4582,9 @@ async function handler(context) {
         const phase=cbtSchedulePhase(settings);
         if(phase==='upcoming')return bad('This CBT has not opened yet. Please wait until its scheduled opening time.',409);
         if(phase==='closed')return bad('This CBT is closed. New attempts are no longer accepted.',409);
-        if(quiz.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return privateQuizDenied(quiz,await getAdministratorWhatsAppNumber(context));
+        if(quiz.access_mode==='private'&&!studentGate.access?.programmeLinked&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return privateQuizDenied(quiz,await getAdministratorWhatsAppNumber(context));
         const restrictedLibrary=await privateLibraryForQuiz(context,quizId,request);
-        if(restrictedLibrary)return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
+        if(restrictedLibrary&&!studentGate.access?.programmeLinked)return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
         const paywall=await (await isPaidQuizAuthorized(context,quizRows[0],request) ? null : privateQuizDenied(quizRows[0], await getAdministratorWhatsAppNumber(context)));if(paywall)return paywall;
       }
       const effectiveDuration=Number(biltzAccess.challenge?.duration_minutes)||Number(quiz.duration);

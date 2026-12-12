@@ -433,10 +433,10 @@ async function loadStudentAcademyData(showLoading=true){
 
 // ------------------------- Administrator: Academy LMS management -------------------------
 async function loadAcademyAdminData(silent=false){
-  if(state.academyAdminLoading)return;state.academyAdminLoading=!silent;if(!silent)render();
+  if(state.academyAdminRequestInFlight)return;state.academyAdminRequestInFlight=true;state.academyAdminLoading=!silent;if(!silent)render();
   try{const data=await api('admin-academy',{feedback:silent?'none':'auto'});state.academyAdminData=data;state.academyAdminError='';state.academyAdminLoaded=true;if(!state.academySelectedCourseId&&data.courses?.length)state.academySelectedCourseId=data.courses[0].id;}
   catch(error){state.academyAdminError=error.message||'Academy management data could not be loaded.';}
-  finally{state.academyAdminLoading=false;render();}
+  finally{state.academyAdminRequestInFlight=false;state.academyAdminLoading=false;render();}
 }
 function academyAdminData(){return state.academyAdminData||{courses:[],modules:[],lessons:[],assignments:[],enrollments:[],submissions:[],students:[],groups:[],memberships:[],quizzes:[],programmes:[]};}
 function academySelectedCourse(){return academyAdminData().courses.find(c=>String(c.id)===String(state.academySelectedCourseId))||null;}
@@ -662,12 +662,13 @@ function studentAccountOpenAssessment(slug){gb59RecordRecentAssessment(slug);loc
 
 // ------------------------- Administrator: students, groups and assessment access -------------------------
 async function loadStudentAdminData(silent=false){
-  if(state.studentAdminLoading)return;
+  if(state.studentAdminRequestInFlight)return;
+  state.studentAdminRequestInFlight=true;
   state.studentAdminLoading=!silent;
   if(!silent)render();
   try{const r=await api('admin-students',{feedback:silent?'none':'auto'});state.studentAdminError='';state.students=r.students||[];state.studentGroups=r.groups||[];state.studentMemberships=r.memberships||[];state.studentAccessRules=r.rules||[];state.studentAssignments=r.assignments||[];state.studentAdminQuizzes=r.quizzes||[];state.studentAdminLoaded=true;}
   catch(e){state.studentAdminError=e.message||'Student management data could not be loaded.';}
-  finally{state.studentAdminLoading=false;render();}
+  finally{state.studentAdminRequestInFlight=false;state.studentAdminLoading=false;render();}
 }
 function studentGroupNames(studentId){const ids=(state.studentMemberships||[]).filter(m=>String(m.student_id)===String(studentId)).map(m=>String(m.group_id));return (state.studentGroups||[]).filter(g=>ids.includes(String(g.id))).map(g=>g.name);}
 function studentRuleQuiz(rule){return (state.quizzes||[]).find(q=>String(q.id)===String(rule.quiz_id))||(state.studentAdminQuizzes||[]).find(q=>String(q.id)===String(rule.quiz_id));}
@@ -2708,12 +2709,14 @@ if(typeof MutationObserver!=='undefined'&&app){
 }
 // ------------------------- v55 Engagement & Operations -------------------------
 async function loadOperationsData(silent=false){
-  if(state.operationsLoading)return;
+  if(state.operationsRequestInFlight)return;
+  state.operationsRequestInFlight=true;
   state.operationsLoading=!silent;
-  if(!silent){state.operationsError='';render();}
+  state.operationsError='';
+  if(!silent)render();
   try{state.operationsData=await api('admin-engagement',{feedback:silent?'none':'auto'});state.operationsLoaded=true;}
   catch(error){state.operationsError=error.message||'Engagement and operations data could not be loaded.';}
-  finally{state.operationsLoading=false;render();}
+  finally{state.operationsRequestInFlight=false;state.operationsLoading=false;render();}
 }
 function operationsData(){return state.operationsData||{students:[],groups:[],memberships:[],announcements:[],certificates:[],subscriptions:[],payments:[],threads:[],quizzes:[],accessRules:[],attempts:[],courses:[],enrollments:[]};}
 function setOperationsTab(tab){state.operationsTab=tab;render();}

@@ -60,6 +60,8 @@ assert.match(workspace, /Subscription expires in/);
 assert.match(workspace, /pendingRenewal/);
 assert.match(adminApp, /gb-academy-expiry-warning/);
 assert.match(adminApp, /daysToExpiry/);
+assert.match(adminApp, /Renewal payment submitted/);
+assert.match(adminApp, /active&&pending/);
 assert.match(html, /academy-lms-v54\.css\?v=65\.6\.0/);
 assert.match(html, /student-workspace-v59\.js\?v=65\.6\.0/);
 const migrationStart = api.indexOf("if (action === 'admin-academy-library-migrate'");
@@ -80,5 +82,5 @@ assert.match(libraryMigration, /resourceType:String\(row.resource_type\|\|'\'\)/
 assert.match(libraryMigration, /resourceId:String\(row.resource_id\|\|'\'\)/);
 assert.match(libraryMigration, /subjectCourseId/);
 assert.match(libraryMigration, /source library were preserved/);
-assert.match(html, /app\.js\?v=65\.7\.0/);
+assert.match(html, /app\\.js\\?v=65\\.7\\.1/);
 console.log('Student authentication, expiry notices and safe CBT Library import regression checks passed.');

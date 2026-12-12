@@ -3373,9 +3373,14 @@ async function handler(context) {
 
         const subjectKey=subjectCourseId||'';
         const keyFor=(subject,type,id)=>String(subject||'')+'|'+String(type||'')+'|'+String(id||'');
-        const resources=[...(existingResources||[])];
-        const existingKeys=new Set(resources.filter(row=>row.resource_type==='assessment')
-          .map(row=>keyFor(row.subject_course_id,row.resource_type,row.resource_id)));
+        // PostgREST rows use snake_case; the resource-save RPC expects camelCase JSON keys.
+        const resources=(existingResources||[]).map(row=>({
+          subjectCourseId:String(row.subject_course_id||''),
+          resourceType:String(row.resource_type||''),
+          resourceId:String(row.resource_id||'')
+        }));
+        const existingKeys=new Set(resources.filter(row=>row.resourceType==='assessment')
+          .map(row=>keyFor(row.subjectCourseId,row.resourceType,row.resourceId)));
         let importedCount=0,alreadyAssignedCount=0;
         for(const quizId of publishedIds){
           const key=keyFor(subjectKey,'assessment',quizId);

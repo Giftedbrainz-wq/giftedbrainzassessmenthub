@@ -468,7 +468,7 @@ function portalProgrammeDetail(){
     action='<div class="gb-programme-action-copy">'+
       (active?'<span class="gb-programme-note">Your programme subscription is active'+endLabel+'.</span>':'<p>Subscribe to unlock all programme subjects, learning resources and assigned assessments.</p>')+
       (expanded?
-        (programme.ctaUrl?'<p><a class="gb-programme-payment-link" href="'+escAttr(programme.ctaUrl)+'" target="_blank" rel="noopener noreferrer">Open payment instructions ↗</a></p>':'<p>Contact the administrator for the current bank-transfer details, then enter your transfer reference below.</p>')+
+        (programme.ctaUrl?'<p><a class="gb-programme-payment-link" href="'+escAttr(programme.ctaUrl)+'" target="_blank" rel="noopener noreferrer">Open payment instructions ↗</a></p>':'<p>Contact the administrator for the current bank-transfer details, then enter your transfer reference below.</p><button class="gb-btn gb-btn-outline" type="button" onclick="openStudentMessageComposer()">Contact administrator</button>')+
         '<div class="gb-programme-subscribe-form"><label for="gbProgrammePaymentReference">Bank transfer reference (optional)</label><input id="gbProgrammePaymentReference" type="text" maxlength="160" placeholder="Enter your transaction reference"><button class="gb-btn gb-btn-gold" type="button" '+(state.academySubscriptionSubmitting?'disabled':'')+' onclick="requestAcademyProgrammeSubscription(&quot;'+escAttr(programme.id)+'&quot;)">'+(state.academySubscriptionSubmitting?'Submitting…':'I have paid — submit for verification')+'</button><button class="gb-btn gb-btn-outline" type="button" onclick="state.academySubscriptionProgrammeId=\'\';render()">Cancel</button></div>'
         :
         '<button class="gb-btn gb-btn-gold" type="button" onclick="state.academySubscriptionProgrammeId=\''+escAttr(programme.id)+'\';render()">'+(active?'Renew programme access':'Subscribe to this programme')+' →</button>'
@@ -711,7 +711,7 @@ function academyAdminPage(){
     '<span class="tag '+(programme.access_mode==='private'?'gold':'green')+'">'+(programme.access_mode==='private'?'Private programme':'Public programme')+'</span>'+
     '<button class="btn btn-ghost" onclick="academyOpenModal(&quot;programme&quot;,&quot;'+escAttr(programme.id)+'&quot;)">Edit programme</button>'+
     '<button class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-resources&quot;)">Assign CBTs / Question Pools / Question Bank</button>'+
-    '<button class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-enrolment&quot;)">Enrol by student code</button>'+
+    (programme.access_mode==='private'?'<button class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-enrolment&quot;)">Enrol by student code</button>':'')+
     '<button class="btn btn-primary" onclick="academyOpenModal(&quot;course&quot;)">＋ Add subject</button>':'';
   const workspace=course?academyAdminCoursePanel(course):
     '<div class="gb-academy-empty-workspace"><h2>Build your Academy</h2><p>Choose a programme, add subjects, then add topics and learning resources.</p></div>';

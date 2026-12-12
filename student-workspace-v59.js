@@ -47,7 +47,7 @@
       '<a class="gb61-sidebar-brand" href="'+location.pathname+'"><img src="assets/icon.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>STUDENT WORKSPACE</small></span></a>'+
       '<div class="gb61-sidebar-profile"><div class="gb61-avatar">'+esc(initials)+'</div><div><strong>'+esc(name)+'</strong><small>Student account</small></div><span class="gb61-profile-dot" aria-hidden="true"></span></div>'+
       '<nav class="gb61-sidebar-nav" aria-label="Student workspace navigation">'+nav+'</nav>'+
-      '<div class="gb61-sidebar-bottom"><div class="gb61-sidebar-motto"><span>✦</span><div><strong>Keep learning.</strong><small>Every step moves you forward.</small></div></div><button type="button" class="gb61-sidebar-signout" onclick="studentAccountLogout()"><span aria-hidden="true">↪</span> Sign out</button></div>'+
+      '<div class="gb61-sidebar-bottom"><div class="gb61-sidebar-motto"><span>✦</span><div><strong>Keep learning.</strong><small>Every step moves you forward.</small></div></div></div>'+
     '</aside>';
   }
 

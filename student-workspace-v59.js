@@ -21,7 +21,7 @@
   });
 
   function workspaceHeader(){
-    var workspacePages=['dashboard','dashboard-error','assessments','pools','my-academy','results','services','profile','course'];
+    var workspacePages=['dashboard','dashboard-error','assessments','libraries','pools','my-academy','results','services','profile','course'];
     var active=Boolean(studentAuth.token&&workspacePages.indexOf(state.studentPortalPage)>=0);
     if(!active){
       var brand=portalBrand();

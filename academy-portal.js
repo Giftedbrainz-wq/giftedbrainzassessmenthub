@@ -49,21 +49,58 @@
       b.disabled=state.busy;b.textContent=state.busy?(label||'Please wait…'):b.dataset.originalLabel;
     });
   }
+  function stopHeroCarousel(root){
+    if(root&&root.__academyHeroTimer){
+      window.clearInterval(root.__academyHeroTimer);
+      root.__academyHeroTimer=null;
+    }
+  }
+  function startHeroCarousel(root){
+    stopHeroCarousel(root);
+    const host=root&&root.querySelector('.academy-hero-slides');
+    if(!host)return;
+    const slides=Array.prototype.slice.call(host.querySelectorAll('.academy-hero-slide'));
+    if(slides.length<2)return;
+    const reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(reduceMotion)return;
+    let active=0;
+    root.__academyHeroTimer=window.setInterval(function(){
+      slides[active].classList.remove('is-active');
+      active=(active+1)%slides.length;
+      slides[active].classList.add('is-active');
+    },6500);
+  }
   function authView(mode,msg,kind){
     mode=mode||'signin';state.recovery=mode==='recovery';
     const signup=mode==='signup',reset=mode==='reset',recovery=mode==='recovery',root=document.getElementById('app');
     if(!root)return;
     const title=signup?'Create your account':reset?'Reset your password':recovery?'Choose a new password':'Welcome back';
     const desc=signup?'Create a personal account to access the examination academy.':reset?'Enter the email address associated with your account.':recovery?'Set a new password to restore access to your account.':'Sign in to continue to your examinations and learning dashboard.';
+    const backgrounds=[
+      'assets/cover-bg-jamb-cbt.jpg',
+      'assets/cover-bg-student-female.jpg',
+      'assets/cover-bg-answer-sheet.jpg',
+      'assets/cover-bg-books.jpg'
+    ];
+    const heroSlides=backgrounds.map(function(src,index){
+      return '<div class="academy-hero-slide'+(index===0?' is-active':'')+'" style="background-image:url(&quot;'+src+'&quot;)" aria-hidden="true"></div>';
+    }).join('');
     root.innerHTML=
-      '<main class="academy-page academy-auth-page"><header class="academy-brandbar">'+
+      '<main class="academy-page academy-homepage academy-auth-page">'+
+      '<header class="academy-home-nav">'+
       '<a class="academy-brand" href="'+esc(location.pathname)+'"><img src="assets/icon.png" alt=""><span><strong>GIFTED BRAINZ</strong><small>ASSESSMENT EXAMINATION ACADEMY</small></span></a>'+
-      '<a class="academy-admin-link" href="'+esc(location.pathname)+'?admin=1">Administrator sign in</a></header>'+
-      '<section class="academy-auth-layout"><div class="academy-auth-intro"><div class="academy-kicker">A focused place to learn and excel</div>'+
-      '<h1>Build knowledge that lasts.</h1><p>Access published examinations, continue your recent assessments and keep your learning organised in one secure academic workspace.</p>'+
-      '<div class="academy-benefits"><span><i>✓</i>Your own assessment dashboard</span><span><i>✓</i>Recent and newly published examinations</span><span><i>✓</i>Secure access to your learning activity</span></div></div>'+
-      '<section class="academy-auth-card"><div class="academy-auth-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div>'+
-      '<div class="academy-kicker academy-centre">GIFTED BRAINZ ACADEMY</div><h2>'+title+'</h2><p class="academy-auth-sub">'+desc+'</p>'+
+      '<nav class="academy-main-nav" aria-label="Main navigation"><a href="#academyHome">Home</a><a href="#academyStudentAccess">Student access</a></nav>'+
+      '<div class="academy-nav-actions"><a class="academy-admin-link" href="'+esc(location.pathname)+'?admin=1">Administrator</a><a class="academy-nav-cta" href="#academyStudentAccess">Student sign in</a></div></header>'+
+      '<section class="academy-hero" id="academyHome">'+
+      '<div class="academy-hero-slides" aria-hidden="true">'+heroSlides+'</div><div class="academy-hero-overlay" aria-hidden="true"></div>'+
+      '<div class="academy-hero-inner"><div class="academy-hero-copy">'+
+      '<div class="academy-hero-overline">GIFTED BRAINZ <span>•</span> ASSESSMENT EXAMINATION ACADEMY</div>'+
+      '<h1>Prepare with purpose.<br><em>Perform with confidence.</em></h1>'+
+      '<p>A focused digital space to practise, learn and prepare for your next examination. Access published assessments and keep your learning activity organised in one secure place.</p>'+
+      '<div class="academy-hero-actions"><a class="academy-hero-primary" href="#academyStudentAccess">Enter the academy <span aria-hidden="true">→</span></a><a class="academy-hero-secondary" href="#academyStudentAccess">Create a student account</a></div>'+
+      '<div class="academy-hero-note"><span aria-hidden="true">✦</span> Learn with focus. Practise with confidence. Keep moving forward.</div>'+
+      '</div><section class="academy-auth-card" id="academyStudentAccess"><div class="academy-auth-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div>'+
+      '<div class="academy-kicker academy-centre">STUDENT PORTAL</div><h2>'+title+'</h2><p class="academy-auth-sub">'+desc+'</p>'+
       '<div id="academyAuthMessage" class="academy-message" role="alert" hidden></div>'+
       ((!reset&&!recovery)?'<button id="academyGoogleSignIn" class="academy-google-button" type="button"><span class="academy-google-mark">G</span><span>Continue with Google</span></button><div class="academy-divider"><span>OR CONTINUE WITH EMAIL</span></div>':'')+
       '<form id="academyEmailForm" class="academy-auth-form" novalidate>'+
@@ -74,8 +111,9 @@
       '<button class="academy-primary-button" type="submit" data-academy-submit>'+(signup?'Create account':reset?'Send reset email':recovery?'Update password':'Sign in')+'</button></form>'+
       ((!signup&&!reset&&!recovery)?'<button class="academy-text-button academy-forgot" id="academyForgot" type="button">Forgot password?</button>':'')+
       '<div class="academy-auth-switch">'+(signup?'Already have an account? <button class="academy-text-button" id="academySwitch" type="button">Sign in</button>':(reset||recovery)?'<button class="academy-text-button" id="academyBack" type="button">Return to sign in</button>':'New to the academy? <button class="academy-text-button" id="academySwitch" type="button">Create an account</button>')+'</div>'+
-      '<p class="academy-privacy-note">Your account details are used to personalise your academy experience.</p></section></section>'+
-      '<footer class="academy-footer">Gifted Brainz Assessment Examination Academy <span>•</span> Build knowledge that lasts.</footer></main>';
+      '<p class="academy-privacy-note">Your account details are used to personalise your academy experience.</p></section></div></section>'+
+      '<footer class="academy-footer">Gifted Brainz Assessment Examination Academy <span>•</span> Prepare well. Achieve more.</footer></main>';
+    startHeroCarousel(root);
     if(msg)message(msg,kind||'error');
     const form=document.getElementById('academyEmailForm');
     if(form)form.addEventListener('submit',function(e){e.preventDefault();if(!state.busy)submit(mode,new FormData(form));});
@@ -217,6 +255,7 @@
   async function renderHome(){
     if(!state.user)return authView('signin');
     const root=document.getElementById('app');
+    stopHeroCarousel(root);
     if(root)root.innerHTML='<main class="academy-loading"><img src="assets/icon.png" alt=""><div class="academy-spinner"></div><h1>Preparing your academy</h1><p>Loading your published examinations.</p></main>';
     try{await loadCatalog();renderHomeView();}
     catch(e){

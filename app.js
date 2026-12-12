@@ -471,19 +471,20 @@ function portalProgrammeDetail(){
     action='<span class="gb-programme-note">This is a public programme. Its published subjects are available to students.</span>';
   }else if(!studentAuth.token){
     action='<div class="gb-programme-action-copy"><p>Subscribe to access all subjects, topics, learning materials and assigned assessments in this programme.</p><button class="gb-btn gb-btn-gold" onclick="openAcademyProgrammeSignIn(&quot;'+escAttr(programme.id)+'&quot;)">Sign in to subscribe →</button></div>';
-  }else if(pending){
+  }else if(pending&&!active){
     action='<div class="gb-programme-pending" role="status"><strong>Payment request submitted</strong><p>Your bank transfer is awaiting administrator verification. Programme access will activate after the payment is verified.</p></div>';
   }else{
     const expanded=String(state.academySubscriptionProgrammeId||'')===String(programme.id);
     const endLabel=activeSubscription?.endsAt?' · Current access ends '+esc(formatDateTime(activeSubscription.endsAt)):'';
-    action='<div class="gb-programme-action-copy">'+
-      (active?'<span class="gb-programme-note">Your programme subscription is active'+endLabel+'.</span>':'<p>Subscribe to unlock all programme subjects, learning resources and assigned assessments.</p>')+
-      (expanded?
+    const renewalPending=pending?'<div class="gb-programme-pending" role="status"><strong>Renewal payment submitted</strong><p>Your current programme access remains active. The renewal will take effect after the administrator verifies the payment.</p></div>':'';
+    const paymentAction=active&&pending?'':(expanded?
         (programme.ctaUrl?'<p><a class="gb-programme-payment-link" href="'+escAttr(programme.ctaUrl)+'" target="_blank" rel="noopener noreferrer">Open payment instructions ↗</a></p>':'<p>Contact the administrator for the current bank-transfer details, then enter your transfer reference below.</p><button class="gb-btn gb-btn-outline" type="button" onclick="openStudentMessageComposer()">Contact administrator</button>')+
         '<div class="gb-programme-subscribe-form"><label for="gbProgrammePaymentReference">Bank transfer reference (optional)</label><input id="gbProgrammePaymentReference" type="text" maxlength="160" placeholder="Enter your transaction reference"><button class="gb-btn gb-btn-gold" type="button" '+(state.academySubscriptionSubmitting?'disabled':'')+' onclick="requestAcademyProgrammeSubscription(&quot;'+escAttr(programme.id)+'&quot;)">'+(state.academySubscriptionSubmitting?'Submitting…':'I have paid — submit for verification')+'</button><button class="gb-btn gb-btn-outline" type="button" onclick="state.academySubscriptionProgrammeId=\'\';render()">Cancel</button></div>'
         :
-        '<button class="gb-btn gb-btn-gold" type="button" onclick="state.academySubscriptionProgrammeId=\''+escAttr(programme.id)+'\';render()">'+(active?'Renew programme access':'Subscribe to this programme')+' →</button>'
-      )+
+        '<button class="gb-btn gb-btn-gold" type="button" onclick="state.academySubscriptionProgrammeId=\''+escAttr(programme.id)+'\';render()">'+(active?'Renew programme access':'Subscribe to this programme')+' →</button>');
+    action='<div class="gb-programme-action-copy">'+
+      (active?'<span class="gb-programme-note">Your programme subscription is active'+endLabel+'.</span>'+renewalPending:'<p>Subscribe to unlock all programme subjects, learning resources and assigned assessments.</p>')+
+      paymentAction+
     '</div>';
   }
   const subjectCards=subjects.map(c=>portalCourseCard(c)).join('');

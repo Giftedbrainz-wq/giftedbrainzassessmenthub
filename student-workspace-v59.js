@@ -267,6 +267,12 @@
       state.studentPendingPage='';
       state.studentPortalPage=pending||'dashboard';
       render();
+      if(state.studentPendingProgrammeId){
+        var programmeId=state.studentPendingProgrammeId;
+        state.studentPendingProgrammeId='';
+        portalGo('programme',{programmeId:programmeId});
+        return;
+      }
       if(pending==='pools')await loadStudentLearningCatalogue(true);
       if(pending==='results')await loadStudentResultsPage(0,true);
       if(state.studentEnrolAfterLogin){

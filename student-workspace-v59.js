@@ -604,6 +604,9 @@
   window.studentWorkspaceReturnButton=studentWorkspaceReturnButton;
   window.studentAccountOpenLibrary=studentAccountOpenLibrary;
   window.studentAccountOpenPool=studentAccountOpenPool;
+  window.openStudentAcademyCatalogue=openStudentAcademyCatalogue;
+  window.openStudentAcademyProgramme=openStudentAcademyProgramme;
+  window.studentOpenCourseFromAcademy=studentOpenCourseFromAcademy;
 
   // Keep the account view usable when the overlay is opened after a previous
   // script has already rendered the public landing page.

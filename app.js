@@ -107,14 +107,108 @@ function academyModalHtml(){
 async function academySaveModal(){
   const m=state.academyModal||{},i=m.item||{};
   try{
-    let action='',body={id:m.id||''};
-    if(m.type==='course'){action='admin-academy-course-save';Object.assign(body,{title:$('#gbAcTitle')?.value||'',portalProgrammeId:$('#gbAcProgramme')?.value||'',description:$('#gbAcDescription')?.value||'',duration:$('#gbAcDuration')?.value||'',coverImageUrl:$('#gbAcCover')?.value||'',enrollmentMode:$('#gbAcMode')?.value||'assigned_only',certificateOnCompletion:Boolean($('#gbAcCertificate')?.checked),status:$('#gbAcStatus')?.value||'draft'});}
-    if(m.type==='module'){action='admin-academy-module-save';Object.assign(body,{courseId:$('#gbAcCourse')?.value||'',title:$('#gbAcTitle')?.value||'',description:$('#gbAcDescription')?.value||'',sortOrder:$('#gbAcOrder')?.value||0,status:$('#gbAcStatus')?.value||'published'});}
-    if(m.type==='lesson'){action='admin-academy-lesson-save';Object.assign(body,{moduleId:$('#gbAcModule')?.value||'',title:$('#gbAcTitle')?.value||'',description:$('#gbAcDescription')?.value||'',lessonType:$('#gbAcLessonType')?.value||'article',content:$('#gbAcContent')?.value||'',mediaUrl:$('#gbAcMedia')?.value||'',resourceUrl:$('#gbAcResource')?.value||'',durationMinutes:$('#gbAcDuration')?.value||0,sortOrder:$('#gbAcOrder')?.value||0,linkedQuizId:$('#gbAcQuiz')?.value||'',status:$('#gbAcStatus')?.value||'published'});}
-    if(m.type==='assignment'){action='admin-academy-assignment-save';const due=$('#gbAcDue')?.value||'';Object.assign(body,{courseId:academySelectedCourse()?.id||'',moduleId:$('#gbAcModule')?.value||'',title:$('#gbAcTitle')?.value||'',instructions:$('#gbAcInstructions')?.value||'',dueAt:due?cbtWatIso(due):'',maxScore:$('#gbAcMaxScore')?.value||100,status:$('#gbAcStatus')?.value||'published'});}
-    if(m.type==='enrolment'){action='admin-academy-enrolment-save';Object.assign(body,{courseId:academySelectedCourse()?.id||'',studentIds:$$('[data-academy-student]:checked').map(x=>x.dataset.academyStudent),groupIds:$$('[data-academy-group]:checked').map(x=>x.dataset.academyGroup),status:'active'});}
-    if(m.type==='grade'){action='admin-academy-submission-grade';Object.assign(body,{submissionId:m.id,score:$('#gbAcScore')?.value,feedback:$('#gbAcFeedback')?.value||''});}
-    await api(action,{method:'POST',body});state.academyModal=null;await loadAcademyAdminData(true);toast(m.type==='grade'?'Assignment mark released.':'Academy changes saved.');
+    let action='',body={id:m.id||''},result=null;
+    if(m.type==='programme'){
+      const name=$('#gbAcTitle')?.value||'';
+      const id=m.id||((name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,65)||'programme')+'-'+Math.random().toString(36).slice(2,8));
+      const accessMode=$('#gbAcAccessMode')?.value||'public';
+      action='admin-academy-programme-save';
+      body={
+        id,name,description:$('#gbAcDescription')?.value||'',details:$('#gbAcDetails')?.value||'',
+        imageUrl:$('#gbAcCover')?.value||'',status:$('#gbAcStatus')?.value||'draft',
+        accessMode,priceNgn:accessMode==='private'?Number($('#gbAcPrice')?.value||0):0,
+        subscriptionDays:accessMode==='private'?Number($('#gbAcDays')?.value||0):0,
+        durationLabel:$('#gbAcDurationLabel')?.value||'',ctaLabel:$('#gbAcCtaLabel')?.value||'',
+        ctaUrl:$('#gbAcCtaUrl')?.value||'',outline:Array.isArray(i.outline)?i.outline:[]
+      };
+    }
+    if(m.type==='programme-resources'){
+      const programme=academySelectedProgramme();
+      if(!programme)throw new Error('Choose an Academy programme first.');
+      const subjectCourseId=$('#gbAcResourceSubject')?.value||'';
+      const existing=(academyAdminData().programmeResources||[])
+        .filter(r=>String(r.programme_id)===String(programme.id)&&String(r.subject_course_id||'')!==String(subjectCourseId));
+      const preserved=existing.map(r=>({subjectCourseId:r.subject_course_id||'',resourceType:r.resource_type,resourceId:String(r.resource_id)}));
+      const selected=$$('[data-programme-resource]:checked').map(el=>({
+        subjectCourseId,resourceType:el.dataset.programmeResource,resourceId:el.dataset.resourceId
+      }));
+      action='admin-academy-programme-resources-save';
+      body={programmeId:programme.id,resources:[...preserved,...selected]};
+    }
+    if(m.type==='programme-enrolment'){
+      const programme=academySelectedProgramme();
+      if(!programme||programme.access_mode!=='private'||!programme.plan_id)throw new Error('This programme does not have an active private subscription plan.');
+      const studentCode=$('#gbAcStudentCode')?.value?.trim()||'';
+      if(!studentCode)throw new Error('Enter the student’s Gifted Brainz code.');
+      action='admin-engagement-payment-create';
+      body={
+        studentCode,planId:programme.plan_id,
+        paymentMethod:$('#gbAcPaymentMethod')?.value||'bank_transfer',
+        amountNgn:0,
+        reference:$('#gbAcPaymentReference')?.value||'',
+        notes:$('#gbAcPaymentNotes')?.value||('Academy programme: '+programme.name)
+      };
+    }
+    if(m.type==='course'){
+      action='admin-academy-course-save';
+      const programmeId=$('#gbAcProgramme')?.value||'';
+      if(!programmeId)throw new Error('Choose the programme that will contain this subject.');
+      body={
+        title:$('#gbAcTitle')?.value||'',portalProgrammeId:programmeId,
+        description:$('#gbAcDescription')?.value||'',duration:'',
+        coverImageUrl:$('#gbAcCover')?.value||'',
+        enrollmentMode:$('#gbAcMode')?.value||'assigned_only',
+        certificateOnCompletion:false,status:$('#gbAcStatus')?.value||'draft'
+      };
+    }
+    if(m.type==='module'){
+      action='admin-academy-module-save';
+      Object.assign(body,{
+        courseId:$('#gbAcCourse')?.value||'',title:$('#gbAcTitle')?.value||'',
+        description:$('#gbAcDescription')?.value||'',sortOrder:$('#gbAcOrder')?.value||0,
+        status:$('#gbAcStatus')?.value||'published'
+      });
+    }
+    if(m.type==='lesson'){
+      action='admin-academy-lesson-save';
+      Object.assign(body,{
+        moduleId:$('#gbAcModule')?.value||'',title:$('#gbAcTitle')?.value||'',
+        description:$('#gbAcDescription')?.value||'',lessonType:$('#gbAcLessonType')?.value||'article',
+        content:$('#gbAcContent')?.value||'',mediaUrl:$('#gbAcMedia')?.value||'',
+        resourceUrl:$('#gbAcResource')?.value||'',durationMinutes:$('#gbAcDuration')?.value||0,
+        sortOrder:$('#gbAcOrder')?.value||0,linkedQuizId:$('#gbAcQuiz')?.value||'',
+        status:$('#gbAcStatus')?.value||'published'
+      });
+    }
+    if(m.type==='assignment'){
+      action='admin-academy-assignment-save';
+      const due=$('#gbAcDue')?.value||'';
+      Object.assign(body,{
+        courseId:academySelectedCourse()?.id||'',moduleId:$('#gbAcModule')?.value||'',
+        title:$('#gbAcTitle')?.value||'',instructions:$('#gbAcInstructions')?.value||'',
+        dueAt:due?cbtWatIso(due):'',maxScore:$('#gbAcMaxScore')?.value||100,
+        status:$('#gbAcStatus')?.value||'published'
+      });
+    }
+    if(m.type==='enrolment'){
+      action='admin-academy-enrolment-save';
+      Object.assign(body,{
+        courseId:academySelectedCourse()?.id||'',
+        studentIds:$$('[data-academy-student]:checked').map(x=>x.dataset.academyStudent),
+        groupIds:$$('[data-academy-group]:checked').map(x=>x.dataset.academyGroup),
+        status:'active'
+      });
+    }
+    if(m.type==='grade'){
+      action='admin-academy-submission-grade';
+      Object.assign(body,{submissionId:m.id,score:$('#gbAcScore')?.value,feedback:$('#gbAcFeedback')?.value||''});
+    }
+    result=await api(action,{method:'POST',body});
+    if(m.type==='programme'&&result?.programme)state.academySelectedProgrammeId=result.programme.id;
+    if(m.type==='course'&&result?.course){state.academySelectedProgrammeId=result.course.portal_programme_id;state.academySelectedCourseId=result.course.id;}
+    state.academyModal=null;
+    await loadAcademyAdminData(true);
+    toast(m.type==='grade'?'Assignment mark released.':m.type==='programme-enrolment'?'Programme enrolment/payment record created.':m.type==='programme-resources'?'Programme resources saved.':'Academy changes saved.');
   }catch(error){toast(error.message||'The Academy change could not be saved.');}
 }
 async function academyDeleteItem(type,id){

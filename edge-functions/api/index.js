@@ -2889,7 +2889,7 @@ async function handler(context) {
     if (action.startsWith('admin-academy')) {
       if (!(await isAdmin(context, request))) return bad('Administrator authentication required.', 401);
       if (action === 'admin-academy' && request.method === 'GET') {
-        const [courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, portalRows] = await Promise.all([
+        const [courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools] = await Promise.all([
           sbAll(context, 'gb_academy_courses', 'select=*&order=created_at.desc', 100, 10000),
           sbAll(context, 'gb_academy_modules', 'select=*&order=sort_order.asc', 200, 30000),
           sbAll(context, 'gb_academy_lessons', 'select=*&order=sort_order.asc', 300, 50000),
@@ -2899,11 +2899,63 @@ async function handler(context) {
           sbAll(context, 'gb_students', 'select=id,student_code,full_name,email,status&order=full_name.asc', 200, 20000),
           sbAll(context, 'gb_student_groups', 'select=id,name,description,status&order=name.asc', 100, 10000),
           sbAll(context, 'gb_student_group_members', 'select=group_id,student_id', 500, 50000),
-          sbAll(context, 'quizzes', 'select=id,title,slug,status&order=created_at.desc', 200, 20000),
-          sb(context, 'app_settings', { query: 'select=key,value&key=eq.portal_config&limit=1' })
+          sbAll(context, 'quizzes', 'select=id,title,slug,status,access_mode&order=created_at.desc', 250, 25000),
+          sbAll(context, 'gb_academy_programmes', 'select=*&order=created_at.asc', 100, 10000),
+          sbAll(context, 'gb_academy_programme_resources', 'select=*&order=created_at.asc', 800, 40000),
+          sbAll(context, 'question_pools', 'select=id,slug,name,description,access_mode&order=name.asc', 200, 10000)
         ]);
-        const parsedPortal = normalizePortalConfig(portalRows?.[0]?.value);
-        return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes: parsedPortal.programmes });
+        return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools });
+      }
+      if (action === 'admin-academy-programme-save' && request.method === 'POST') {
+        const id = cleanText(body.id || body.programmeId).slice(0,100);
+        const name = cleanText(body.name).slice(0,120);
+        const description = String(body.description || '').trim().slice(0,2500);
+        const details = String(body.details || '').trim().slice(0,12000);
+        const status = ['draft','published','archived'].includes(body.status) ? body.status : 'draft';
+        const accessMode = body.accessMode === 'private' ? 'private' : 'public';
+        const priceNgn = Number(body.priceNgn || 0);
+        const subscriptionDays = Math.floor(Number(body.subscriptionDays || 0));
+        const imageUrl = String(body.imageUrl || '').trim();
+        const ctaLabel = cleanText(body.ctaLabel || 'Enrolment information').slice(0,80);
+        const ctaUrl = String(body.ctaUrl || '').trim().slice(0,1200);
+        const durationLabel = cleanText(body.durationLabel || '').slice(0,100);
+        const outline = Array.isArray(body.outline) ? body.outline.slice(0,30).map(v => cleanText(v).slice(0,180)).filter(Boolean) : [];
+        if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,99}$/.test(id) || !name) return bad('Enter a valid programme ID and name.');
+        if (!Number.isFinite(priceNgn) || priceNgn < 0 || priceNgn > 100000000 || !Number.isInteger(subscriptionDays) || subscriptionDays < 0 || subscriptionDays > 3650) return bad('Enter a valid programme price and subscription duration.');
+        if (accessMode === 'private' && (priceNgn <= 0 || subscriptionDays < 1)) return bad('A private programme needs a price above zero and a subscription period.');
+        if (accessMode === 'public' && priceNgn !== 0) return bad('Public programmes must be free. Set the programme to Private to charge a subscription.');
+        if (imageUrl && !/^https:\/\//i.test(imageUrl) && !/^data:image\/(?:png|jpeg|webp);base64,/i.test(imageUrl)) return bad('Programme image must be an HTTPS image or an uploaded image.');
+        if (ctaUrl) { try { const u = new URL(ctaUrl); if (!['https:','mailto:'].includes(u.protocol) || u.username || u.password) throw new Error(); } catch { return bad('Enter a valid HTTPS or email programme contact link.'); } }
+        const saved = await sbRpc(context, 'gb_admin_save_academy_programme', {
+          p_programme_id:id, p_name:name, p_description:description, p_details:details,
+          p_image_url:imageUrl, p_status:status, p_access_mode:accessMode,
+          p_price_kobo:Math.round(priceNgn*100), p_subscription_days:subscriptionDays,
+          p_duration_label:durationLabel, p_cta_label:ctaLabel, p_cta_url:ctaUrl,
+          p_outline:outline
+        });
+        return json({ok:true,...saved});
+      }
+      if (action === 'admin-academy-programme-resources-save' && request.method === 'POST') {
+        const programmeId = cleanText(body.programmeId);
+        if (!programmeId) return bad('Choose an Academy programme.');
+        const resources = Array.isArray(body.resources) ? body.resources : [];
+        const saved = await sbRpc(context, 'gb_admin_save_academy_programme_resources', {
+          p_programme_id:programmeId, p_resources:resources
+        });
+        return json({ok:true,...saved});
+      }
+      if (action === 'admin-academy-topic-complete' && request.method === 'POST') {
+        const topicId = cleanText(body.topicId);
+        if (!isUuid(topicId)) return bad('Choose a valid Academy topic.');
+        const isCompleted = Boolean(body.isCompleted);
+        const now = new Date().toISOString();
+        const rows = await sb(context, 'gb_academy_modules', {
+          method:'PATCH', query:`id=eq.${enc(topicId)}&select=id,course_id,title,is_completed,completed_at,completed_by`,
+          body:{is_completed:isCompleted,completed_at:isCompleted?now:null,completed_by:isCompleted?'admin':''},
+          headers:{prefer:'return=representation'}
+        });
+        if (!rows?.length) return bad('Academy topic not found.',404);
+        return json({ok:true,topic:rows[0]});
       }
       if (action === 'admin-academy-course-save' && request.method === 'POST') {
         const id = cleanText(body.id), title = cleanText(body.title).slice(0, 140), description = String(body.description || '').trim().slice(0, 2500), duration = cleanText(body.duration).slice(0, 100), programmeId = cleanText(body.portalProgrammeId).slice(0, 80), status = ['draft','published','archived'].includes(body.status) ? body.status : 'draft', enrollmentMode = body.enrollmentMode === 'open' ? 'open' : 'assigned_only';

@@ -737,7 +737,8 @@ function academyAdminPage(){
     '<button class="btn btn-ghost" onclick="academyOpenModal(&quot;programme&quot;,&quot;'+escAttr(programme.id)+'&quot;)">Edit programme</button>'+
     '<button class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-resources&quot;)">Assign CBTs / Question Pools / Question Bank</button>'+
     (programme.access_mode==='private'?'<button class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-enrolment&quot;)">Enrol by student code</button>':'')+
-    '<button class="btn btn-primary" onclick="academyOpenModal(&quot;course&quot;)">＋ Add subject</button>':'';
+    '<button class="btn btn-primary" onclick="academyOpenModal(&quot;course&quot;)">＋ Add subject</button>'+
+    '<button class="btn btn-ghost danger" onclick="academyDeleteItem(&quot;programme&quot;,&quot;'+escAttr(programme.id)+'&quot;)">Delete programme</button>':'';
   const workspace=course?academyAdminCoursePanel(course):
     '<div class="gb-academy-empty-workspace"><h2>Build your Academy</h2><p>Choose a programme, add subjects, then add topics and learning resources.</p></div>';
   return shell(
@@ -916,10 +917,10 @@ async function academySaveModal(){
   }catch(error){toast(error.message||'The Academy change could not be saved.');}
 }
 async function academyDeleteItem(type,id){
-  const labels={course:'course and all its modules, lessons, enrolments, progress records and submissions',module:'module and its lessons',lesson:'lesson and its completion records',assignment:'assignment and its submissions'};
+  const labels={programme:'programme and its resource assignments and inactive access plan',course:'course and all its modules, lessons, enrolments, progress records and submissions',module:'module and its lessons',lesson:'lesson and its completion records',assignment:'assignment and its submissions'};
   if(!await appConfirm(`Delete this ${type}?`,`This permanently removes the ${labels[type]||type}. This cannot be undone.`,`Delete ${type}`))return;
   const action=`admin-academy-${type}-delete`;
-  try{await api(action,{method:'POST',body:{id}});if(type==='course'&&String(state.academySelectedCourseId)===String(id))state.academySelectedCourseId='';await loadAcademyAdminData(true);toast(`${type[0].toUpperCase()+type.slice(1)} deleted.`);}catch(error){toast(error.message||'Delete failed.');}
+  try{await api(action,{method:'POST',body:{id}});if(type==='course'&&String(state.academySelectedCourseId)===String(id))state.academySelectedCourseId='';if(type==='programme'){state.academySelectedProgrammeId='';state.academySelectedCourseId='';}await loadAcademyAdminData(true);toast(`${type[0].toUpperCase()+type.slice(1)} deleted.`);}catch(error){toast(error.message||'Delete failed.');}
 }
 async function academyRevokeStudent(studentId){if(!await appConfirm('Revoke this course enrolment?','The student will no longer be able to open course lessons or assignments.','Revoke access'))return;try{await api('admin-academy-enrolment-save',{method:'POST',body:{courseId:academySelectedCourse()?.id||'',studentIds:[studentId],status:'revoked'}});await loadAcademyAdminData(true);toast('Course access revoked.');}catch(error){toast(error.message||'Access could not be revoked.');}}
 

@@ -547,7 +547,7 @@ async function programmeResourceGate(context, request, resourceType, resourceId)
     query: `select=programme_id&resource_type=eq.${enc(resourceType)}&resource_id=eq.${enc(resourceId)}`
   });
   const programmeIds = [...new Set((links || []).map(row => String(row.programme_id)).filter(Boolean))];
-  if (!programmeIds.length) return { linked: false, ok: true, student: null };
+  if (!programmeIds.length) return { linked: false, privateProgrammeLinked:false, privateProgrammeAuthorized:false, ok: true, student: null };
 
   const programmes = await sb(context, 'gb_academy_programmes', {
     query: `select=id,status,access_mode&status=eq.published&id=in.(${programmeIds.map(enc).join(',')})`
@@ -561,8 +561,15 @@ async function programmeResourceGate(context, request, resourceType, resourceId)
   const activeProgrammeIds = student
     ? await studentEntitledResourceIds(context, student.id, 'programme')
     : [];
+  const privateProgrammeLinked = (programmes||[]).some(programme=>programme.access_mode==='private');
+  const privateProgrammeAuthorized = privateProgrammeLinked && (programmes||[]).some(
+    programme=>programme.access_mode==='private' && activeProgrammeIds.includes(String(programme.id))
+  );
   if (programmeResourceAccessAllowed(programmeIds, programmes, activeProgrammeIds)) {
-    return { linked: true, ok: true, student, programmes };
+    return {
+      linked:true,ok:true,student,programmes,
+      privateProgrammeLinked,privateProgrammeAuthorized
+    };
   }
   return {
     linked: true, ok: false, status: student ? 403 : 401,
@@ -656,7 +663,11 @@ async function checkStudentQuizAccess(context, request, quizId) {
   if (access.starts_at && Date.parse(access.starts_at) > now) return { ok: false, status: 409, message: 'This assessment has not opened yet.' };
   if (access.ends_at && Date.parse(access.ends_at) <= now) return { ok: false, status: 409, message: 'The assessment access window has closed.' };
   const student = programmeGate.student || await studentSessionForRequest(context, request);
-  if (programmeGate.linked) return { ok:true,access:{...access,programmeLinked:true},student };
+  // Only an active private-programme subscription overrides a CBT's standalone
+  // private/assigned/paid access settings. A public-programme link alone does not.
+  if (programmeGate.privateProgrammeAuthorized) {
+    return { ok:true,access:{...access,programmeLinked:true},student };
+  }
   if (access.access_mode === 'public' && !planGated) return { ok: true, access, student };
   if (!student) return { ok: false, status: 401, message: 'Sign in with your Gifted Brainz student account to access this assessment.', studentAccountRequired: true };
   if (planGated) {
@@ -4195,7 +4206,7 @@ async function handler(context) {
       const pool=poolRows[0];
       const programmeGate=await programmeResourceGate(context,request,'question_pool',pool.id);
       if(!programmeGate.ok)return json({error:programmeGate.message,studentAccountRequired:!!programmeGate.studentAccountRequired},programmeGate.status);
-      if(pool.access_mode==='private'&&!programmeGate.linked&&!(await isResourceActivationCodeValid(context,'pool',pool.id,request)))return privatePoolDenied(pool,await getAdministratorWhatsAppNumber(context));
+      if(pool.access_mode==='private'&&!programmeGate.privateProgrammeAuthorized&&!(await isResourceActivationCodeValid(context,'pool',pool.id,request)))return privatePoolDenied(pool,await getAdministratorWhatsAppNumber(context));
       const topics=await sbAll(context,'pool_topics',`select=id,name,position&pool_id=eq.${enc(pool.id)}&order=position.asc,created_at.asc`,200,2000);
       const counts=new Map();
       if(topics.length){
@@ -4235,7 +4246,7 @@ async function handler(context) {
       const pool=poolRows[0];
       const programmeGate=await programmeResourceGate(context,request,'question_pool',pool.id);
       if(!programmeGate.ok)return json({error:programmeGate.message,studentAccountRequired:!!programmeGate.studentAccountRequired},programmeGate.status);
-      if(pool.access_mode==='private'&&!programmeGate.linked&&!(await isResourceActivationCodeValid(context,'pool',pool.id,request)))return privatePoolDenied(pool,await getAdministratorWhatsAppNumber(context));
+      if(pool.access_mode==='private'&&!programmeGate.privateProgrammeAuthorized&&!(await isResourceActivationCodeValid(context,'pool',pool.id,request)))return privatePoolDenied(pool,await getAdministratorWhatsAppNumber(context));
       const topicRows=await sb(context,'pool_topics',{query:`select=id&pool_id=eq.${enc(pool.id)}&id=in.(${topicIds.map(enc).join(',')})`});
       if(topicRows.length!==topicIds.length)return bad('One or more selected topics were not found in this pool.',400);
 
@@ -4329,7 +4340,7 @@ async function handler(context) {
       const pool=questionRows[0];
       const programmeGate=await programmeResourceGate(context,request,'question_pool',pool.id);
       if(!programmeGate.ok)return json({error:programmeGate.message,studentAccountRequired:!!programmeGate.studentAccountRequired},programmeGate.status);
-      if(pool.access_mode==='private'&&!programmeGate.linked&&!(await isResourceActivationCodeValid(context,'pool',pool.id,request)))return privatePoolDenied(pool,await getAdministratorWhatsAppNumber(context));
+      if(pool.access_mode==='private'&&!programmeGate.privateProgrammeAuthorized&&!(await isResourceActivationCodeValid(context,'pool',pool.id,request)))return privatePoolDenied(pool,await getAdministratorWhatsAppNumber(context));
       const progressRows=await sb(context,'pool_study_progress',{query:`select=question_ids,topic_ids,answers&pool_id=eq.${enc(pool.id)}&device_id=eq.${enc(deviceId)}&limit=1`});
       const progress=progressRows[0];
       if(!progress||!Array.isArray(progress.question_ids)||!progress.question_ids.includes(questionId))return bad('Start Study Mode for this question before using Ask AI.',403);
@@ -4369,7 +4380,7 @@ async function handler(context) {
       const pool=poolRows[0];
       const programmeGate=await programmeResourceGate(context,request,'question_pool',pool.id);
       if(!programmeGate.ok)return json({error:programmeGate.message,studentAccountRequired:!!programmeGate.studentAccountRequired},programmeGate.status);
-      if(pool.access_mode==='private'&&!programmeGate.linked&&!(await isResourceActivationCodeValid(context,'pool',pool.id,request)))return privatePoolDenied(pool,await getAdministratorWhatsAppNumber(context));
+      if(pool.access_mode==='private'&&!programmeGate.privateProgrammeAuthorized&&!(await isResourceActivationCodeValid(context,'pool',pool.id,request)))return privatePoolDenied(pool,await getAdministratorWhatsAppNumber(context));
       const qRows=await sb(context,'questions',{query:`select=id,topic_id,answer,explanation,options&pool_id=eq.${enc(pool.id)}&id=eq.${enc(questionId)}&limit=1`});
       if(!qRows.length)return bad('Question not found in this pool.',404);
       const q=qRows[0];
@@ -4403,7 +4414,7 @@ async function handler(context) {
       if(!poolRows.length)return bad('Question Pool not found.',404);
       const programmeGate=await programmeResourceGate(context,request,'question_pool',poolRows[0].id);
       if(!programmeGate.ok)return json({error:programmeGate.message,studentAccountRequired:!!programmeGate.studentAccountRequired},programmeGate.status);
-      if(poolRows[0].access_mode==='private'&&!programmeGate.linked&&!(await isResourceActivationCodeValid(context,'pool',poolRows[0].id,request)))return privatePoolDenied(poolRows[0],await getAdministratorWhatsAppNumber(context));
+      if(poolRows[0].access_mode==='private'&&!programmeGate.privateProgrammeAuthorized&&!(await isResourceActivationCodeValid(context,'pool',poolRows[0].id,request)))return privatePoolDenied(poolRows[0],await getAdministratorWhatsAppNumber(context));
       const index=validInteger(body.questionIndex,0,0,100000);
       const flags=Array.isArray(body.flags)?body.flags.map(cleanText).filter(isUuid).slice(0,2000):[];
       await sb(context,'pool_study_progress',{method:'PATCH',query:`pool_id=eq.${enc(poolRows[0].id)}&device_id=eq.${enc(deviceId)}`,body:{question_index:index,flags,updated_at:new Date().toISOString()},headers:{prefer:'return=minimal'}});
@@ -4419,7 +4430,7 @@ async function handler(context) {
       if(!poolRows.length)return bad('Question Pool not found.',404);
       const programmeGate=await programmeResourceGate(context,request,'question_pool',poolRows[0].id);
       if(!programmeGate.ok)return json({error:programmeGate.message,studentAccountRequired:!!programmeGate.studentAccountRequired},programmeGate.status);
-      if(poolRows[0].access_mode==='private'&&!programmeGate.linked&&!(await isResourceActivationCodeValid(context,'pool',poolRows[0].id,request)))return privatePoolDenied(poolRows[0],await getAdministratorWhatsAppNumber(context));
+      if(poolRows[0].access_mode==='private'&&!programmeGate.privateProgrammeAuthorized&&!(await isResourceActivationCodeValid(context,'pool',poolRows[0].id,request)))return privatePoolDenied(poolRows[0],await getAdministratorWhatsAppNumber(context));
       await sb(context,'pool_study_progress',{method:'DELETE',query:`pool_id=eq.${enc(poolRows[0].id)}&device_id=eq.${enc(deviceId)}`});
       return json({ok:true});
     }
@@ -4433,7 +4444,7 @@ async function handler(context) {
       if(!poolRows?.length)return bad('Question Pool not found.',404);
       const programmeGate=await programmeResourceGate(context,request,'question_pool',poolId);
       if(!programmeGate.ok)return json({error:programmeGate.message,studentAccountRequired:!!programmeGate.studentAccountRequired},programmeGate.status);
-      if(poolRows[0].access_mode==='private'&&!programmeGate.linked&&!(await isResourceActivationCodeValid(context,'pool',poolId,request)))return privatePoolDenied(poolRows[0],await getAdministratorWhatsAppNumber(context));
+      if(poolRows[0].access_mode==='private'&&!programmeGate.privateProgrammeAuthorized&&!(await isResourceActivationCodeValid(context,'pool',poolId,request)))return privatePoolDenied(poolRows[0],await getAdministratorWhatsAppNumber(context));
       const attemptRows=await sb(context,'pool_practice_attempts',{query:`select=*&id=eq.${enc(attemptId)}&pool_id=eq.${enc(poolId)}&limit=1`});
       if(!attemptRows.length)return bad('Practice attempt not found.',404);
       const attempt=attemptRows[0];

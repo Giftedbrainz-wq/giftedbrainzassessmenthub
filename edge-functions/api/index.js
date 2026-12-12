@@ -1917,7 +1917,7 @@ async function handler(context) {
     // Learner-only APIs require a valid persisted student session. The UI gate is
     // backed by this server-side check so direct API calls cannot bypass sign-in.
     const learnerOnlyActions = new Set([
-      'public-quiz','public-library','public-pool','attempt-start','attempt',
+      'public-quiz','public-library','public-pool','student-learning-catalogue','attempt-start','attempt',
       'attempt-ai-review','attempt-study-ai','attempt-study-feedback',
       'result-access','leaderboard',
       'pool-session-start','pool-study-ai','pool-study-answer','pool-study-position','pool-study-reset','pool-practice-submit',
@@ -1928,6 +1928,53 @@ async function handler(context) {
     if (learnerOnlyActions.has(action)) {
       const signedInStudent = await studentSessionForRequest(context, request);
       if (!signedInStudent) return bad('Sign in to your Gifted Brainz account before accessing this resource.', 401);
+    }
+
+    if (action === 'student-learning-catalogue' && request.method === 'GET') {
+      const [libraries, pools] = await Promise.all([
+        sbAll(context, 'cbt_libraries', 'select=id,slug,name,description,access_mode&access_mode=eq.public&order=name.asc', 200, 10000),
+        sbAll(context, 'question_pools', 'select=id,slug,name,description,access_mode&access_mode=eq.public&order=name.asc', 200, 10000)
+      ]);
+      const libraryIds = (libraries || []).map(row => String(row.id));
+      const poolIds = (pools || []).map(row => String(row.id));
+      const [libraryItems, poolTopics] = await Promise.all([
+        libraryIds.length
+          ? sbAll(context, 'cbt_library_items', `select=library_id,quiz_id&library_id=in.(${libraryIds.map(enc).join(',')})`, 500, 50000)
+          : [],
+        poolIds.length
+          ? sbAll(context, 'pool_topics', `select=id,pool_id&pool_id=in.(${poolIds.map(enc).join(',')})`, 500, 50000)
+          : []
+      ]);
+      const linkedQuizIds = [...new Set((libraryItems || []).map(row => String(row.quiz_id)))];
+      const publishedQuizIds = new Set();
+      for (let offset = 0; offset < linkedQuizIds.length; offset += 100) {
+        const chunk = linkedQuizIds.slice(offset, offset + 100);
+        const rows = await sb(context, 'quizzes', {
+          query: `select=id&status=eq.published&id=in.(${chunk.map(enc).join(',')})&limit=100`
+        });
+        for (const row of rows || []) publishedQuizIds.add(String(row.id));
+      }
+      const libraryCounts = new Map();
+      for (const item of libraryItems || []) {
+        const libraryId = String(item.library_id);
+        if (!publishedQuizIds.has(String(item.quiz_id))) continue;
+        libraryCounts.set(libraryId, (libraryCounts.get(libraryId) || 0) + 1);
+      }
+      const poolCounts = new Map();
+      for (const topic of poolTopics || []) {
+        const poolId = String(topic.pool_id);
+        poolCounts.set(poolId, (poolCounts.get(poolId) || 0) + 1);
+      }
+      return json({
+        libraries: (libraries || []).map(row => ({
+          id: row.id, slug: row.slug, name: row.name, description: row.description,
+          accessMode: row.access_mode, assessmentCount: libraryCounts.get(String(row.id)) || 0
+        })),
+        pools: (pools || []).map(row => ({
+          id: row.id, slug: row.slug, name: row.name, description: row.description,
+          accessMode: row.access_mode, topicCount: poolCounts.get(String(row.id)) || 0
+        }))
+      });
     }
 
     // Public Daily Challenge endpoints enforce release times and private result tokens.
@@ -2982,8 +3029,18 @@ async function handler(context) {
       }, 4);
       for (const page of quizAndAccessPages) { quizzes.push(...page.quizRows); accessRows.push(...page.rules); }
       const accessMap = new Map(accessRows.map(a => [String(a.quiz_id), a]));
-      const attemptRows = await sb(context, 'attempts', { query: `select=id,quiz_id,student_name,score,total,percent,pass_mark,status,submitted_at,attempt_no&student_id=eq.${enc(student.id)}&status=eq.submitted&order=submitted_at.desc&limit=30` });
+      const attemptRows = await sb(context, 'attempts', { query: `select=id,quiz_id,student_name,score,total,percent,pass_mark,status,submitted_at,attempt_no,result_token&student_id=eq.${enc(student.id)}&status=eq.submitted&order=submitted_at.desc&limit=30` });
       const quizMap = new Map(quizzes.map(q => [String(q.id), q]));
+      const resultQuizIds = [...new Set((attemptRows || []).map(row => String(row.quiz_id)))];
+      const resultQuizPages = [];
+      for (let offset = 0; offset < resultQuizIds.length; offset += 100) {
+        const chunk = resultQuizIds.slice(offset, offset + 100);
+        const rows = await sb(context, 'quizzes', {
+          query: `select=id,title,status,result_released&id=in.(${chunk.map(enc).join(',')})&limit=100`
+        });
+        resultQuizPages.push(...(rows || []));
+      }
+      const resultQuizMap = new Map(resultQuizPages.map(row => [String(row.id), row]));
       const assignmentCounts = new Map();
       for (const row of assigned) assignmentCounts.set(String(row.quiz_id), (assignmentCounts.get(String(row.quiz_id)) || 0) + 1);
       const cards = quizzes.map(q => ({ ...q, access: accessMap.get(String(q.id)) || null, assignmentCount: assignmentCounts.get(String(q.id)) || 0 }));
@@ -2991,7 +3048,17 @@ async function handler(context) {
       for (let offset = 0; offset < groupIds.length; offset += 100) groupChunks.push(groupIds.slice(offset, offset + 100));
       const groupPages = await withConcurrency(groupChunks, idChunk => sb(context, 'gb_student_groups', { query: `select=id,name,description&status=eq.active&id=in.(${idChunk.map(enc).join(',')})&limit=100` }), 4);
       const groups = groupPages.flatMap(rows => rows || []);
-      return json({ student: { id: student.id, studentCode: student.student_code, fullName: student.full_name, email: student.email, phone: student.phone }, groups, assessments: cards, recentResults: (attemptRows || []).map(a => ({ ...a, quizTitle: quizMap.get(String(a.quiz_id))?.title || 'Assessment' })) });
+      const recentResults = (attemptRows || []).map(a => {
+        const resultQuiz = resultQuizMap.get(String(a.quiz_id));
+        const resultAvailable = Boolean(a.result_token && resultQuiz?.status === 'published' && resultQuiz?.result_released === true);
+        return {
+          ...a,
+          quizTitle: resultQuiz?.title || quizMap.get(String(a.quiz_id))?.title || 'Assessment',
+          resultAvailable,
+          resultToken: resultAvailable ? String(a.result_token) : ''
+        };
+      });
+      return json({ student: { id: student.id, studentCode: student.student_code, fullName: student.full_name, email: student.email, phone: student.phone }, groups, assessments: cards, recentResults });
     }
 
     // Administrator-only student, cohort and assessment access management.

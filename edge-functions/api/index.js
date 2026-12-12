@@ -222,9 +222,6 @@ async function verifyAcademyUser(context, request) {
     }, context);
     const user = result.data;
     if (!user || !user.id || !user.email) return { ok: false, status: 401, error: 'Your student session is invalid. Please sign in again.' };
-    if (!(user.email_confirmed_at || user.confirmed_at)) {
-      return { ok: false, status: 403, error: 'Please verify your email address before accessing examinations.' };
-    }
     return { ok: true, user: user };
   } catch (error) {
     const status = Number(error && (error.status || error.supabaseStatus) || 0);
@@ -287,6 +284,24 @@ async function isAdmin(context, request) {
 }
 
 const loginFailures = new Map();
+// Lightweight abuse control for anonymous account creation (5 attempts per IP per 15 minutes).
+const academySignupAttempts = new Map();
+function academySignupAllowed(ip, now = Date.now()) {
+  const key = String(ip || 'unknown').slice(0, 200);
+  const current = academySignupAttempts.get(key);
+  if (!current || now - current.windowStart >= 15 * 60 * 1000) {
+    academySignupAttempts.set(key, { windowStart: now, count: 1 });
+    return true;
+  }
+  if (current.count >= 5) return false;
+  current.count += 1;
+  if (academySignupAttempts.size > 2000) {
+    for (const [storedIp, record] of academySignupAttempts) {
+      if (now - record.windowStart >= 15 * 60 * 1000) academySignupAttempts.delete(storedIp);
+    }
+  }
+  return true;
+}
 const LOGIN_MAX_ATTEMPTS = 8;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_LOCK_MS = 15 * 60 * 1000;
@@ -1650,6 +1665,52 @@ async function handler(context) {
         return json({ configured: false, error: 'Student sign-in is not configured. Add SUPABASE_ANON_KEY to the EdgeOne environment.' }, 503);
       }
       return json({ configured: true, supabaseUrl: supabaseUrl, supabaseAnonKey: supabaseAnonKey });
+    }
+
+    if (action === 'academy-signup' && request.method === 'POST') {
+      const origin = String(request.headers.get('origin') || '');
+      if (origin && origin !== new URL(request.url).origin) return bad('Account creation requests must come from the academy website.', 403);
+      const email = cleanText(body.email).toLowerCase();
+      const password = String(body.password || '');
+      const fullName = cleanText(body.fullName).slice(0, 100);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return bad('Enter a valid email address.');
+      if (password.length < 8 || password.length > 72) return bad('Use a password between 8 and 72 characters.');
+      if (!fullName) return bad('Enter your full name.');
+      if (!academySignupAllowed(clientIp(request))) return bad('Too many account-creation attempts. Please try again in 15 minutes.', 429);
+
+      const supabaseUrl = sbBase(context);
+      const secretKey = sbKey(context);
+      if (!supabaseUrl || !secretKey) return bad('Account creation is not configured on the server.', 503);
+      try {
+        // Create and confirm the account server-side. The Supabase secret key never leaves EdgeOne.
+        const result = await supabaseFetch(supabaseUrl + '/auth/v1/admin/users', {
+          method: 'POST',
+          headers: {
+            apikey: secretKey,
+            authorization: 'Bearer ' + secretKey,
+            'content-type': 'application/json',
+            accept: 'application/json'
+          },
+          body: JSON.stringify({
+            email: email,
+            password: password,
+            email_confirm: true,
+            user_metadata: { full_name: fullName }
+          })
+        }, context);
+        const user = result.data && (result.data.user || result.data);
+        if (!user || !user.id) throw new Error('Supabase did not return the new user record.');
+        return json({ ok: true, user: { id: user.id, email: user.email || email } }, 201);
+      } catch (error) {
+        const status = Number(error && (error.status || error.supabaseStatus) || 0);
+        const detail = String(error && error.message || '').toLowerCase();
+        if (status === 409 || status === 422 || /already (?:registered|exists)|user already|duplicate/i.test(detail)) {
+          return bad('An account may already exist with this email. Sign in or use Forgot password.', 409);
+        }
+        if (status === 400) return bad(error.message || 'The account details were rejected. Check the email and password.', 400);
+        console.error('Academy account creation failed:', status || 'network error');
+        return bad('Account creation is temporarily unavailable. Please try again.', 503);
+      }
     }
 
     if (action === 'academy-catalog' && request.method === 'GET') {

@@ -9,7 +9,7 @@ const css=fs.readFileSync(new URL('./upgrade-v51.15.css',import.meta.url),'utf8'
 const sql=fs.readFileSync(new URL('./schema_upgrade_v51_15.sql',import.meta.url),'utf8');
 const cases=[
  ['UUID name-shadow fix', !api.includes('const isUuid = /^[0-9a-f]')&&api.includes('const identifierIsUuid =')&&api.includes('isUuid(activeId)')],
- ['Candidate name visible on start',app.includes('gb-name-identity')&&app.includes('candidateSavedName')],
+ ['Signed-in candidate email identity visible on start',app.includes('gb-name-identity')&&app.includes('candidateSavedEmail')&&app.includes('emailDisplayName')],
  ['Leaderboard shows time on podium & rows',app.includes('function leaderboardTime')&&(app.match(/gb-rank-time/g)||[]).length>=2],
  ['Admin CBT searchable',app.includes('function filterAdminCbts()')&&app.includes('gbCbtSearch')],
  ['Admin library picker searchable',app.includes('filterLibraryPicker(this)')],

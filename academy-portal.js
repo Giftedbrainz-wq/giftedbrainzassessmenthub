@@ -52,7 +52,7 @@
     if(google){
       google.disabled=state.busy;
       const text=google.querySelector('[data-academy-label]');
-      if(text)text.textContent=state.busy?(label||'Please wait…'):'Sign in with Google';
+      if(text)text.textContent=state.busy?(label||'Please wait…'):'Continue with Google';
     }
   }
   function stopHeroCarousel(root){
@@ -117,18 +117,50 @@
     const root=document.getElementById('app');
     if(!root)return;
     stopHeroCarousel(root);
+    const view=mode==='signup'?'signup':mode==='reset'?'reset':mode==='recovery'?'recovery':'signin';
+    const title=view==='signup'?'Create your account':view==='reset'?'Reset your password':view==='recovery'?'Choose a new password':'Student Login';
+    const subtitle=view==='signup'?'Create your Gifted Brainz account with your email address and a password.':view==='reset'?'We will send a secure password-reset link if the account exists.':view==='recovery'?'Choose a new password for your Gifted Brainz account.':'Sign in with your email and password, or continue with Google.';
+    const fields=view==='signup'
+      ? '<label>Full name<input name="fullName" type="text" autocomplete="name" maxlength="100" required placeholder="Enter your full name"></label><label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"></label><label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters"></label>'
+      : view==='signin'
+        ? '<label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"></label><label>Password<input name="password" type="password" autocomplete="current-password" required placeholder="Enter your password"></label>'
+        : view==='reset'
+          ? '<label>Email address<input name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"></label>'
+          : '<label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters"></label><label>Confirm new password<input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Enter the password again"></label>';
+    const submitLabel=view==='signup'?'Create account':view==='reset'?'Send reset link':view==='recovery'?'Update password':'Sign in';
+    const googleMarkup=(view==='signin'||view==='signup')
+      ? '<button id="academyGoogleSignIn" class="academy-google-button academy-google-only-button" type="button"><span class="academy-google-mark" aria-hidden="true">G</span><span data-academy-label>Continue with Google</span></button><div class="academy-divider"><span>OR USE EMAIL</span></div>'
+      : '';
+    const utility=view==='signin'
+      ? '<div class="academy-auth-utility"><button type="button" class="academy-text-button" data-academy-mode="reset">Forgot password?</button></div>'
+      : '';
+    const switchMarkup=view==='signin'
+      ? '<div class="academy-auth-switch">New to Gifted Brainz? <button type="button" class="academy-text-button" data-academy-mode="signup">Create an account</button></div>'
+      : view==='signup'
+        ? '<div class="academy-auth-switch">Already have an account? <button type="button" class="academy-text-button" data-academy-mode="signin">Sign in</button></div>'
+        : view==='reset'
+          ? '<div class="academy-auth-switch"><button type="button" class="academy-text-button" data-academy-mode="signin">Back to sign in</button></div>'
+          : '';
     root.innerHTML=
       '<main class="academy-page academy-student-login-page">'+
       '<header class="academy-login-nav"><a class="academy-brand" href="'+esc(location.pathname)+'"><img src="assets/icon.png" alt=""><span><strong>GIFTED BRAINZ</strong><small>ASSESSMENT EXAMINATION ACADEMY</small></span></a>'+themeControl()+'</header>'+
-      '<section class="academy-google-only-wrap"><div class="academy-google-only-card">'+
+      '<section class="academy-google-only-wrap"><div class="academy-google-only-card academy-email-auth-card">'+
       '<a class="academy-login-logo" href="'+esc(location.pathname)+'" aria-label="Return to homepage"><img src="assets/icon.png" alt="Gifted Brainz"></a>'+
-      '<div class="academy-kicker academy-centre">STUDENT PORTAL</div><h1>Student Login</h1>'+
-      '<p class="academy-google-only-sub">Sign in securely with your Google account.</p>'+
+      '<div class="academy-kicker academy-centre">STUDENT PORTAL</div><h1>'+title+'</h1>'+
+      '<p class="academy-google-only-sub">'+subtitle+'</p>'+
       (msg?'<div id="academyAuthMessage" class="academy-message '+(kind||'error')+'" role="alert">'+esc(msg)+'</div>':'<div id="academyAuthMessage" class="academy-message" role="alert" hidden></div>')+
-      '<button id="academyGoogleSignIn" class="academy-google-button academy-google-only-button" type="button"><span class="academy-google-mark">G</span><span data-academy-label>Sign in with Google</span></button>'+
+      googleMarkup+
+      '<form id="academyEmailForm" class="academy-auth-form" novalidate>'+fields+'<button class="academy-primary-button" type="submit" data-academy-submit>'+submitLabel+'</button></form>'+
+      utility+switchMarkup+
+      ((view==='signin'||view==='signup')?'<p class="academy-auth-note">Email and password accounts are ready to use immediately. No email verification code is required.</p>':'')+
       '<a class="academy-login-home-link" href="'+esc(location.pathname)+'">← Back to homepage</a>'+
       '</div></section>'+
       '<footer class="academy-footer">Gifted Brainz Assessment Examination Academy</footer></main>';
+    const form=document.getElementById('academyEmailForm');
+    if(form)form.addEventListener('submit',function(event){event.preventDefault();submit(view,new FormData(form));});
+    root.querySelectorAll('[data-academy-mode]').forEach(function(button){
+      button.addEventListener('click',function(){authView(button.getAttribute('data-academy-mode'));});
+    });
     const google=document.getElementById('academyGoogleSignIn');
     if(google)google.addEventListener('click',googleSignIn);
   }
@@ -136,28 +168,41 @@
     try{
       await init();busy(true);
       if(mode==='reset'){
-        const email=String(values.get('email')||'').trim().toLowerCase();if(!email)throw new Error('Enter your email address.');
-        const r=await state.client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname+'?reset=1'});if(r.error)throw r.error;
-        authView('signin','Password reset instructions have been sent if the account exists. Check your email.','success');return;
+        const email=String(values.get('email')||'').trim().toLowerCase();
+        if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error('Enter a valid email address.');
+        const r=await state.client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname+'?reset=1'});
+        if(r.error)throw r.error;
+        authView('signin','If that email address belongs to an account, a password-reset link has been sent.','success');return;
       }
       if(mode==='recovery'){
         const password=String(values.get('password')||''),confirm=String(values.get('confirmPassword')||'');
         if(password.length<8)throw new Error('Use a password with at least 8 characters.');
         if(password!==confirm)throw new Error('The passwords do not match.');
         const r=await state.client.auth.updateUser({password:password});if(r.error)throw r.error;
-        history.replaceState({},'',location.pathname);authView('signin','Your password has been updated. Sign in with your new password.','success');return;
+        await state.client.auth.signOut();sync(null);state.recovery=false;
+        history.replaceState({},'',location.pathname+'?student=1');
+        authView('signin','Your password has been updated. Sign in with your new password.','success');return;
       }
       const email=String(values.get('email')||'').trim().toLowerCase(),password=String(values.get('password')||'');
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error('Enter a valid email address.');
       if(password.length<8)throw new Error('Your password must contain at least 8 characters.');
       if(mode==='signup'){
-        const fullName=String(values.get('fullName')||'').trim();if(!fullName)throw new Error('Enter your full name.');
-        const r=await state.client.auth.signUp({email:email,password:password,options:{data:{full_name:fullName},emailRedirectTo:location.origin+location.pathname}});
-        if(r.error)throw r.error;
-        if(r.data&&r.data.session){sync(r.data.session);await afterSignIn();}
-        else authView('signin','Your account has been created. Check your email for the verification link before signing in.','success');
+        const fullName=String(values.get('fullName')||'').trim();
+        if(!fullName)throw new Error('Enter your full name.');
+        if(fullName.length>100)throw new Error('Your name must be 100 characters or fewer.');
+        const response=await fetch(API+'?action=academy-signup',{
+          method:'POST',
+          headers:{'content-type':'application/json',accept:'application/json'},
+          body:JSON.stringify({email:email,password:password,fullName:fullName})
+        });
+        const created=await response.json().catch(function(){return {};});
+        if(!response.ok)throw new Error(created.error||'Your account could not be created. Please try again.');
+        const signedIn=await state.client.auth.signInWithPassword({email:email,password:password});
+        if(signedIn.error)throw new Error('Your account was created, but automatic sign-in did not complete. Sign in with the email and password you just created.');
+        sync(signedIn.data?signedIn.data.session:null);await afterSignIn();
       }else{
-        const r=await state.client.auth.signInWithPassword({email:email,password:password});if(r.error)throw r.error;
+        const r=await state.client.auth.signInWithPassword({email:email,password:password});
+        if(r.error)throw r.error;
         sync(r.data?r.data.session:null);await afterSignIn();
       }
     }catch(e){message(e&&e.message?e.message:'Unable to complete sign in. Please try again.');}
@@ -278,7 +323,7 @@
     try{
       await init();
       const params=new URLSearchParams(location.search);
-      if(state.recovery||params.has('reset'))return authView('signin','Password recovery is not available on the Google-only student portal. Use your Google account to sign in.');
+      if(state.recovery||params.has('reset'))return authView('recovery','Choose a new password for your account.','success');
       if(state.user)return renderHome();
       if(params.get('student')==='1')return authView('signin');
       return landingView();

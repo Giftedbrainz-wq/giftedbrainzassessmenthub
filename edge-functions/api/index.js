@@ -2136,44 +2136,75 @@ async function handler(context) {
     if (action === 'student-learning-catalogue' && request.method === 'GET') {
       const student=await studentSessionForRequest(context,request);
       if(!student)return bad('Sign in to your Gifted Brainz account before accessing this resource.',401);
-      const [pools, links, programmes, entitledProgrammeIds] = await Promise.all([
+      const [libraries,pools,poolLinks,libraryItems,programmeRows,entitledProgrammeIds] = await Promise.all([
+        sbAll(context,'cbt_libraries','select=id,slug,name,description,access_mode&order=name.asc',200,10000),
         sbAll(context,'question_pools','select=id,slug,name,description,access_mode&order=name.asc',200,10000),
         sbAll(context,'gb_academy_programme_resources','select=programme_id,resource_id&resource_type=eq.question_pool',800,50000),
+        sbAll(context,'cbt_library_items','select=library_id,quiz_id&order=position.asc,created_at.asc',500,50000),
         sbAll(context,'gb_academy_programmes','select=id,status,access_mode',100,10000),
         studentEntitledResourceIds(context,student.id,'programme')
       ]);
-      const programmeMap=new Map((programmes||[]).map(p=>[String(p.id),p]));
-      const accessibleProgrammeIds=new Set((programmes||[]).filter(p=>
+      const accessibleProgrammeIds=new Set((programmeRows||[]).filter(p=>
         p.status==='published'&&(p.access_mode==='public'||(p.access_mode==='private'&&entitledProgrammeIds.includes(String(p.id))))
       ).map(p=>String(p.id)));
-      const linksByPool=new Map();
-      for(const link of links||[]){
+      const poolLinksById=new Map();
+      for(const link of poolLinks||[]){
         const id=String(link.resource_id);
-        if(!linksByPool.has(id))linksByPool.set(id,[]);
-        linksByPool.get(id).push(String(link.programme_id));
+        if(!poolLinksById.has(id))poolLinksById.set(id,[]);
+        poolLinksById.get(id).push(String(link.programme_id));
       }
       const visiblePools=(pools||[]).filter(pool=>{
-        const linkedProgrammes=linksByPool.get(String(pool.id))||[];
-        if(!linkedProgrammes.length)return true;
-        return linkedProgrammes.some(programmeId=>accessibleProgrammeIds.has(programmeId));
+        const linked=poolLinksById.get(String(pool.id))||[];
+        return !linked.length||linked.some(programmeId=>accessibleProgrammeIds.has(programmeId));
       });
       const poolIds=visiblePools.map(pool=>String(pool.id));
       const poolTopics=poolIds.length
-        ?await sbAll(context,'pool_topics',`select=id,pool_id&pool_id=in.(${poolIds.map(enc).join(',')})`,500,50000)
+        ?await sbAll(context,'pool_topics','select=id,pool_id&pool_id=in.('+poolIds.map(enc).join(',')+')',500,50000)
         :[];
       const topicCounts=new Map();
       for(const topic of poolTopics){
         const id=String(topic.pool_id);
         topicCounts.set(id,(topicCounts.get(id)||0)+1);
       }
+      const libraryQuizIds=[...new Set((libraryItems||[]).map(item=>String(item.quiz_id)).filter(Boolean))];
+      const libraryQuizzes=[];
+      for(let offset=0;offset<libraryQuizIds.length;offset+=100){
+        const chunk=libraryQuizIds.slice(offset,offset+100);
+        const rows=await sb(context,'quizzes',{query:'select=id&status=eq.published&id=in.('+chunk.map(enc).join(',')+')&limit=100'});
+        libraryQuizzes.push(...(rows||[]));
+      }
+      const publishedLibraryQuizIds=new Set(libraryQuizzes.map(q=>String(q.id)));
+      const libraryProgrammeLinks=libraryQuizIds.length
+        ?await sbAll(context,'gb_academy_programme_resources','select=programme_id,resource_id&resource_type=eq.assessment&resource_id=in.('+libraryQuizIds.map(enc).join(',')+')',800,50000)
+        :[];
+      const linksByQuiz=new Map();
+      for(const link of libraryProgrammeLinks||[]){
+        const id=String(link.resource_id);
+        if(!linksByQuiz.has(id))linksByQuiz.set(id,[]);
+        linksByQuiz.get(id).push(String(link.programme_id));
+      }
+      const visibleLibraryQuizIds=new Set(libraryQuizIds.filter(id=>{
+        if(!publishedLibraryQuizIds.has(id))return false;
+        const linked=linksByQuiz.get(id)||[];
+        return !linked.length||linked.some(programmeId=>accessibleProgrammeIds.has(programmeId));
+      }));
+      const libraryCounts=new Map();
+      for(const item of libraryItems||[]){
+        const libraryId=String(item.library_id);
+        if(!visibleLibraryQuizIds.has(String(item.quiz_id)))continue;
+        libraryCounts.set(libraryId,(libraryCounts.get(libraryId)||0)+1);
+      }
       return json({
-        libraries:[],
+        libraries:(libraries||[]).map(library=>({
+          id:library.id,slug:library.slug,name:library.name,description:library.description,
+          accessMode:library.access_mode,assessmentCount:libraryCounts.get(String(library.id))||0
+        })),
         pools:visiblePools.map(pool=>{
-          const linkedProgrammes=linksByPool.get(String(pool.id))||[];
+          const linked=poolLinksById.get(String(pool.id))||[];
           return {
             id:pool.id,slug:pool.slug,name:pool.name,description:pool.description,
-            accessMode:linkedProgrammes.length?'programme':pool.access_mode,
-            programmeLinked:linkedProgrammes.length>0,
+            accessMode:linked.length?'programme':pool.access_mode,
+            programmeLinked:linked.length>0,
             topicCount:topicCounts.get(String(pool.id))||0
           };
         })
@@ -4102,9 +4133,42 @@ async function handler(context) {
     }
 
     if (action === 'public-library' && request.method === 'GET') {
-      return bad('The separate CBT Library has been retired. Open assessments from the Assessment Centre or your Academy programme.',410);
+      const identifier=cleanText(url.searchParams.get('id'));
+      if(!identifier)return bad('CBT Library link is required.');
+      const deviceId=deviceIdForRequest(request);
+      const libraryRows=await sb(context,'cbt_libraries',{query:'select=id,slug,name,description,access_mode&slug=eq.'+enc(identifier)+'&limit=1'});
+      if(!libraryRows.length)return bad('CBT Library not found.',404);
+      const library=libraryRows[0];
+      if(library.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'library',library.id,request)))return privateLibraryDenied(library,await getAdministratorWhatsAppNumber(context));
+      const items=await sbAll(context,'cbt_library_items','select=quiz_id,position&library_id=eq.'+enc(library.id)+'&order=position.asc,created_at.asc',500,5000);
+      if(!items.length)return json({library:{...library,quizzes:[]}});
+      const quizIds=[...new Set(items.map(x=>String(x.quiz_id)))];
+      const filter=quizIds.map(enc).join(',');
+      const quizzes=await sb(context,'quizzes',{query:'select=id,slug,title,description,duration,status,settings,result_slug,result_released&status=eq.published&id=in.('+filter+')&order=created_at.desc'});
+      const currentStudent=await studentSessionForRequest(context,request);
+      const [programmeRows,entitledProgrammeIds]=await Promise.all([
+        sbAll(context,'gb_academy_programmes','select=id,status,access_mode&status=eq.published',100,10000),
+        currentStudent?studentEntitledResourceIds(context,currentStudent.id,'programme'):Promise.resolve([])
+      ]);
+      const programmeLinks=quizzes.length?await sbAll(context,'gb_academy_programme_resources','select=programme_id,resource_id&resource_type=eq.assessment&resource_id=in.('+quizzes.map(q=>enc(q.id)).join(',')+')',800,50000):[];
+      const accessibleProgrammeIds=new Set((programmeRows||[]).filter(p=>p.access_mode==='public'||entitledProgrammeIds.includes(String(p.id))).map(p=>String(p.id)));
+      const linksByQuiz=new Map();
+      for(const link of programmeLinks||[]){
+        const id=String(link.resource_id);
+        if(!linksByQuiz.has(id))linksByQuiz.set(id,[]);
+        linksByQuiz.get(id).push(String(link.programme_id));
+      }
+      const visibleQuizzes=quizzes.filter(q=>{
+        const linked=linksByQuiz.get(String(q.id))||[];
+        return !linked.length||linked.some(programmeId=>accessibleProgrammeIds.has(programmeId));
+      });
+      const byId=new Map(visibleQuizzes.map(q=>[String(q.id),q]));
+      let engagement=new Map();
+      try{engagement=await engagementForQuizzes(context,visibleQuizzes.map(q=>q.id));}
+      catch(error){console.error('CBT library engagement unavailable:',error?.message||error);}
+      const ordered=items.map(item=>{const q=byId.get(String(item.quiz_id));return q?{...q,...(engagement.get(String(q.id))||{})}:null}).filter(Boolean);
+      return json({library:{...library,quizzes:ordered}});
     }
-
 
     if (action === 'public-pool' && request.method === 'GET') {
       const identifier=cleanText(url.searchParams.get('id'));

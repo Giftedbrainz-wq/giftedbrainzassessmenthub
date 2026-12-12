@@ -71,6 +71,8 @@ assert.match(adminApp, /admin-academy-library-migrate/);
 assert.match(api, /action\.startsWith\('admin-academy'\)[\s\S]{0,180}isAdmin\(context, request\)/);
 assert.match(libraryMigration, /cbt_library_items/);
 assert.match(libraryMigration, /status=eq\.published/);
+assert.match(libraryMigration, /library\.access_mode==='private'&&programme\.access_mode!=='private'/);
+assert.match(libraryMigration, /only be imported into a private Academy programme/);
 assert.match(libraryMigration, /gb_admin_save_academy_programme_resources/);
 assert.match(libraryMigration, /existingResources/);
 assert.match(libraryMigration, /subjectCourseId:String\(row.subject_course_id\|\|'\'\)/);

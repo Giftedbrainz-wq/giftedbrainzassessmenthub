@@ -25,11 +25,11 @@
     var active=Boolean(studentAuth.token&&workspacePages.indexOf(state.studentPortalPage)>=0);
     if(!active){
       var brand=portalBrand();
-      return '<header class="gb-portal-header"><button type="button" class="gb-portal-brand" onclick="portalGo(\\'home\\')"><img src="assets/icon.png" alt="Gifted Brainz logo"><span><strong>'+esc(brand.name)+'</strong><small>'+esc(brand.subtitle)+'</small></span></button><nav class="gb-portal-nav" aria-label="Main navigation"><button type="button" class="'+(state.portalPage==='home'?'active':'')+'" onclick="portalGo(\\'home\\')">Home</button><button type="button" class="'+(['assessments','exam','subject'].indexOf(state.portalPage)>=0?'active':'')+'" onclick="portalGo(\\'assessments\\')">Assessment Centre</button><button type="button" class="'+(['academy','programme','course'].indexOf(state.portalPage)>=0?'active':'')+'" onclick="portalGo(\\'academy\\')">Academy</button><button type="button" onclick="studentOpenLearningCatalogue(\\'libraries\\')">CBT Library</button><button type="button" onclick="studentOpenLearningCatalogue(\\'pools\\')">Question Pools</button></nav><div class="gb-portal-actions"><button type="button" class="gb-portal-student" onclick="openStudentAccount()">'+(studentAuth.token?'My dashboard':'Student sign in')+'</button><button type="button" class="gb-portal-admin" onclick="openAdminLogin()">Administrator ↗</button></div></header>';
+      return '<header class="gb-portal-header"><button type="button" class="gb-portal-brand" onclick="portalGo(\'home\')"><img src="assets/icon.png" alt="Gifted Brainz logo"><span><strong>'+esc(brand.name)+'</strong><small>'+esc(brand.subtitle)+'</small></span></button><nav class="gb-portal-nav" aria-label="Main navigation"><button type="button" class="'+(state.portalPage==='home'?'active':'')+'" onclick="portalGo(\'home\')">Home</button><button type="button" class="'+(['assessments','exam','subject'].indexOf(state.portalPage)>=0?'active':'')+'" onclick="portalGo(\'assessments\')">Assessment Centre</button><button type="button" class="'+(['academy','programme','course'].indexOf(state.portalPage)>=0?'active':'')+'" onclick="portalGo(\'academy\')">Academy</button><button type="button" onclick="studentOpenLearningCatalogue(\'libraries\')">CBT Library</button><button type="button" onclick="studentOpenLearningCatalogue(\'pools\')">Question Pools</button></nav><div class="gb-portal-actions"><button type="button" class="gb-portal-student" onclick="openStudentAccount()">'+(studentAuth.token?'My dashboard':'Student sign in')+'</button><button type="button" class="gb-portal-admin" onclick="openAdminLogin()">Administrator ↗</button></div></header>';
     }
     var student=state.studentAccountData&&state.studentAccountData.student||state.studentAccount||{};
     var name=String(student.fullName||'Student').trim()||'Student';
-    var initials=name.split(/\\s+/).filter(Boolean).slice(0,2).map(function(part){return part.charAt(0).toUpperCase();}).join('')||'S';
+    var initials=name.split(/\s+/).filter(Boolean).slice(0,2).map(function(part){return part.charAt(0).toUpperCase();}).join('')||'S';
     var groups=[
       {label:'OVERVIEW',items:[['dashboard','▦','Dashboard']]},
       {label:'LEARNING',items:[['assessments','▤','Assessments'],['libraries','▧','CBT Library'],['pools','⊞','Question Pools'],['my-academy','⌂','My Academy']]},
@@ -39,7 +39,7 @@
     var nav=groups.map(function(group){
       var items=group.items.map(function(item){
         var selected=state.studentPortalPage===item[0]||(state.studentPortalPage==='dashboard-error'&&item[0]==='dashboard')||(state.studentPortalPage==='course'&&item[0]==='my-academy');
-        return '<button type="button" class="gb61-nav-item'+(selected?' active':'')+'" '+(selected?'aria-current="page"':'')+' onclick="studentAccountNavigate(\\''+item[0]+'\\')"><span class="gb61-nav-icon" aria-hidden="true">'+item[1]+'</span><span>'+item[2]+'</span>'+(selected?'<i aria-hidden="true"></i>':'')+'</button>';
+        return '<button type="button" class="gb61-nav-item'+(selected?' active':'')+'" '+(selected?'aria-current="page"':'')+' onclick="studentAccountNavigate(\''+item[0]+'\')"><span class="gb61-nav-icon" aria-hidden="true">'+item[1]+'</span><span>'+item[2]+'</span>'+(selected?'<i aria-hidden="true"></i>':'')+'</button>';
       }).join('');
       return '<div class="gb61-nav-group"><span class="gb61-nav-label">'+group.label+'</span>'+items+'</div>';
     }).join('');
@@ -280,7 +280,7 @@
     if(!rows.length)return '<div class="gb61-chart-empty"><span>▥</span><strong>No performance data yet</strong><small>Your score trends will appear after you submit assessments.</small></div>';
     var bars=rows.map(function(row,index){
       var score=Math.max(0,Math.min(100,Number(row.percent)||0));
-      var label=String(row.quizTitle||'Assessment').replace(/\\s+/g,' ').trim();
+      var label=String(row.quizTitle||'Assessment').replace(/\s+/g,' ').trim();
       if(label.length>14)label=label.slice(0,13)+'…';
       return '<div class="gb61-chart-bar-wrap"><strong>'+Math.round(score)+'%</strong><div class="gb61-chart-track"><span style="height:'+Math.max(3,score)+'%"></span></div><small title="'+escAttr(row.quizTitle||'Assessment')+'">'+esc(label)+'</small></div>';
     }).join('');
@@ -301,10 +301,10 @@
     }else if(courses.length){
       coursePanel='<div class="gb-student-course-grid gb-student-course-grid-preview">'+courses.slice(0,2).map(function(course){
         var progress=Math.max(0,Math.min(100,Number(course.progressPercent)||0));
-        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">'+(course.cover_image_url?'<img src="'+escAttr(course.cover_image_url)+'" alt="">':'<span class="gb61-course-placeholder">✦</span>')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACADEMY COURSE</span><h3>'+esc(course.title)+'</h3><p>'+esc(course.description||'Continue your guided learning programme.')+'</p><div class="gb-student-course-progress"><span style="width:'+progress+'%"></span></div><small>'+progress+'% complete · '+(Number(course.completedLessons)||0)+'/'+(Number(course.totalLessons)||0)+' lessons</small><button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountOpenCourse(\\''+escAttr(course.id)+'\\')">Continue learning <b>→</b></button></div></article>';
+        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">'+(course.cover_image_url?'<img src="'+escAttr(course.cover_image_url)+'" alt="">':'<span class="gb61-course-placeholder">✦</span>')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACADEMY COURSE</span><h3>'+esc(course.title)+'</h3><p>'+esc(course.description||'Continue your guided learning programme.')+'</p><div class="gb-student-course-progress"><span style="width:'+progress+'%"></span></div><small>'+progress+'% complete · '+(Number(course.completedLessons)||0)+'/'+(Number(course.totalLessons)||0)+' lessons</small><button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountOpenCourse(\''+escAttr(course.id)+'\')">Continue learning <b>→</b></button></div></article>';
       }).join('')+'</div>';
     }else{
-      coursePanel='<div class="gb-portal-empty gb-account-academy-empty"><span>🎓</span><strong>You are not enrolled in an Academy course yet</strong><p>Explore available courses or check with the administrator about assigned enrolments.</p><button type="button" class="gb-btn gb-btn-outline" onclick="studentAccountNavigate(\\'my-academy\\')">Explore My Academy →</button></div>';
+      coursePanel='<div class="gb-portal-empty gb-account-academy-empty"><span>🎓</span><strong>You are not enrolled in an Academy course yet</strong><p>Explore available courses or check with the administrator about assigned enrolments.</p><button type="button" class="gb-btn gb-btn-outline" onclick="studentAccountNavigate(\'my-academy\')">Explore My Academy →</button></div>';
     }
     var latestResults=results.slice(0,5);
     var resultPanel=latestResults.length
@@ -313,10 +313,10 @@
         return '<article><div><strong>'+esc(row.quizTitle)+'</strong><small>'+esc(formatDateTime(row.submitted_at))+' · '+esc(scoreOverTotalLabel(row.score,row.total))+'</small></div><span class="gb-student-result-score">'+score+'%</span>'+(row.resultAvailable?'<a class="gb-student-result-tag pass" href="'+location.pathname+'?resultToken='+encodeURIComponent(row.resultToken)+'">View result</a>':'<span class="gb-student-result-tag retry">Awaiting release</span>')+'</article>';
       }).join('')+'</div>'
       :'<div class="gb-student-empty-results">Your submitted assessment results will appear here.</div>';
-    var firstName=String(student.fullName||'Student').trim().split(/\\s+/)[0]||'Student';
+    var firstName=String(student.fullName||'Student').trim().split(/\s+/)[0]||'Student';
     return portalShell(
       '<section class="gb-student-dashboard gb61-dashboard">'+
-        '<div class="gb61-dashboard-welcome"><div><span class="gb61-kicker">YOUR LEARNING OVERVIEW</span><h2>Welcome back, '+esc(firstName)+'.</h2><p>Here is what is happening in your learning space today.</p><div class="gb61-welcome-meta"><span><i></i> Your student workspace</span><span>Student code: <strong>'+esc(student.studentCode||'—')+'</strong></span></div></div><button type="button" class="gb61-profile-link" onclick="studentAccountNavigate(\\'profile\\')">View profile <b>→</b></button><div class="gb61-welcome-decoration" aria-hidden="true"><span>✦</span><i></i><b></b></div></div>'+
+        '<div class="gb61-dashboard-welcome"><div><span class="gb61-kicker">YOUR LEARNING OVERVIEW</span><h2>Welcome back, '+esc(firstName)+'.</h2><p>Here is what is happening in your learning space today.</p><div class="gb61-welcome-meta"><span><i></i> Your student workspace</span><span>Student code: <strong>'+esc(student.studentCode||'—')+'</strong></span></div></div><button type="button" class="gb61-profile-link" onclick="studentAccountNavigate(\'profile\')">View profile <b>→</b></button><div class="gb61-welcome-decoration" aria-hidden="true"><span>✦</span><i></i><b></b></div></div>'+
         '<div class="gb61-stat-grid">'+
           '<article class="gb61-stat-card"><span class="gb61-stat-icon blue">▤</span><div><small>AVAILABLE ASSESSMENTS</small><strong>'+available.length+'</strong><span>Ready for you to take</span></div></article>'+
           '<article class="gb61-stat-card"><span class="gb61-stat-icon green">✓</span><div><small>SUBMITTED ASSESSMENTS</small><strong>'+results.length+'</strong><span>Recorded attempts</span></div></article>'+
@@ -325,18 +325,18 @@
         '</div>'+
         '<div class="gb61-section-heading"><div><span class="gb61-kicker">QUICK ACCESS</span><h2>Your learning spaces</h2><p>Choose where you would like to continue.</p></div></div>'+
         '<div class="gb61-quick-grid">'+
-          '<button type="button" class="gb61-quick-card" onclick="studentAccountNavigate(\\'assessments\\')"><span class="gb61-quick-icon blue">▤</span><strong>Assessments</strong><small>Open tests assigned to you</small><b>Explore <i>→</i></b></button>'+
-          '<button type="button" class="gb61-quick-card" onclick="studentAccountNavigate(\\'libraries\\')"><span class="gb61-quick-icon teal">▧</span><strong>CBT Library</strong><small>Browse examination collections</small><b>Browse <i>→</i></b></button>'+
-          '<button type="button" class="gb61-quick-card" onclick="studentAccountNavigate(\\'pools\\')"><span class="gb61-quick-icon amber">⊞</span><strong>Question Pools</strong><small>Practise by topic</small><b>Practise <i>→</i></b></button>'+
-          '<button type="button" class="gb61-quick-card" onclick="studentAccountNavigate(\\'my-academy\\')"><span class="gb61-quick-icon violet">⌂</span><strong>My Academy</strong><small>Continue your courses</small><b>Learn <i>→</i></b></button>'+
+          '<button type="button" class="gb61-quick-card" onclick="studentAccountNavigate(\'assessments\')"><span class="gb61-quick-icon blue">▤</span><strong>Assessments</strong><small>Open tests assigned to you</small><b>Explore <i>→</i></b></button>'+
+          '<button type="button" class="gb61-quick-card" onclick="studentAccountNavigate(\'libraries\')"><span class="gb61-quick-icon teal">▧</span><strong>CBT Library</strong><small>Browse examination collections</small><b>Browse <i>→</i></b></button>'+
+          '<button type="button" class="gb61-quick-card" onclick="studentAccountNavigate(\'pools\')"><span class="gb61-quick-icon amber">⊞</span><strong>Question Pools</strong><small>Practise by topic</small><b>Practise <i>→</i></b></button>'+
+          '<button type="button" class="gb61-quick-card" onclick="studentAccountNavigate(\'my-academy\')"><span class="gb61-quick-icon violet">⌂</span><strong>My Academy</strong><small>Continue your courses</small><b>Learn <i>→</i></b></button>'+
         '</div>'+
         '<div class="gb61-dashboard-two-col">'+
-          '<section class="gb61-panel gb61-courses-panel"><div class="gb61-panel-heading"><div><span class="gb61-kicker">YOUR LEARNING</span><h2>Continue your courses</h2><p>Pick up where you left off.</p></div><button type="button" class="gb61-text-link" onclick="studentAccountNavigate(\\'my-academy\\')">View all →</button></div>'+coursePanel+'</section>'+
-          '<section class="gb61-panel gb61-performance-panel"><div class="gb61-panel-heading"><div><span class="gb61-kicker">YOUR PERFORMANCE</span><h2>Performance snapshot</h2><p>Your latest assessment scores.</p></div><button type="button" class="gb61-text-link" onclick="studentAccountNavigate(\\'results\\')">Details →</button></div>'+studentWorkspacePerformanceChart(results)+'</section>'+
+          '<section class="gb61-panel gb61-courses-panel"><div class="gb61-panel-heading"><div><span class="gb61-kicker">YOUR LEARNING</span><h2>Continue your courses</h2><p>Pick up where you left off.</p></div><button type="button" class="gb61-text-link" onclick="studentAccountNavigate(\'my-academy\')">View all →</button></div>'+coursePanel+'</section>'+
+          '<section class="gb61-panel gb61-performance-panel"><div class="gb61-panel-heading"><div><span class="gb61-kicker">YOUR PERFORMANCE</span><h2>Performance snapshot</h2><p>Your latest assessment scores.</p></div><button type="button" class="gb61-text-link" onclick="studentAccountNavigate(\'results\')">Details →</button></div>'+studentWorkspacePerformanceChart(results)+'</section>'+
         '</div>'+
         '<section class="gb61-panel gb61-discovery-panel">'+studentWorkspaceDiscoveryBlocks()+'</section>'+
-        '<section class="gb61-panel gb61-recent-panel"><div class="gb61-panel-heading"><div><span class="gb61-kicker">RECENT ACTIVITY</span><h2>Latest results</h2><p>Your submitted assessments and released scores.</p></div><button type="button" class="gb61-text-link" onclick="studentAccountNavigate(\\'results\\')">View results →</button></div>'+resultPanel+'</section>'+
-        (state.studentDashboardError?dataWarning('Your dashboard could not be refreshed.',state.studentDashboardError,'studentAccountNavigate(\\'dashboard\\')'):'')+
+        '<section class="gb61-panel gb61-recent-panel"><div class="gb61-panel-heading"><div><span class="gb61-kicker">RECENT ACTIVITY</span><h2>Latest results</h2><p>Your submitted assessments and released scores.</p></div><button type="button" class="gb61-text-link" onclick="studentAccountNavigate(\'results\')">View results →</button></div>'+resultPanel+'</section>'+
+        (state.studentDashboardError?dataWarning('Your dashboard could not be refreshed.',state.studentDashboardError,'studentAccountNavigate(\'dashboard\')'):'')+
       '</section>'
     );
   }

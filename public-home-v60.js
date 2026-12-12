@@ -43,8 +43,8 @@
             '<h1>Prepare with purpose.<br><em>Perform with confidence.</em></h1>'+
             '<p>A focused digital space for examination practice, learning and academic progress. Choose your portal to continue.</p>'+
             '<div class="gb60-entry-actions">'+
-              '<a class="gb60-student-entry" href="'+location.pathname+'?student=1"><span class="gb60-entry-icon" aria-hidden="true">🎓</span><span><strong>Student Login</strong><small>Continue with your Google account</small></span><b aria-hidden="true">→</b></a>'+
-              '<a class="gb60-admin-entry" href="'+location.pathname+'?admin=1"><span class="gb60-entry-icon" aria-hidden="true">▣</span><span><strong>Administrator Login</strong><small>Manage the assessment platform</small></span><b aria-hidden="true">→</b></a>'+
+              '<a class="gb60-student-entry" href="'+location.pathname+'?student=1"><span class="gb60-entry-icon" aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('graduation',22):'')+'</span><span><strong>Student Login</strong><small>Continue with your Google account</small></span><b aria-hidden="true">→</b></a>'+
+              '<a class="gb60-admin-entry" href="'+location.pathname+'?admin=1"><span class="gb60-entry-icon" aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('grid',22):'')+'</span><span><strong>Administrator Login</strong><small>Manage the assessment platform</small></span><b aria-hidden="true">→</b></a>'+
             '</div>'+
           '</div>'+
           '<div class="gb60-slide-dots" aria-hidden="true">'+backgrounds.map(function(_,i){return '<span class="'+(i===0?'active':'')+'"></span>';}).join('')+'</div>'+

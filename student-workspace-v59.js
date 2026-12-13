@@ -431,8 +431,11 @@
     state.portalBrowseMode=false;
     state.academyPreviewMode=false;
     state.studentPortalPage='programme';
+    if(!state.studentAcademyData&&!state.studentAcademyLoading){
+      loadStudentAcademyData(true);
+      return;
+    }
     render();
-    if(!state.studentAcademyData&&!state.studentAcademyLoading)loadStudentAcademyData(true);
   }
   function studentAccountOpenSubject(courseId){
     courseId=String(courseId||'');

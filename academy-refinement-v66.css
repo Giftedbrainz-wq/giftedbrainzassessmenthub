@@ -711,3 +711,50 @@
   .gb-academy-learning-topic-intro{align-items:flex-start;flex-direction:column;padding:15px}
   .gb-academy-learning-topic-intro .gb-academy-learning-access{margin-top:3px}
 }
+
+
+/* Gifted Brainz gold identity across administrator and student workspaces. */
+.app-shell .brand strong,
+.gb-portal-brand strong,
+.gb61-sidebar-brand strong{
+  color:var(--gb-brand-gold-deep)!important;
+}
+.app-shell .nav button{
+  transition:background .16s ease,color .16s ease,border-color .16s ease;
+}
+.app-shell .nav button:hover{
+  color:var(--gb-brand-gold-deep)!important;
+  background:var(--gb-brand-gold-soft)!important;
+}
+.app-shell .nav button.active{
+  color:#76561e!important;
+  background:var(--gb-brand-gold-soft)!important;
+  box-shadow:inset 3px 0 0 var(--gb-brand-gold)!important;
+}
+.app-shell .nav button.active .ic{
+  color:var(--gb-brand-gold-deep)!important;
+  background:#f7edcf!important;
+}
+.gb63-admin-tab-icon{
+  color:var(--gb-brand-gold-deep)!important;
+}
+.gb57-tabs button.active,
+.gb-academy-admin-tabs button.active,
+.gb-student-admin-tabs button.active{
+  border-color:var(--gb-brand-gold-border)!important;
+  background:var(--gb-brand-gold-soft)!important;
+  color:#76561e!important;
+  box-shadow:inset 0 -2px 0 var(--gb-brand-gold)!important;
+}
+.gb-academy-programme-action-groups .gb-academy-programme-action-group-title{
+  color:var(--gb-brand-gold-deep)!important;
+}
+.gb-portal-header{
+  border-bottom:1px solid rgba(213,170,69,.28)!important;
+}
+.gb61-topbar{
+  border-bottom-color:var(--gb-brand-gold-border)!important;
+}
+@media(max-width:680px){
+  .app-shell .nav button.active{box-shadow:inset 3px 0 0 var(--gb-brand-gold)!important}
+}

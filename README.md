@@ -1,6 +1,15 @@
-# Gifted Brainz Assessment Hub — v65.8.4
+# Gifted Brainz Assessment Hub — v65.8.7
 
 **Canonical branch: `main`.** EdgeOne should deploy `main` only. The v58-preview line has been consolidated into main; archived branches are not deployment targets.
+
+## Release 65.8.7 — Academy subject access enforcement and verification
+
+- Enforce individual student Academy subject allowlists in the Academy catalogue, subject Question Bank, Question Bank answer route, course enrolment, lesson completion and assignment submission.
+- Apply the same subject-level access check to subject-linked CBT assessments and Question Pools, including direct-open and session routes.
+- Filter programme-linked assessments and Question Pools from the student resource catalogue when they are assigned only to subjects outside the student's allowed list.
+- Keep standalone CBT access and CBT assessment assignment controls separate from Academy subject restrictions.
+- Correct the release metadata and make the full local regression suite part of `npm run check`.
+- Add a GitHub Actions verification workflow for pushes and pull requests to `main`.
 
 ## Release 65.8.2 — Academy clarity, gold branding and restrained loading
 
@@ -29,7 +38,7 @@
 
 The mainline contains the upgraded public homepage, central loading experience, redesigned student workspace, student management, Academy LMS, engagement and operations tools, intelligence centre, global feedback, SVG icon system, examination and question-bank workflows, CBT libraries, question pools, study mode, and existing administrator features.
 
-## Current UI and Academy experience (v65.8.3)
+## Current UI and Academy experience (v65.8.7)
 
 The current `main` release uses a unified small circular spinner with the label **Loading...**, shown only for operations that genuinely need to wait. The Academy student experience is organised into separate programme, subject, topic and resource pages. The administrator programme toolbar groups programme settings, learning content and student access, with a student-facing preview for published programmes. Refined Gifted Brainz gold accents and outlined SVG icons are used alongside the navy-and-white brand palette.
 
@@ -37,7 +46,7 @@ The current `main` release uses a unified small circular spinner with the label 
 
 The Academy is organised as programmes → subjects → topics → learning resources. The administrator creates programmes, chooses public or private access, adds subjects, then adds topics and resources under each topic. Subject duration is not required. Topic completion is controlled by the administrator and shown to students as read-only programme progress.
 
-Private programmes have a programme-specific NGN price and subscription term. A student requests access through the student portal; the existing payment operations workflow records offline bank-transfer, cash or POS requests as pending. Access is activated only after an administrator verifies the payment, or immediately for a zero-value complimentary/scholarship grant. Renewal preserves the unused active term, and expired subscriptions no longer grant access. Existing progress and results are retained.
+An administrator can optionally restrict an individual student's Academy access to a selected list of published subjects. When the restriction is active, the selection is enforced server-side for Academy browsing, the subject Question Bank, linked CBT assessments and Question Pools, lesson completion and assignment submission. Turning the restriction off restores the student's normal programme/subscription-based access. CBT assessment access rules remain separate.\n\nPrivate programmes have a programme-specific NGN price and subscription term. A student requests access through the student portal; the existing payment operations workflow records offline bank-transfer, cash or POS requests as pending. Access is activated only after an administrator verifies the payment, or immediately for a zero-value complimentary/scholarship grant. Renewal preserves the unused active term, and expired subscriptions no longer grant access. Existing progress and results are retained.
 
 Programme entitlements can include CBT assessments, Question Pools and the programme Question Bank. Programme-linked content is checked server-side on catalogue, direct-open and session-start routes. When one assessment or Question Pool is linked to both public and private programmes, the published private-programme link takes precedence: a student must have an active subscription to at least one of the linked private programmes. Public programme links cannot bypass that restriction. Public-programme links alone do not override a resource's own standalone private access setting; only an active subscription to a linked private programme can override it. An examination successfully started while programme access was active can still be submitted if the subscription expires during that attempt. The standalone public CBT catalogue continues to show published public CBTs that are not restricted by an inaccessible private programme. The CBT Library remains available as a standalone collection for direct/shared library links and is not assigned as a programme resource. Programme-linked resources are individual CBT assessments, Question Pools and the Question Bank. Library items that are also linked to a private programme are filtered by programme access, and the direct CBT route rechecks the programme entitlement.
 
@@ -67,7 +76,7 @@ Page-level loading is reserved for true entry and critical transitions, includin
 1. Use the repository's `main` branch in EdgeOne.
 2. Deploy the full static application and `edge-functions/api/index.js` together from the same main commit.
 3. Retain the existing server-side environment values, including `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (or legacy service-role alias), `SESSION_SECRET`, `ADMIN_PASSWORD`, and `GOOGLE_CLIENT_ID`. Keep `RESEND_API_KEY` and `RESEND_FROM_EMAIL` configured for password reset emails and other platform notifications.
-4. Retain the existing database schema, student password-hashing RPC and application integrations. The student password reset columns are added by `supabase/migrations/20261212144829_gb_student_password_reset_v64.sql` (applied to the connected Gifted Brainz Supabase project). No signup verification-table workflow is used.
+4. Retain the existing database schema, student password-hashing RPC and application integrations. Confirm that the Academy resource-assignment, Academy course-icon and per-student Academy subject-allowlist migrations are applied: `20261213145159_academy_topic_resource_assignment.sql`, `20261213165207_academy_course_icon_emoji_v68.sql` and `20261213172935_academy_student_subject_allowlist_v69.sql`. The student password reset columns are added by `supabase/migrations/20261212144829_gb_student_password_reset_v64.sql` (applied to the connected Gifted Brainz Supabase project). No signup verification-table workflow is used.
 5. Do not use `v58-preview` or feature/backup branches as EdgeOne deployment targets.
 
 ## Verification

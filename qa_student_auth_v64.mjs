@@ -98,8 +98,8 @@ assert.match(adminBootstrap, /gb_student_group_members', 'select=group_id,studen
 assert.doesNotMatch(adminBootstrap, /gb_student_group_members', 'select=id/);
 assert.match(app, /p==='academy'&&!state\.academyAdminLoaded\)loadAcademyAdminData\(\)/);
 assert.match(app, /Academy could not be displayed/);
-assert.match(html, /Opening your administrator portal/);
-assert.match(html, /Opening your student portal/);
+assert.match(html, /gb-page-loading/);
+assert.match(html, /Loading\.\.\./);
 assert.match(html, /params\.get\("admin"\) === "1"/);
 assert.match(html, /params\.has\("student"\)/);
 console.log('Portal entry loading, Academy, authentication, subscriptions and CBT Library migration regression checks passed.');

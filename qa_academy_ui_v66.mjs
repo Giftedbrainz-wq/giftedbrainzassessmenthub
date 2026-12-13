@@ -65,7 +65,7 @@ assert.ok(api.includes("moduleId?String(r.module_id||'')===moduleId:!r.module_id
 assert.ok(api.includes('The selected topic is not available in this subject.'));
 assert.ok(app.includes('gbAcResourceTopic'));
 assert.ok(app.includes('gbAcLibraryTopic'));
-assert.ok(app.includes('moduleId,moduleId'));
+assert.ok(app.includes('{subjectCourseId,moduleId,resourceType:'));
 assert.ok(workspace.includes("String(row.module_id||'')===String(topic.id)"));
 assert.ok(workspace.includes("String(r.module_id||'')===String(topic.id)"));
 assert.ok(workspace.includes('studentOpenProgrammeQuestionBank(state.studentSubjectCourseId,state.studentTopicId'));

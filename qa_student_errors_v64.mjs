@@ -127,6 +127,10 @@ assert.match(poolLoader, /Loading\.\.\./);
 assert.match(certificateLoader, /gb-page-loading/);
 assert.match(certificateLoader, /gb63-small-loading/);
 assert.match(certificateLoader, /Loading\.\.\./);
+assert.match(app, /question-image-loading" role="status"><span class="gb63-small-loading"/);
+assert.doesNotMatch(app, /question-image-spinner|Loading question diagram…|Loading question analytics…/);
+assert.match(app, /function quizAnalyticsPanel\(\)\{const r=state\.analyticsDetail;if\(r\.loading\)return '<div class="gb-page-loading"/);
+
 
 
 assert.match(html, /student-workspace-v61\.css\?v=65\.0\.0/);

@@ -67,6 +67,8 @@
     'arrow-left':'<path d="M19 12H5m6 6-6-6 6-6"/>',
     'arrow-down':'<path d="M12 4v16m-6-6 6 6 6-6"/>',
     circle:'<circle cx="12" cy="12" r="8"/>',
+    'file-text':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>',
+    video:'<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3z"/>',
     lightbulb:'<path d="M9 18h6M10 22h4M8.5 14.5A7 7 0 1 1 15.5 14.5c-.8.6-1.3 1.3-1.5 2.5h-4c-.2-1.2-.7-1.9-1.5-2.5Z"/><path d="M12 3v2M4.9 5.9l1.4 1.4M19.1 5.9l-1.4 1.4"/>',
   };
   var glyphs={
@@ -186,32 +188,12 @@
       indicator.setAttribute('aria-live','polite');
       indicator.setAttribute('aria-atomic','true');
       indicator.innerHTML=
-        '<section class="gb63-loader-card">'+
-          '<div class="gb63-loader-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div>'+
-          '<span class="gb63-loader-brand">GIFTED BRAINZ</span>'+
-          '<h1 class="gb63-loader-title">Please wait…</h1>'+
-          '<div class="gb63-loader-progress" aria-hidden="true"><i></i></div>'+
-        '</section>';
+        '<div class="gb63-page-spinner" role="status" aria-live="polite">'+
+          '<i class="gb63-compact-spinner" aria-hidden="true"></i>'+
+          '<span>Loading...</span>'+
+        '</div>';
       (document.body||document.documentElement).appendChild(indicator);
     }
-    var title='Please wait…';
-    if(['public-quiz','attempt-start','attempt','attempt-submit'].indexOf(action)>=0){
-      title='Preparing your examination…';
-    }else if(action==='public-library'){
-      title='Opening your CBT Library…';
-    }else if(['public-pool','pool-session-start'].indexOf(action)>=0){
-      title='Opening your Question Pool…';
-    }else if(['student-dashboard','student-google-login','student-login'].indexOf(action)>=0){
-      title='Opening your student portal…';
-    }else if(['login','bootstrap','bootstrapAdmin','health'].indexOf(action)>=0&&isAdmin()){
-      title='Opening your administrator portal…';
-    }else if(isAdmin()){
-      title='Opening your administrator portal…';
-    }else if(isStudent()){
-      title='Opening your student portal…';
-    }
-    var titleNode=indicator.querySelector('.gb63-loader-title');
-    if(titleNode)titleNode.textContent=title;
     return indicator;
   }
   function makeCompactIndicator(){

@@ -1,10 +1,14 @@
-# Gifted Brainz Assessment Hub — v65.4.0
+# Gifted Brainz Assessment Hub — v65.8.0
 
 **Canonical branch: `main`.** EdgeOne should deploy `main` only. The v58-preview line has been consolidated into main; archived branches are not deployment targets.
 
 ## Current application
 
 The mainline contains the upgraded public homepage, central loading experience, redesigned student workspace, student management, Academy LMS, engagement and operations tools, intelligence centre, global feedback, SVG icon system, examination and question-bank workflows, CBT libraries, question pools, study mode, and existing administrator features.
+
+## Current UI and Academy experience (v65.8.0)
+
+The current `main` release uses a unified small circular spinner with the label **Loading...**, shown only for operations that genuinely need to wait. The Academy student experience is organised into separate programme, subject, topic and resource pages. The administrator programme toolbar groups programme settings, learning content and student access, with a student-facing preview for published programmes. Refined Gifted Brainz gold accents and outlined SVG icons are used alongside the navy-and-white brand palette.
 
 ## Academy programme model
 

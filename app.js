@@ -463,7 +463,15 @@ function portalProgrammeDetail(){
   const publicCourses=(state.academyPublicCourses||[]).filter(c=>String(c.portal_programme_id||'')===String(programme.id));
   const activeProgramme=(state.studentAcademyData?.programmes||[]).find(p=>String(p.id)===String(programme.id));
   const active=Boolean(activeProgramme);
-  const subjects=privateProgramme?(active?studentCourses:[]):publicCourses;
+  const adminPreview=Boolean(state.academyPreviewMode&&auth.token);
+  const adminPreviewCourses=adminPreview
+    ?(academyAdminData().courses||[]).filter(c=>String(c.portal_programme_id||'')===String(programme.id)&&c.status==='published').map(c=>({
+      ...c,
+      moduleCount:(academyAdminData().modules||[]).filter(m=>String(m.course_id)===String(c.id)&&m.status==='published').length,
+      lessonCount:(academyAdminData().lessons||[]).filter(l=>(academyAdminData().modules||[]).some(m=>String(m.course_id)===String(c.id)&&String(m.id)===String(l.module_id))&&l.status==='published').length
+    }))
+    :[];
+  const subjects=privateProgramme?(active?studentCourses:adminPreview?adminPreviewCourses:[]):publicCourses;
   const price=Number(programme.priceNgn)||0;
   const pending=(state.studentAcademyData?.programmeSubscriptions||[]).find(s=>
     String(s.planId||'')===String(programme.plan_id||'')&&s.status==='pending'
@@ -472,7 +480,9 @@ function portalProgrammeDetail(){
     String(s.planId||'')===String(programme.plan_id||'')&&s.status==='active'
   );
   let action='';
-  if(!privateProgramme){
+  if(adminPreview){
+    action='<span class="gb-programme-note">Administrator preview · Student access and subscription rules remain unchanged.</span>';
+  }else if(!privateProgramme){
     action='<span class="gb-programme-note">This is a public programme. Its published subjects are available to students.</span>';
   }else if(!studentAuth.token){
     action='<div class="gb-programme-action-copy"><p>Subscribe to access all subjects, topics, learning materials and assigned assessments in this programme.</p><button class="gb-btn gb-btn-gold" onclick="openAcademyProgrammeSignIn(&quot;'+escAttr(programme.id)+'&quot;)">Sign in to subscribe →</button></div>';
@@ -492,13 +502,15 @@ function portalProgrammeDetail(){
       paymentAction+
     '</div>';
   }
-  const subjectCards=subjects.map(c=>portalCourseCard(c)).join('');
+  const subjectCards=subjects.map(c=>adminPreview
+    ?'<article class="gb-portal-card gb-programme-card gb-course-card gb-academy-preview-subject"><span class="gb-programme-image">'+(c.cover_image_url?'<img src="'+escAttr(c.cover_image_url)+'" alt="">':'<span>'+(window.gb62Icon?window.gb62Icon('book-open',24):'')+'</span>')+'</span><span class="gb-card-content"><strong>'+esc(c.title)+'</strong><small>'+esc(c.description||'Published programme subject.')+'</small><em>'+Number(c.moduleCount||0)+' topics · '+Number(c.lessonCount||0)+' resources</em></span></article>'
+    :portalCourseCard(c)).join('');
   return portalShell(
     '<section class="gb-portal-page-head"><button class="gb-back-link" onclick="portalGo(&quot;academy&quot;)">← Gifted Brainz Academy</button><span class="gb-portal-kicker">'+(privateProgramme?'PRIVATE PROGRAMME':'PUBLIC PROGRAMME')+'</span><h1>'+esc(programme.name)+'</h1><p>'+esc(programme.description||'A structured learning programme from Gifted Brainz Academy.')+'</p></section>'+
     '<article class="gb-programme-detail"><div class="gb-programme-detail-image">'+(programme.imageUrl?'<img src="'+escAttr(programme.imageUrl)+'" alt="">':'<span>✧</span>')+'</div><div class="gb-programme-detail-copy"><span class="gb-portal-kicker">PROGRAMME ACCESS</span>'+
     (privateProgramme?'<h2>₦'+price.toLocaleString('en-NG')+'</h2><p>'+Number(programme.subscriptionDays||0)+' days of access. Renewal is required when the subscription expires.</p>':'<h2>Free access</h2><p>Explore the learning subjects in this public programme.</p>')+
     '<div class="gb-programme-action">'+action+'</div></div></article>'+
-    '<section class="gb-portal-catalogue"><div class="gb-portal-section-heading"><div><h2>Subjects in this programme</h2><p>Each subject contains topics and learning resources.</p></div><span>'+subjects.length+' subject(s)</span></div>'+
+    '<section class="gb-portal-catalogue"><div class="gb-portal-section-heading"><div><h2>Available subjects</h2><p>Choose a subject to view its topics and learning resources.</p></div><span>'+subjects.length+' subject(s)</span></div>'+
     (subjects.length?'<div class="gb-portal-card-grid">'+subjectCards+'</div>':privateProgramme&&!active?'<div class="gb-portal-locked-panel"><strong>Programme subjects are protected</strong><p>A valid programme subscription is required to view its subjects, topics and learning resources.</p></div>':'<div class="gb-portal-empty"><strong>No subjects have been published yet</strong><p>The administrator will add subjects to this programme.</p></div>')+'</section>'
   );
 }

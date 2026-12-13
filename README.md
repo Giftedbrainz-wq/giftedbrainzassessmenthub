@@ -1,4 +1,4 @@
-# Gifted Brainz Assessment Hub — v65.8.3
+# Gifted Brainz Assessment Hub — v65.8.4
 
 **Canonical branch: `main`.** EdgeOne should deploy `main` only. The v58-preview line has been consolidated into main; archived branches are not deployment targets.
 
@@ -18,6 +18,12 @@
 - Maintain navy and white as the foundation and use gold as a restrained highlight.
 - Refresh the Academy refinement stylesheet cache version so the new gold accents load in browsers.
 - Standardise question-diagram and question-analytics loading with the same small spinner and plain “Loading...” label.
+
+## Release 65.8.4 — fully unified loading labels
+
+- Replace the remaining question-diagram and result-review placeholders with the small rotating spinner and plain “Loading...” label.
+- Replace the question-analytics loading notice with the same in-page spinner.
+- Keep all previous Academy hierarchy, gold branding, outlined icons and duplicate-loading prevention.
 
 ## Current application
 

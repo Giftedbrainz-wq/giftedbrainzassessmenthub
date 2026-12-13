@@ -9,7 +9,26 @@ const migration = read('./supabase/migrations/20261213172935_academy_student_sub
 
 assert.ok(api.includes('async function studentAcademySubjectAccess(context, studentId)'));
 assert.ok(api.includes('if (!studentAcademySubjectAllowed(subjectAccess, course.id)) return false'));
-assert.equal((api.match(/This subject is not assigned to your account\./g)||[]).length,3);
+const gateStart=api.indexOf('async function programmeResourceGate(');
+const gateEnd=api.indexOf('async function hmacSha512Hex',gateStart);
+const resourceGate=api.slice(gateStart,gateEnd);
+assert.ok(resourceGate.includes('select=programme_id,subject_course_id'), 'Shared CBT/Question Pool access must inspect subject assignment.');
+assert.ok(resourceGate.includes('studentAcademySubjectAccess(context, student.id)'), 'Shared resource access must load the student's allowlist.');
+assert.ok(resourceGate.includes('studentAcademySubjectAllowed(subjectAccess, link.subject_course_id)'), 'Shared resources must be limited to allowed subjects.');
+const catalogueStart=api.indexOf("if (action === 'student-learning-catalogue'");
+const catalogueEnd=api.indexOf('// Public Daily Challenge endpoints',catalogueStart);
+const catalogue=api.slice(catalogueStart,catalogueEnd);
+assert.ok(catalogue.includes('studentAcademySubjectAccess(context,student.id)'), 'The student resource catalogue must load the allowlist.');
+assert.ok(catalogue.includes('select=programme_id,resource_id,subject_course_id'), 'Catalogue links must include their subject.');
+assert.ok(catalogue.includes('linked.some(programmeResourceLinkAllowed)'), 'Catalogue resources must be filtered by allowed subjects.');
+const bankStart=api.indexOf("if (action === 'student-programme-question-bank'");
+const bankEnd=api.indexOf("if (action === 'student-programme-question-bank-answer'",bankStart);
+const bank=api.slice(bankStart,bankEnd);
+assert.ok(bank.includes('studentAcademySubjectAllowed(subjectAccess,course.id)'), 'Question Bank reads must enforce the subject allowlist.');
+const bankAnswerEnd=api.indexOf("if (action === 'student-academy'",bankEnd);
+const bankAnswer=api.slice(bankEnd,bankAnswerEnd);
+assert.ok(bankAnswer.includes('studentAcademySubjectAllowed(subjectAccess,course.id)'), 'Question Bank answers must enforce the subject allowlist.');
+
 assert.ok(api.includes('admin-student-academy-access-save'));
 assert.ok(api.includes('academySubjectRestrictions, academySubjectAllowlist'));
 const helperStart=api.indexOf('function studentAcademySubjectAllowed(');
@@ -38,4 +57,6 @@ assert.ok(html.includes('app.js?v=65.8.6'));
 assert.ok(html.includes('implementation-v65.8.6.css?v=65.8.6'));
 assert.ok(migration.includes('gb_academy_student_subject_restrictions'));
 assert.ok(migration.includes('gb_admin_set_student_academy_subject_access'));
+const packageJson=JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8'));
+assert.equal(packageJson.version,'65.8.7');
 console.log('Academy subject allowlist, full-page navigation and CBT v86 regression checks passed.');

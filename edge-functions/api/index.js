@@ -2198,9 +2198,20 @@ async function handler(context) {
         libraryQuizzes.push(...(rows||[]));
       }
       const publishedLibraryQuizIds=new Set(libraryQuizzes.map(q=>String(q.id)));
-      const libraryProgrammeLinks=libraryQuizIds.length
-        ?await sbAll(context,'gb_academy_programme_resources','select=programme_id,resource_id&resource_type=eq.assessment&resource_id=in.('+libraryQuizIds.map(enc).join(',')+')',800,50000)
-        :[];
+      // Keep PostgREST URLs bounded. The full library currently references
+      // nearly 200 distinct quizzes; putting every UUID into one IN() filter can
+      // exceed gateway request-line limits and turn this catalogue request into
+      // an HTTP 500. Only published quizzes can appear below, so query those IDs
+      // in the same 100-item batches used by the published-quiz lookup above.
+      const publishedQuizIds=[...publishedLibraryQuizIds];
+      const libraryProgrammeLinks=[];
+      for(let offset=0;offset<publishedQuizIds.length;offset+=100){
+        const chunk=publishedQuizIds.slice(offset,offset+100);
+        const rows=await sbAll(context,'gb_academy_programme_resources',
+          'select=programme_id,resource_id&resource_type=eq.assessment&resource_id=in.('+chunk.map(enc).join(',')+')',
+          800,50000);
+        libraryProgrammeLinks.push(...(rows||[]));
+      }
       const linksByQuiz=new Map();
       for(const link of libraryProgrammeLinks||[]){
         const id=String(link.resource_id);

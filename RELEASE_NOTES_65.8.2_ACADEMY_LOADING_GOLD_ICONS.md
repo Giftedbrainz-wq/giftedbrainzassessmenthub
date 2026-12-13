@@ -1,4 +1,4 @@
-# Gifted Brainz Assessment Hub — Release 65.8.2
+# Gifted Brainz Assessment Hub — Release 65.8.3
 
 ## Academy hierarchy
 - Programme: introduction and available subjects.
@@ -20,3 +20,7 @@
 ## Data and access
 - No new Supabase migration is required for this release.
 - Existing topic-resource assignments and private programme entitlements are retained.
+
+
+## Global brand extension
+- Gold accents also cover administrator navigation and tabs, selected states, and workspace brand labels. Gold remains a restrained accent alongside navy and white.

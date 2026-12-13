@@ -61,9 +61,10 @@ Migration v66 stores entitlement resource identifiers as text so human-readable 
 
 - Students can sign in with Google or a registered email address and password.
 - Google sign-in is independent. Students using Google are not asked to create or enter a separate Gifted Brainz password.
-- New email/password accounts are created immediately after the student enters their name, email address and password.
-- Signup does not send a verification code or confirmation email. There is no OTP entry or resend step.
-- The historical v63 verification table may remain in the database for schema history, but current `main` does not use it; legacy verification-code API actions are disabled.
+- New email/password accounts use a six-digit email verification code before the student session is created.
+- Verification emails are sent through the configured Resend service using the sender name “Gifted Brainz Tutorial”. Students can request a resend, subject to rate limits.
+- Verification codes expire after 10 minutes, and failed verification attempts are limited.
+- Students can request a password-reset email and set a new password through the secure reset flow.
 - Passwords are hashed server-side. Raw passwords are never stored.
 - Student-facing failures use a consistent message asking the student to contact the administrator. Hosting, deployment and backend diagnostics are not displayed to students.
 
@@ -81,14 +82,6 @@ Page-level loading is reserved for true entry and critical transitions, includin
 
 ## Verification
 
-Run:
+Run `npm run check` to execute syntax checks and the full local regression suite, including authentication, error handling, API smoke tests, Academy navigation, Academy subject-access enforcement and the English-import UX tests. GitHub Actions runs the same suite for pushes and pull requests targeting `main`.
 
-```sh
-npm run check
-npm run test:auth
-npm run test:errors
-npm run test:smoke
-npm run test:ux
-```
-
-Static syntax checks and source-level regression checks can be run before deployment. A live EdgeOne browser test is still required to confirm the published version.
+A live EdgeOne browser test is still required to confirm the published version.

@@ -553,7 +553,7 @@ async function studentOpenProgrammeQuestionBank(courseId,moduleId=''){
   state.studentProgrammeQuestionBankFeedback={};
   render();
   try{
-    const result=await api('student-programme-question-bank',{query:{courseId:courseId,moduleId:moduleId||'',limit:50,offset:0},feedback:'compact'});
+    const result=await api('student-programme-question-bank',{query:{courseId:courseId,moduleId:moduleId||'',limit:50,offset:0},feedback:'none'});
     state.studentProgrammeQuestionBank=result.questions||[];
   }catch(error){
     state.studentProgrammeQuestionBankError=error.message||'The assigned Question Bank could not be opened.';
@@ -654,7 +654,7 @@ async function loadAcademyAdminData(silent=false){
   state.academyAdminLoading=!silent;
   if(!silent)render();
   try{
-    const data=await api('admin-academy',{feedback:silent?'none':'auto'});
+    const data=await api('admin-academy',{feedback:'none'});
     state.academyAdminData=data;
     state.academyAdminError='';
     state.academyAdminLoaded=true;
@@ -1199,7 +1199,7 @@ async function loadStudentAdminData(silent=false){
   state.studentAdminRequestInFlight=true;
   state.studentAdminLoading=!silent;
   if(!silent)render();
-  try{const r=await api('admin-students',{feedback:silent?'none':'auto'});state.studentAdminError='';state.students=r.students||[];state.studentGroups=r.groups||[];state.studentMemberships=r.memberships||[];state.studentAccessRules=r.rules||[];state.studentAssignments=r.assignments||[];state.studentAdminQuizzes=r.quizzes||[];state.studentAdminLoaded=true;}
+  try{const r=await api('admin-students',{feedback:'none'});state.studentAdminError='';state.students=r.students||[];state.studentGroups=r.groups||[];state.studentMemberships=r.memberships||[];state.studentAccessRules=r.rules||[];state.studentAssignments=r.assignments||[];state.studentAdminQuizzes=r.quizzes||[];state.studentAdminLoaded=true;}
   catch(e){state.studentAdminError=e.message||'Student management data could not be loaded.';}
   finally{state.studentAdminRequestInFlight=false;state.studentAdminLoading=false;render();}
 }
@@ -1265,8 +1265,8 @@ async function loadPortalPublic(){
     // together gives one compact loading interval instead of two separate
     // transitions and prevents the Academy catalogue from remaining stale.
     const [result,academy]=await Promise.all([
-      api('portal-public',{feedback:'compact'}),
-      api('academy-public',{feedback:'compact'})
+      api('portal-public',{feedback:'none'}),
+      api('academy-public',{feedback:'none'})
     ]);
     state.portalConfig=portalNormalizeConfig(result.config);
     state.portalQuizzes=result.quizzes||[];
@@ -3304,7 +3304,7 @@ async function loadOperationsData(silent=false){
   state.operationsLoading=!silent;
   state.operationsError='';
   if(!silent)render();
-  try{state.operationsData=await api('admin-engagement',{feedback:silent?'none':'auto'});state.operationsLoaded=true;}
+  try{state.operationsData=await api('admin-engagement',{feedback:'none'});state.operationsLoaded=true;}
   catch(error){state.operationsError=error.message||'Engagement and operations data could not be loaded.';}
   finally{state.operationsRequestInFlight=false;state.operationsLoading=false;render();}
 }
@@ -3399,7 +3399,7 @@ async function loadIntelligenceData(force=true){
   const requestedFrom=state.intelligenceFrom,requestedTo=state.intelligenceTo;
   state.intelligenceLoading=true;state.intelligenceError='';render();
   try{
-    const data=await api('admin-intelligence',{query:{from:requestedFrom,to:requestedTo,tzOffset:new Date().getTimezoneOffset()}});
+    const data=await api('admin-intelligence',{query:{from:requestedFrom,to:requestedTo,tzOffset:new Date().getTimezoneOffset()},feedback:'none'});
     if(requestId!==intelligenceLoadSequence)return;
     state.intelligenceData=data;state.intelligenceLoaded=true;state.intelligenceTopicData=null;state.intelligenceTopicError='';
   }catch(error){if(requestId===intelligenceLoadSequence)state.intelligenceError=error.message||'Reporting information could not be loaded.';}

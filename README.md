@@ -54,6 +54,7 @@ The deployed schema migrations for this model are:
 - `supabase/migrations/20261212182435_academy_programme_v65.sql`
 - `supabase/migrations/20261212194047_academy_programme_entitlement_ids_text_v66.sql`
 - `supabase/migrations/20261212195122_academy_plan_entitlement_text_cast_v67.sql`
+- `supabase/migrations/20261212122252_gb_student_email_verification_v63.sql` (student email verification)
 
 Migration v66 stores entitlement resource identifiers as text so human-readable programme IDs can share the entitlement table with UUID-backed assessments, subjects and Question Pools. Migration v67 keeps the existing paid-plan editor compatible by explicitly converting UUID resource IDs to text.
 
@@ -77,7 +78,7 @@ Page-level loading is reserved for true entry and critical transitions, includin
 1. Use the repository's `main` branch in EdgeOne.
 2. Deploy the full static application and `edge-functions/api/index.js` together from the same main commit.
 3. Retain the existing server-side environment values, including `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (or legacy service-role alias), `SESSION_SECRET`, `ADMIN_PASSWORD`, and `GOOGLE_CLIENT_ID`. Keep `RESEND_API_KEY` and `RESEND_FROM_EMAIL` configured for password reset emails and other platform notifications.
-4. Retain the existing database schema, student password-hashing RPC and application integrations. Confirm that the Academy resource-assignment, Academy course-icon and per-student Academy subject-allowlist migrations are applied: `20261213145159_academy_topic_resource_assignment.sql`, `20261213165207_academy_course_icon_emoji_v68.sql` and `20261213172935_academy_student_subject_allowlist_v69.sql`. The student password reset columns are added by `supabase/migrations/20261212144829_gb_student_password_reset_v64.sql` (applied to the connected Gifted Brainz Supabase project). No signup verification-table workflow is used.
+4. Retain the existing database schema, student password-hashing RPC and application integrations. Confirm that the Academy resource-assignment, Academy course-icon and per-student Academy subject-allowlist migrations are applied: `20261213145159_academy_topic_resource_assignment.sql`, `20261213165207_academy_course_icon_emoji_v68.sql` and `20261213172935_academy_student_subject_allowlist_v69.sql`. The student password reset columns are added by `supabase/migrations/20261212144829_gb_student_password_reset_v64.sql` (applied to the connected Gifted Brainz Supabase project). Keep the active student email-verification table and six-digit verification workflow introduced by migration `20261212122252_gb_student_email_verification_v63.sql`; do not disable the verification-code API routes.
 5. Do not use `v58-preview` or feature/backup branches as EdgeOne deployment targets.
 
 ## Verification

@@ -212,7 +212,7 @@ assert.equal(canAccessProgrammeResource(['archived-public'],programmeAccessRows,
 assert.equal(canAccessProgrammeResource(['unknown'],programmeAccessRows,[]),false);
 
 const programmeGateSource = api.slice(programmeAccessStart,api.indexOf('async function hmacSha512Hex',programmeAccessStart));
-assert.match(programmeGateSource,/programmeResourceAccessAllowed\(programmeIds, programmes, activeProgrammeIds\)/);
+assert.match(programmeGateSource,/programmeResourceAccessAllowed\(allowedProgrammeIds, programmes, activeProgrammeIds\)/);
 assert.match(programmeGateSource,/privateProgrammeLinked/);
 assert.match(programmeGateSource,/privateProgrammeAuthorized/);
 const quizAccessGate = api.slice(api.indexOf('async function checkStudentQuizAccess'),api.indexOf('const loginFailures'));
@@ -232,7 +232,7 @@ assert.match(studentDashboardApi,/excludedPrivateProgrammeQuizIds/);
 assert.match(studentDashboardApi,/programmeResourceAccessAllowed\(linkedProgrammeIds,programmeRows,activeProgrammeIdSet\)/);
 
 const studentCatalogueApi = api.slice(api.indexOf("if (action === 'student-learning-catalogue' && request.method === 'GET')"),api.indexOf('// Public Daily Challenge endpoints'));
-assert.match(studentCatalogueApi,/programmeResourceAccessAllowed\(linked,programmeRows,activeProgrammeIdSet\)/);
+assert.match(studentCatalogueApi,/linked\.some\(programmeResourceLinkAllowed\)/);
 assert.match(studentCatalogueApi,/libraries:\(libraries\|\|\[\]\)\.map\(library/);
 const publicLibraryApi = api.slice(api.indexOf("if (action === 'public-library' && request.method === 'GET')"),api.indexOf("if (action === 'public-pool' && request.method === 'GET')"));
 assert.match(publicLibraryApi,/programmeResourceAccessAllowed\(linked,programmeRows,activeProgrammeIdSet\)/);

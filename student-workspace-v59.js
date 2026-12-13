@@ -500,11 +500,9 @@
       ?'<span class="gb-academy-learning-access">'+academyOutlineIcon('shield',14)+' Access ends '+esc(formatDateTime(subscription.endsAt))+'</span>'
       :programme.access_mode==='private'?'<span class="gb-academy-learning-access">'+academyOutlineIcon('lock-keyhole',14)+' Private programme</span>':'<span class="gb-academy-learning-access">'+academyOutlineIcon('globe',14)+' Public programme</span>';
     var cards=subjects.map(function(course){
-      var topics=course.modules||[];
-      var completed=topics.filter(function(topic){return topic.is_completed===true;}).length;
       return '<button type="button" class="gb-academy-learning-card gb-academy-subject-card" onclick="studentAccountOpenSubject(&quot;'+escAttr(course.id)+'&quot;)">'+
         '<span class="gb-academy-learning-card-icon">'+academyOutlineIcon('book-open',21)+'</span>'+
-        '<span class="gb-academy-learning-card-copy"><strong>'+esc(course.title)+'</strong><small>'+esc(course.description||'Explore the topics in this subject.')+'</small><em>'+topics.length+' topic(s) · '+completed+' completed</em></span>'+
+        '<span class="gb-academy-learning-card-copy"><strong>'+esc(course.title)+'</strong></span>'+
         '<span class="gb-academy-learning-card-arrow">'+academyOutlineIcon('arrow-right',17)+'</span></button>';
     }).join('');
     return portalShell('<section class="gb-academy-learning-page">'+
@@ -519,14 +517,11 @@
     if(!course)return portalShell('<section class="gb-academy-learning-page">'+academyStudentBack('Programme','studentAccountOpenProgramme(state.studentProgrammeId)')+'<div class="gb-academy-learning-empty"><strong>Subject not found</strong><p>Return to the programme and choose an available subject.</p></div></section>');
     var modules=(course.modules||[]).slice().sort(function(a,b){return Number(a.sort_order||0)-Number(b.sort_order||0);});
     var hasSupplementary=(course.programmeResources||[]).some(function(item){return !item.module_id;})||(course.assignments||[]).some(function(item){return !item.module_id;});
-    var cards=modules.map(function(topic,index){
-      var resources=topic.lessons||[];
-      var programmeResources=(course.programmeResources||[]).filter(function(item){return String(item.module_id||'')===String(topic.id);});
-      var topicAssignmentCount=(course.assignments||[]).filter(function(item){return String(item.module_id||'')===String(topic.id);}).length;
-      var topicStatus=topic.is_completed?'Completed by administrator':'In progress';
+    var cards=modules.map(function(topic){
       return '<button type="button" class="gb-academy-learning-card gb-academy-topic-card" onclick="studentAccountOpenTopic(&quot;'+escAttr(topic.id)+'&quot;)">'+
         '<span class="gb-academy-learning-card-icon">'+academyOutlineIcon('file-text',20)+'</span>'+
-        '<span class="gb-academy-learning-card-copy"><strong>'+esc(topic.title)+'</strong><small>'+esc(topic.description||'Open this topic to view its learning resources.')+'</small><em>'+(resources.length+topicAssignmentCount+programmeResources.length)+' resource(s) · '+esc(topicStatus)+'</em></span>'+
+        '<span class="gb-academy-learning-card-copy"><strong>'+esc(topic.title)+'</strong></span>'+
+        (topic.is_completed?'<span class="gb-academy-topic-complete" title="Completed by administrator" aria-label="Completed by administrator">'+academyOutlineIcon('check',16)+'</span>':'')+
         '<span class="gb-academy-learning-card-arrow">'+academyOutlineIcon('arrow-right',17)+'</span></button>';
     }).join('');
     if(hasSupplementary){
@@ -583,15 +578,12 @@
       });
     }
     var title=supplementary?'Additional practice and resources':topic.title;
-    var description=supplementary?'Additional assignments and learning resources assigned to this subject.':topic.description||'Open a resource to begin learning.';
     var completed=topic&&topic.is_completed===true;
-    var itemCount=supplementary?(resources.split('gb-academy-resource-row').length-1):((topic.lessons||[]).length+(course.assignments||[]).filter(function(a){return String(a.module_id||'')===String(topic.id);}).length+(course.programmeResources||[]).filter(function(r){return String(r.module_id||'')===String(topic.id);}).length);
     return portalShell('<section class="gb-academy-learning-page">'+
       academyStudentBack('Subject','studentAccountOpenSubject(state.studentSubjectCourseId)')+
-      '<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">'+(supplementary?'SUPPLEMENTARY LEARNING':'TOPIC')+'</span><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p>'+(completed?'<span class="gb-academy-learning-access">'+academyOutlineIcon('check',14)+' Completed by administrator</span>':'')+'</header>'+
-      '<section class="gb-academy-learning-section"><div class="gb-academy-learning-section-head"><div><span class="gb-portal-kicker">LEARNING RESOURCES</span><h2>Available resources</h2></div><small>'+itemCount+' item(s)</small></div>'+
-      (resources?'<div class="gb-academy-resource-list">'+resources+'</div>':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('file-text',24)+'<strong>No resources have been added yet</strong><p>Your instructor will publish learning materials for this topic.</p></div>')+
-      '</section></section>');
+      '<header class="gb-academy-learning-intro gb-academy-learning-topic-intro"><h1>'+esc(title)+'</h1>'+(completed?'<span class="gb-academy-learning-access">'+academyOutlineIcon('check',14)+' Completed by administrator</span>':'')+'</header>'+
+      (resources?'<div class="gb-academy-resource-list">'+resources+'</div>':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('file-text',24)+'<strong>No resources have been added yet</strong></div>')+
+      '</section>');
   }
   function studentAccountResourcePage(){
     var course=studentAcademyCourseById(state.studentSubjectCourseId);

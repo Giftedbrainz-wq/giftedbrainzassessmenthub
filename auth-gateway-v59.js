@@ -34,7 +34,7 @@ function gb59LoginMarkup(){
     form='<div class="gb63-auth-pane">'+
       '<p class="gb63-auth-intro">Sign in with your Google account or registered email address.</p>'+
       '<div id="gbGoogleButton" class="gb59-google-button gb60-google-button"></div>'+
-      '<p id="gbGoogleStatus" class="gb59-google-status" aria-live="polite">Connecting to Google sign-in…</p>'+
+      '<p id="gbGoogleStatus" class="gb59-google-status" aria-live="polite"><span class="gb63-small-loading" aria-hidden="true"></span> Loading...</p>'+
       '<div class="gb63-auth-divider"><span>OR SIGN IN WITH EMAIL</span></div>'+
       '<label class="gb63-field-label" for="gbStudentEmail">Email address</label>'+
       '<input class="gb63-auth-input" id="gbStudentEmail" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com">'+
@@ -130,7 +130,7 @@ function gb59MountGoogleButton() {
   var status = document.getElementById('gbGoogleStatus');
   if (!host) return;
   if (!state.googleAuthConfigLoaded) {
-    if (status) status.textContent = 'Connecting to Google sign-in…';
+    if (status) status.innerHTML = '<span class="gb63-small-loading" aria-hidden="true"></span> Loading...';
     gb59PrepareGoogleSignIn();
     return;
   }

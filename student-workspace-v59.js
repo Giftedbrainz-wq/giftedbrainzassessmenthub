@@ -532,9 +532,9 @@
     }
     return portalShell('<section class="gb-academy-learning-page">'+
       academyStudentBack('Programme','studentAccountOpenProgramme(state.studentProgrammeId)')+
-      '<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">SUBJECT INTRODUCTION</span><h1>'+esc(course.title)+'</h1><p>'+esc(course.description||'Choose a topic to continue your learning.')+'</p></header>'+
-      '<section class="gb-academy-learning-section"><div class="gb-academy-learning-section-head"><div><span class="gb-portal-kicker">SUBJECT CONTENT</span><h2>Available topics</h2></div><small>'+modules.length+' topic(s)</small></div>'+
-      (cards?'<div class="gb-academy-learning-list">'+cards+'</div>':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('file-text',24)+'<strong>No topics have been published yet</strong><p>The administrator will add topics to this subject.</p></div>')+
+      '<header class="gb-academy-learning-intro gb-academy-learning-subject-intro"><h1>'+esc(course.title)+'</h1></header>'+
+      '<section class="gb-academy-learning-section">'+
+      (cards?'<div class="gb-academy-learning-list">'+cards+'</div>':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('file-text',24)+'<strong>No topics have been published yet</strong></div>')+
       '</section></section>');
   }
   function studentAccountTopicPage(){

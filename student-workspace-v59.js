@@ -169,7 +169,7 @@
     state.studentLearningCatalogueError='';
     if(showLoading)render();
     try{
-      state.studentLearningCatalogue=await api('student-learning-catalogue',{feedback:showLoading?'compact':'none'});
+      state.studentLearningCatalogue=await api('student-learning-catalogue',{feedback:'none'});
       state.studentLearningCatalogueError='';
     }catch(error){
       if(handleStudentSessionError(error))return;
@@ -187,7 +187,7 @@
     state.studentEngagementError='';
     if(showLoading)render();
     try{
-      state.studentEngagementData=await api('student-engagement',{feedback:showLoading?'compact':'none'});
+      state.studentEngagementData=await api('student-engagement',{feedback:'none'});
       state.studentEngagementError='';
     }catch(error){
       if(handleStudentSessionError(error))return;
@@ -205,7 +205,7 @@
     state.studentAcademyError='';
     if(showLoading)render();
     try{
-      state.studentAcademyData=await api('student-academy',{feedback:showLoading?'compact':'none'});
+      state.studentAcademyData=await api('student-academy',{feedback:'none'});
       state.studentAcademyError='';
     }catch(error){
       if(handleStudentSessionError(error))return;
@@ -220,7 +220,7 @@
   async function loadStudentAccountDashboard(){
     state.studentDashboardError='';
     try{
-      var data=await api('student-dashboard');
+      var data=await api('student-dashboard',{feedback:'none'});
       state.studentAccountData=data;
       state.studentAccount=data.student;
 
@@ -775,7 +775,11 @@
       '<div class="gb-student-page-summary"><span>Assessment history</span><small>Results appear here only after they have been released by Gifted Brainz.</small></div>'+content+'</section>');
   }
   function studentAccountServicesPage(){
-    var content=state.studentEngagementError?dataWarning('Student services could not be loaded.',state.studentEngagementError,'loadStudentEngagementData(true)'):studentEngagementDashboard();
+    var content=state.studentEngagementLoading&&!state.studentEngagementData
+      ?'<div class="gb-page-loading" role="status" aria-live="polite"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div>'
+      :state.studentEngagementError
+        ?dataWarning('Student services could not be loaded.',state.studentEngagementError,'loadStudentEngagementData(true)')
+        :studentEngagementDashboard();
     return portalShell('<section class="gb-student-workspace-page">'+content+'</section>');
   }
 

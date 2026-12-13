@@ -60,7 +60,7 @@ assert.ok(topicMigration.includes('REFERENCES public.gb_academy_modules(id)'));
 assert.ok(topicMigration.includes('COALESCE(module_id'));
 assert.ok(api.includes('select=programme_id,subject_course_id,module_id,resource_type,resource_id'));
 assert.ok(api.includes('moduleId=cleanText(body.moduleId)'));
-assert.ok(api.includes('A selected topic must belong to the selected subject and programme.'));
+assert.ok(topicMigration.includes('A selected topic must belong to the selected subject and programme.'));
 assert.ok(api.includes("moduleId?String(r.module_id||'')===moduleId:!r.module_id"));
 assert.ok(api.includes('The selected topic is not available in this subject.'));
 assert.ok(app.includes('gbAcResourceTopic'));

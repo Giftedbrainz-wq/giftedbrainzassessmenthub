@@ -560,7 +560,7 @@ function programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, activ
 
 async function programmeResourceGate(context, request, resourceType, resourceId) {
   const links = await sb(context, 'gb_academy_programme_resources', {
-    query: `select=programme_id&resource_type=eq.${enc(resourceType)}&resource_id=eq.${enc(resourceId)}`
+    query: `select=programme_id,subject_course_id&resource_type=eq.${enc(resourceType)}&resource_id=eq.${enc(resourceId)}`
   });
   const programmeIds = [...new Set((links || []).map(row => String(row.programme_id)).filter(Boolean))];
   if (!programmeIds.length) return { linked: false, privateProgrammeLinked:false, privateProgrammeAuthorized:false, ok: true, student: null };
@@ -574,14 +574,35 @@ async function programmeResourceGate(context, request, resourceType, resourceId)
   };
 
   const student = await studentSessionForRequest(context, request);
+  if (!student && (links || []).some(link => link.subject_course_id)) {
+    return {
+      linked:true,ok:false,status:401,studentAccountRequired:true,
+      message:'Sign in to your Gifted Brainz student account to access this subject-linked Academy resource.'
+    };
+  }
   const activeProgrammeIds = student
     ? await studentEntitledResourceIds(context, student.id, 'programme')
     : [];
-  const privateProgrammeLinked = (programmes||[]).some(programme=>programme.access_mode==='private');
-  const privateProgrammeAuthorized = privateProgrammeLinked && (programmes||[]).some(
+  const subjectAccess = student
+    ? await studentAcademySubjectAccess(context, student.id)
+    : { restricted:false, courseIds:new Set() };
+  const studentAllowedLinks = student && subjectAccess.restricted
+    ? (links || []).filter(link => studentAcademySubjectAllowed(subjectAccess, link.subject_course_id))
+    : (links || []);
+  const allowedProgrammeIds = [...new Set(studentAllowedLinks.map(link => String(link.programme_id)).filter(Boolean))];
+  const allowedProgrammes = (programmes || []).filter(programme => allowedProgrammeIds.includes(String(programme.id)));
+  const privateProgrammeLinked = allowedProgrammes.some(programme=>programme.access_mode==='private');
+  const privateProgrammeAuthorized = privateProgrammeLinked && allowedProgrammes.some(
     programme=>programme.access_mode==='private' && activeProgrammeIds.includes(String(programme.id))
   );
-  if (programmeResourceAccessAllowed(programmeIds, programmes, activeProgrammeIds)) {
+  if (!allowedProgrammeIds.length && subjectAccess.restricted) {
+    return {
+      linked:true,ok:false,status:403,studentAccountRequired:true,student,
+      privateProgrammeLinked,privateProgrammeAuthorized:false,
+      message:'Your administrator has not assigned this resource to an Academy subject you can access.'
+    };
+  }
+  if (programmeResourceAccessAllowed(allowedProgrammeIds, programmes, activeProgrammeIds)) {
     return {
       linked:true,ok:true,student,programmes,
       privateProgrammeLinked,privateProgrammeAuthorized
@@ -2177,13 +2198,14 @@ async function handler(context) {
     if (action === 'student-learning-catalogue' && request.method === 'GET') {
       const student=await studentSessionForRequest(context,request);
       if(!student)return bad('Sign in to your Gifted Brainz account before accessing this resource.',401);
-      const [libraries,pools,poolLinks,libraryItems,programmeRows,entitledProgrammeIds] = await Promise.all([
+      const [libraries,pools,poolLinks,libraryItems,programmeRows,entitledProgrammeIds,subjectAccess] = await Promise.all([
         sbAll(context,'cbt_libraries','select=id,slug,name,description,access_mode&order=name.asc',200,10000),
         sbAll(context,'question_pools','select=id,slug,name,description,access_mode&order=name.asc',200,10000),
-        sbAll(context,'gb_academy_programme_resources','select=programme_id,resource_id&resource_type=eq.question_pool',800,50000),
+        sbAll(context,'gb_academy_programme_resources','select=programme_id,resource_id,subject_course_id&resource_type=eq.question_pool',800,50000),
         sbAll(context,'cbt_library_items','select=library_id,quiz_id&order=position.asc,created_at.asc',500,50000),
         sbAll(context,'gb_academy_programmes','select=id,status,access_mode',100,10000),
-        studentEntitledResourceIds(context,student.id,'programme')
+        studentEntitledResourceIds(context,student.id,'programme'),
+        studentAcademySubjectAccess(context,student.id)
       ]);
       const activeProgrammeIdSet=new Set((entitledProgrammeIds||[]).map(String));
       const programmeRowsById=new Map((programmeRows||[]).map(programme=>[String(programme.id),programme]));
@@ -2191,11 +2213,14 @@ async function handler(context) {
       for(const link of poolLinks||[]){
         const id=String(link.resource_id);
         if(!poolLinksById.has(id))poolLinksById.set(id,[]);
-        poolLinksById.get(id).push(String(link.programme_id));
+        poolLinksById.get(id).push(link);
       }
+      const programmeResourceLinkAllowed = link =>
+        programmeResourceAccessAllowed([link.programme_id],programmeRows,activeProgrammeIdSet) &&
+        (!subjectAccess.restricted || studentAcademySubjectAllowed(subjectAccess,link.subject_course_id));
       const visiblePools=(pools||[]).filter(pool=>{
         const linked=poolLinksById.get(String(pool.id))||[];
-        return !linked.length||programmeResourceAccessAllowed(linked,programmeRows,activeProgrammeIdSet);
+        return !linked.length||linked.some(programmeResourceLinkAllowed);
       });
       const poolIds=visiblePools.map(pool=>String(pool.id));
       const poolTopics=poolIds.length
@@ -2224,7 +2249,7 @@ async function handler(context) {
       for(let offset=0;offset<publishedQuizIds.length;offset+=100){
         const chunk=publishedQuizIds.slice(offset,offset+100);
         const rows=await sbAll(context,'gb_academy_programme_resources',
-          'select=programme_id,resource_id&resource_type=eq.assessment&resource_id=in.('+chunk.map(enc).join(',')+')',
+          'select=programme_id,resource_id,subject_course_id&resource_type=eq.assessment&resource_id=in.('+chunk.map(enc).join(',')+')',
           800,50000);
         libraryProgrammeLinks.push(...(rows||[]));
       }
@@ -2232,12 +2257,12 @@ async function handler(context) {
       for(const link of libraryProgrammeLinks||[]){
         const id=String(link.resource_id);
         if(!linksByQuiz.has(id))linksByQuiz.set(id,[]);
-        linksByQuiz.get(id).push(String(link.programme_id));
+        linksByQuiz.get(id).push(link);
       }
       const visibleLibraryQuizIds=new Set(libraryQuizIds.filter(id=>{
         if(!publishedLibraryQuizIds.has(id))return false;
         const linked=linksByQuiz.get(id)||[];
-        return !linked.length||programmeResourceAccessAllowed(linked,programmeRows,activeProgrammeIdSet);
+        return !linked.length||linked.some(programmeResourceLinkAllowed);
       }));
       const libraryCounts=new Map();
       for(const item of libraryItems||[]){
@@ -2587,6 +2612,8 @@ async function handler(context) {
       const courses=await sb(context,'gb_academy_courses',{query:`select=id,portal_programme_id,title,status&id=eq.${enc(courseId)}&limit=1`});
       const course=courses?.[0];
       if(!course||course.status!=='published')return bad('This Academy subject is not available.',404);
+      const subjectAccess=await studentAcademySubjectAccess(context,student.id);
+      if(!studentAcademySubjectAllowed(subjectAccess,course.id))return bad('Your administrator has limited your Academy access to selected subjects. This subject is not assigned to your account.',403);
       if(moduleId){
         const topicRows=await sb(context,'gb_academy_modules',{query:`select=id,course_id,status&id=eq.${enc(moduleId)}&course_id=eq.${enc(courseId)}&status=eq.published&limit=1`});
         if(!topicRows?.length)return bad('The selected topic is not available in this subject.',404);
@@ -2703,7 +2730,8 @@ async function handler(context) {
         return json({
           courses:[],
           programmes:accessibleProgrammes.map(p=>({...p,price_ngn:Number(p.price_kobo||0)/100})),
-          programmeSubscriptions:learnerProgrammeSubscriptions
+          programmeSubscriptions:learnerProgrammeSubscriptions,
+          subjectAccess:{restricted:Boolean(subjectAccess?.restricted),allowedCourseIds:[...(subjectAccess?.courseIds||[])]}
         });
       }
 

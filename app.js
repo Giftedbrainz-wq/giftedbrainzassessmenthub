@@ -544,15 +544,16 @@ function studentAccountOpenCourse(courseId){
   state.studentLessonId=course.modules?.flatMap(m=>m.lessons||[]).find(l=>l.progress?.status!=='completed')?.id||course.modules?.[0]?.lessons?.[0]?.id||'';
   state.studentPortalPage='course';render();
 }
-async function studentOpenProgrammeQuestionBank(courseId){
+async function studentOpenProgrammeQuestionBank(courseId,moduleId=''){
   state.studentProgrammeQuestionBankCourseId=String(courseId);
+  state.studentProgrammeQuestionBankModuleId=String(moduleId||'');
   state.studentProgrammeQuestionBankLoading=true;
   state.studentProgrammeQuestionBankError='';
   state.studentProgrammeQuestionBank=null;
   state.studentProgrammeQuestionBankFeedback={};
   render();
   try{
-    const result=await api('student-programme-question-bank',{query:{courseId:courseId,limit:50,offset:0},feedback:'compact'});
+    const result=await api('student-programme-question-bank',{query:{courseId:courseId,moduleId:moduleId||'',limit:50,offset:0},feedback:'compact'});
     state.studentProgrammeQuestionBank=result.questions||[];
   }catch(error){
     state.studentProgrammeQuestionBankError=error.message||'The assigned Question Bank could not be opened.';
@@ -561,13 +562,13 @@ async function studentOpenProgrammeQuestionBank(courseId){
     render();
   }
 }
-async function studentAnswerProgrammeQuestionBank(courseId,questionId,selected){
+async function studentAnswerProgrammeQuestionBank(courseId,questionId,selected,moduleId=''){
   const current=state.studentProgrammeQuestionBankFeedback||{};
   if(current[questionId])return;
   state.studentProgrammeQuestionBankFeedback={...current,[questionId]:{loading:true}};
   render();
   try{
-    const result=await api('student-programme-question-bank-answer',{method:'POST',body:{courseId:courseId,questionId:questionId,selected:selected},feedback:'auto'});
+    const result=await api('student-programme-question-bank-answer',{method:'POST',body:{courseId:courseId,moduleId:moduleId||'',questionId:questionId,selected:selected},feedback:'auto'});
     state.studentProgrammeQuestionBankFeedback={...state.studentProgrammeQuestionBankFeedback,[questionId]:result};
   }catch(error){
     const next={...state.studentProgrammeQuestionBankFeedback};

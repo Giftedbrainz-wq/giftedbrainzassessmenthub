@@ -373,8 +373,7 @@
   function bootSplash(){
     var root=document.getElementById('app');
     if(!root||!root.querySelector('.gb63-initial-fallback'))return;
-    var entryTitle=isAdmin()?'Opening your administrator portal…':isStudent()?'Opening your student portal…':'Opening Gifted Brainz…';
-    root.innerHTML='<main class="gb63-loader-screen"><section class="gb63-loader-card"><div class="gb63-loader-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div><span class="gb63-loader-brand">GIFTED BRAINZ</span><h1 class="gb63-loader-title">'+entryTitle+'</h1><div class="gb63-loader-progress"><i></i></div></section></main>';
+    root.innerHTML='<div class="gb-page-loading gb63-initial-fallback" role="status" aria-live="polite"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div>';
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bootSplash,{once:true});else bootSplash();
 

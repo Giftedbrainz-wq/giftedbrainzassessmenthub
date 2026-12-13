@@ -467,7 +467,7 @@
     state.studentPortalPage='resource';
     render();
     if(type==='question_bank'&&typeof studentOpenProgrammeQuestionBank==='function'){
-      studentOpenProgrammeQuestionBank(state.studentSubjectCourseId);
+      studentOpenProgrammeQuestionBank(state.studentSubjectCourseId,state.studentTopicId==='__supplementary__'?'':state.studentTopicId);
     }
   }
   function studentAccountBackToAcademy(){
@@ -635,12 +635,12 @@
       var questions=Array.isArray(qstate)?qstate:[];
       var qcontent='<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">PROGRAMME QUESTION BANK</span><h1>Practice questions</h1><p>Answer the questions and review the feedback provided for each response.</p></header>';
       if(state.studentProgrammeQuestionBankLoading)qcontent+='<div class="gb-page-loading"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div>';
-      else if(state.studentProgrammeQuestionBankError)qcontent+=dataWarning('Question Bank could not be loaded.',state.studentProgrammeQuestionBankError,'studentOpenProgrammeQuestionBank(&quot;'+escAttr(course.id)+'&quot;)');
+      else if(state.studentProgrammeQuestionBankError)qcontent+=dataWarning('Question Bank could not be loaded.',state.studentProgrammeQuestionBankError,'studentOpenProgrammeQuestionBank(&quot;'+escAttr(course.id)+'&quot;,&quot;'+escAttr(state.studentTopicId==='__supplementary__'?'':state.studentTopicId)+'&quot;)');
       else qcontent+=questions.length?'<div class="gb-academy-question-list">'+questions.map(function(q,index){
         var answer=answerMap[q.id],options=(q.options||[]).map(function(option,optionIndex){
           var chosen=answer&&Number(answer.selected)===optionIndex;
           var correct=answer&&Number(answer.correctAnswer)===optionIndex;
-          return '<button type="button" class="gb-academy-question-option '+(chosen?'selected ':'')+(answer&&correct?'correct':'')+'" '+(answer?'disabled':'')+' onclick="studentAnswerProgrammeQuestionBank(&quot;'+escAttr(course.id)+'&quot;,&quot;'+escAttr(q.id)+'&quot;,'+optionIndex+')"><strong>'+String.fromCharCode(65+optionIndex)+'.</strong> '+esc(option)+'</button>';
+          return '<button type="button" class="gb-academy-question-option '+(chosen?'selected ':'')+(answer&&correct?'correct':'')+'" '+(answer?'disabled':'')+' onclick="studentAnswerProgrammeQuestionBank(&quot;'+escAttr(course.id)+'&quot;,&quot;'+escAttr(q.id)+'&quot;,'+optionIndex+',&quot;'+escAttr(state.studentTopicId==='__supplementary__'?'':state.studentTopicId)+'&quot;)"><strong>'+String.fromCharCode(65+optionIndex)+'.</strong> '+esc(option)+'</button>';
         }).join('');
         return '<article class="gb-academy-question-card"><span class="gb-portal-kicker">QUESTION '+(index+1)+'</span><h3>'+esc(q.text)+'</h3><div class="gb-academy-question-options">'+options+'</div>'+(answer?'<p class="gb-academy-question-feedback '+(answer.isCorrect?'correct':'incorrect')+'">'+(answer.isCorrect?'Correct answer.':'Not quite. The correct answer is '+String.fromCharCode(65+Number(answer.correctAnswer))+'.')+' '+esc(answer.explanation||'')+'</p>':'')+'</article>';
       }).join(''):'<div class="gb-academy-learning-empty"><strong>No practice questions are available yet</strong></div>';

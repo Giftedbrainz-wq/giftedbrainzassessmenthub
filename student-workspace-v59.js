@@ -585,7 +585,7 @@
     var title=supplementary?'Additional practice and resources':topic.title;
     var description=supplementary?'Additional assignments and learning resources assigned to this subject.':topic.description||'Open a resource to begin learning.';
     var completed=topic&&topic.is_completed===true;
-    var itemCount=supplementary?(resources.split('gb-academy-resource-row').length-1):((topic.lessons||[]).length+(course.assignments||[]).filter(function(a){return String(a.module_id||'')===String(topic.id);}).length);
+    var itemCount=supplementary?(resources.split('gb-academy-resource-row').length-1):((topic.lessons||[]).length+(course.assignments||[]).filter(function(a){return String(a.module_id||'')===String(topic.id);}).length+(course.programmeResources||[]).filter(function(r){return String(r.module_id||'')===String(topic.id);}).length);
     return portalShell('<section class="gb-academy-learning-page">'+
       academyStudentBack('Subject','studentAccountOpenSubject(state.studentSubjectCourseId)')+
       '<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">'+(supplementary?'SUPPLEMENTARY LEARNING':'TOPIC')+'</span><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p>'+(completed?'<span class="gb-academy-learning-access">'+academyOutlineIcon('check',14)+' Completed by administrator</span>':'')+'</header>'+

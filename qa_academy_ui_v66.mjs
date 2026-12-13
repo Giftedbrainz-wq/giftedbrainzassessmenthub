@@ -7,7 +7,7 @@ const app = read('./app.js');
 const api = read('./edge-functions/api/index.js');
 const feedback = read('./global-feedback-v63.js');
 const styles = read('./academy-refinement-v66.css');
-const topicMigration = read('./supabase/migrations/20261213143000_academy_topic_resource_assignment.sql');
+const topicMigration = read('./supabase/migrations/20261213145159_academy_topic_resource_assignment.sql');
 const html = read('./index.html');
 
 for (const page of [
@@ -50,9 +50,9 @@ assert.ok(feedback.includes("'file-text':'<path"));
 assert.ok(feedback.includes('<span>Loading...</span>'));
 assert.ok(styles.includes('.gb63-compact-indicator.is-visible'));
 assert.ok(styles.includes('inset:auto auto auto 50%'));
-assert.ok(html.includes('academy-refinement-v66.css?v=65.8.0'));
-assert.ok(html.includes('student-workspace-v59.js?v=65.8.0'));
-assert.ok(html.includes('app.js?v=65.8.0'));
+assert.ok(html.includes('academy-refinement-v66.css?v=65.8.1'));
+assert.ok(html.includes('student-workspace-v59.js?v=65.8.1'));
+assert.ok(html.includes('app.js?v=65.8.1'));
 
 
 assert.ok(topicMigration.includes('ADD COLUMN IF NOT EXISTS module_id uuid'));

@@ -139,7 +139,7 @@ function gb59MountGoogleButton() {
     return;
   }
   if (!window.google || !window.google.accounts || !window.google.accounts.id) {
-    if (status) status.textContent = 'Loading secure Google sign-in…';
+    if (status) status.innerHTML = '<span class="gb63-small-loading" aria-hidden="true"></span> Loading...';
     window.setTimeout(gb59MountGoogleButton, 450);
     return;
   }

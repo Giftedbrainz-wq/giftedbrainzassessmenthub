@@ -92,8 +92,9 @@ assert.match(html, /public-home-v60\.js\?v=64\.2\.0/);
 
 assert.match(fullPageClassifier, /'attempt'/);
 const compactClassifier = feedback.slice(feedback.indexOf('function isCompactOperation'), feedback.indexOf('function makeOverlay'));
-assert.match(compactClassifier, /'admin-students'[\s\S]*?'student-engagement'/);
-assert.match(compactClassifier, /'public-library','public-pool','certificate-verify'/);
+assert.match(compactClassifier, /'feedback-list'[\s\S]*?'admin-intelligence-topics'/);
+assert.doesNotMatch(compactClassifier, /'admin-students'|'admin-academy'|'admin-engagement'|'admin-intelligence'|'student-academy'|'student-engagement'|'public-library'|'public-pool'|'certificate-verify'/);
+
 assert.doesNotMatch(compactClassifier, /'portal-public'|'academy-public'/);
 assert.ok(app.includes("async function loadAdmin(showRecovery=false,feedback='auto')"));
 assert.ok(app.includes("async function refreshAdmin(message){const ok=await loadAdmin(false,'none')"));
@@ -137,7 +138,7 @@ const overlayMarkup = feedback.slice(feedback.indexOf('function makeOverlay(acti
 assert.match(overlayMarkup, /gb63-page-spinner/);
 assert.match(overlayMarkup, /Loading\.\.\./);
 assert.doesNotMatch(overlayMarkup, /Please wait|Opening your|Preparing your/);
-assert.match(fullPageClassifier, /'public-library'/);
+assert.doesNotMatch(fullPageClassifier, /'public-library'|'public-pool'/);
 assert.match(studentWorkspace, /workspacePages=\['dashboard','dashboard-error','assessments','pools','my-academy'/);
 assert.match(studentWorkspace, /\['pools','puzzle','Question Pools'\]/);
 assert.match(studentWorkspace, /\['my-academy','book-open','My Academy'\]/);

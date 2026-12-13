@@ -39,8 +39,8 @@ assert.match(googlePrepare, /state\.googleAuthConfigLoading = true;/);
 const googleMountEnd = auth.indexOf('async function handleGoogleCredential', googleMountStart);
 const googleMount = auth.slice(googleMountStart, googleMountEnd);
 assert.match(googleMount, /if \(!state\.googleAuthConfigLoaded\)[\s\S]*?gb59PrepareGoogleSignIn\(\);[\s\S]*?return;/);
-assert.match(html, /auth-gateway-v59\.js\?v=65\.8\.0/);
-assert.match(html, /app\.js\?v=65\.8\.0/);
+assert.match(html, /auth-gateway-v59\.js\?v=65\.8\.1/);
+assert.match(html, /app\.js\?v=65\.8\.2/);
 
 assert.ok(app.includes('state.studentAcademyError=gbStudentSafeError(error).message'));
 assert.ok((app.match(/esc\(gbStudentSafeError\(e\)\.message\)/g)||[]).length>=3);
@@ -79,8 +79,8 @@ assert.match(academyRefinementCss, /\.gb63-compact-indicator\.is-visible/);
 assert.match(academyRefinementCss, /font:600 14px/);
 assert.match(academyRefinementCss, /inset:auto auto auto 50%/);
 assert.match(typography, /body\{font-size:14px/);
-assert.match(html, /global-feedback-v63\.js\?v=65\.8\.0/);
-assert.match(html, /brand-and-loading-v63\.css\?v=65\.8\.0/);
+assert.match(html, /global-feedback-v63\.js\?v=65\.8\.2/);
+assert.match(html, /brand-and-loading-v63\.css\?v=65\.8\.1/);
 assert.match(html, /unified-typography\.css\?v=64\.2\.0/);
 const portalHomeFallback = app.slice(app.indexOf('function portalHome()'), app.indexOf('function portalPage()'));
 assert.match(portalHomeFallback, /The academy homepage could not be opened/);
@@ -129,7 +129,7 @@ assert.match(certificateLoader, /Loading\.\.\./);
 
 
 assert.match(html, /student-workspace-v61\.css\?v=65\.0\.0/);
-assert.match(html, /student-workspace-v59\.js\?v=65\.8\.0/);
+assert.match(html, /student-workspace-v59\.js\?v=65\.8\.2/);
 assert.equal(packageJson.version, '65.8.1');
 const compactMarkup = feedback.slice(feedback.indexOf('function makeCompactIndicator'), feedback.indexOf('function setCompactMessage'));
 assert.match(compactMarkup, /gb63-compact-label.*Loading\.\.\./);

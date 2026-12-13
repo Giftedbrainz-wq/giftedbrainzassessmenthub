@@ -743,13 +743,29 @@ function academyAdminPage(){
     programmes.map(p=>'<option value="'+escAttr(p.id)+'" '+(String(p.id)===String(programme?.id)?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select>';
   const subjectButtons=subjects.map(c=>'<button class="gb-academy-course-choice '+(String(c.id)===String(course?.id)?'active':'')+'" onclick="academySelectCourse(&quot;'+escAttr(c.id)+'&quot;)"><span><strong>'+esc(c.title)+'</strong><small>'+esc(c.status)+'</small></span><b>›</b></button>').join('');
   const programmeActions=programme?
-    '<span class="tag '+(programme.access_mode==='private'?'gold':'green')+'">'+(programme.access_mode==='private'?'Private programme':'Public programme')+'</span>'+
-    '<button class="btn btn-ghost" onclick="academyOpenModal(&quot;programme&quot;,&quot;'+escAttr(programme.id)+'&quot;)">Edit programme</button>'+
-    '<button class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-resources&quot;)">Assign CBTs / Question Pools / Question Bank</button>'+
-    '<button class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-library-migrate&quot;)">Import CBT Library assessments</button>'+
-    (programme.access_mode==='private'?'<button class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-enrolment&quot;)">Enrol by student code</button>':'')+
-    '<button class="btn btn-primary" onclick="academyOpenModal(&quot;course&quot;)">＋ Add subject</button>'+
-    '<button class="btn btn-ghost danger" onclick="academyDeleteItem(&quot;programme&quot;,&quot;'+escAttr(programme.id)+'&quot;)">Delete programme</button>':'';
+    '<div class="gb-academy-programme-action-groups">'+
+      '<section class="gb-academy-programme-action-group">'+
+        '<span class="gb-academy-programme-action-label">PROGRAMME SETTINGS</span>'+
+        '<div class="gb-academy-programme-action-buttons">'+
+          '<span class="tag '+(programme.access_mode==='private'?'gold':'green')+'">'+(programme.access_mode==='private'?'Private programme':'Public programme')+'</span>'+
+          '<button type="button" class="btn btn-ghost" onclick="academyOpenModal(&quot;programme&quot;,&quot;'+escAttr(programme.id)+'&quot;)">'+(window.gb62Icon?window.gb62Icon('pen',16):'')+'<span>Edit programme</span></button>'+
+          (programme.status==='published'?'<button type="button" class="btn btn-ghost" onclick="academyPreviewProgramme(&quot;'+escAttr(programme.id)+'&quot;)">'+(window.gb62Icon?window.gb62Icon('eye',16):'')+'<span>Preview as student</span></button>':'')+
+          '<button type="button" class="btn btn-ghost danger" onclick="academyDeleteItem(&quot;programme&quot;,&quot;'+escAttr(programme.id)+'&quot;)">'+(window.gb62Icon?window.gb62Icon('trash',16):'')+'<span>Delete programme</span></button>'+
+        '</div>'+
+      '</section>'+
+      '<section class="gb-academy-programme-action-group">'+
+        '<span class="gb-academy-programme-action-label">LEARNING CONTENT</span>'+
+        '<div class="gb-academy-programme-action-buttons">'+
+          '<button type="button" class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-resources&quot;)">'+(window.gb62Icon?window.gb62Icon('clipboard',16):'')+'<span>Assign CBTs / Question Pools / Question Bank</span></button>'+
+          '<button type="button" class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-library-migrate&quot;)">'+(window.gb62Icon?window.gb62Icon('upload',16):'')+'<span>Import CBT Library assessments</span></button>'+
+          '<button type="button" class="btn btn-primary gb-academy-add-subject-action" onclick="academyOpenModal(&quot;course&quot;)">'+(window.gb62Icon?window.gb62Icon('plus',16):'')+'<span>Add subject</span></button>'+
+        '</div>'+
+      '</section>'+
+      (programme.access_mode==='private'?'<section class="gb-academy-programme-action-group">'+
+        '<span class="gb-academy-programme-action-label">STUDENT ACCESS</span>'+
+        '<div class="gb-academy-programme-action-buttons"><button type="button" class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-enrolment&quot;)">'+(window.gb62Icon?window.gb62Icon('user',16):'')+'<span>Enrol by student code</span></button></div>'+
+      '</section>':'')+
+    '</div>':'';
   const workspace=course?academyAdminCoursePanel(course):
     '<div class="gb-academy-empty-workspace"><h2>Build your Academy</h2><p>Choose a programme, add subjects, then add topics and learning resources.</p></div>';
   return shell(
@@ -757,7 +773,7 @@ function academyAdminPage(){
     '<div class="toolbar"><button class="btn btn-primary" onclick="academyOpenModal(&quot;programme&quot;)">＋ Create programme</button></div></div>'+
     (state.academyAdminError?'<div class="system-warning" role="alert"><strong>'+esc(state.academyAdminError)+'</strong><button class="mini" type="button" onclick="loadAcademyAdminData(false)">Retry Academy</button></div>':'')+
     '<div class="grid stats gb-academy-stats"><div class="stat"><div class="label">PROGRAMMES</div><div class="value">'+programmes.length+'</div></div><div class="stat"><div class="label">SUBJECTS</div><div class="value">'+(data.courses||[]).length+'</div></div><div class="stat"><div class="label">TOPICS / RESOURCES</div><div class="value">'+topicCount+' / '+lessonCount+'</div></div><div class="stat"><div class="label">ACTIVE PROGRAMME SUBSCRIPTIONS</div><div class="value">'+active+'</div><div class="delta">'+pending+' pending payment review</div></div></div>'+
-    '<section class="card gb-academy-programme-toolbar"><div class="field"><label>Select programme</label>'+selector+'</div><div class="gb-academy-programme-actions">'+programmeActions+'</div></section>'+
+    '<section class="card gb-academy-programme-toolbar"><div class="gb-academy-programme-select-row"><div class="field"><label for="gbAcProgrammeSelect">Select programme</label>'+selector+'</div><div class="gb-academy-programme-select-help">'+(window.gb62Icon?window.gb62Icon('graduation',20):'')+'<span>Manage the selected programme and its learning content.</span></div></div>'+programmeActions+'</section>'+
     (programme?'<div class="gb-academy-programme-summary"><div><span class="gb-portal-kicker">SELECTED PROGRAMME</span><h2>'+esc(programme.name)+'</h2><p>'+esc(programme.description||'')+'</p></div><div class="gb-academy-programme-terms">'+(programme.access_mode==='private'?'<strong>₦'+(Number(programme.price_kobo||0)/100).toLocaleString('en-NG')+'</strong><small>'+Number(programme.subscription_days||0)+' days access</small>':'<strong>Free access</strong>')+'</div></div>'+programmeSubscriptionPanel:'')+
     '<div class="gb-academy-admin-layout"><aside class="card gb-academy-course-list"><div class="section-head"><h2>Subjects</h2></div>'+(state.academyAdminLoading?'<div class="empty">Loading...</div>':subjectButtons||'<div class="empty">No subjects yet. Add a subject to this programme.</div>')+'</aside>'+
     '<section class="card gb-academy-admin-workspace">'+workspace+'</section></div>'+

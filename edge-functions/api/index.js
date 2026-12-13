@@ -2531,7 +2531,7 @@ async function handler(context) {
     if (action === 'academy-public' && request.method === 'GET') {
       const [programmes, courses] = await Promise.all([
         sbAll(context, 'gb_academy_programmes', 'select=id,name,description,details,image_url,status,access_mode,price_kobo,currency,subscription_days,duration_label,cta_label,cta_url,outline,plan_id&status=eq.published&order=created_at.asc', 100, 10000),
-        sbAll(context, 'gb_academy_courses', 'select=id,portal_programme_id,title,description,duration,cover_image_url,enrollment_mode,status,created_at&status=eq.published&order=created_at.desc', 100, 5000)
+        sbAll(context, 'gb_academy_courses', 'select=id,portal_programme_id,title,description,duration,cover_image_url,icon_emoji,enrollment_mode,status,created_at&status=eq.published&order=created_at.desc', 100, 5000)
       ]);
       const programmeMap = new Map((programmes||[]).map(p=>[String(p.id),p]));
       const visibleCourses = (courses||[]).filter(c=>programmeMap.get(String(c.portal_programme_id))?.access_mode==='public');
@@ -2636,7 +2636,7 @@ async function handler(context) {
         studentEntitledResourceIds(context, student.id, 'course'),
         studentEntitledResourceIds(context, student.id, 'programme'),
         sbAll(context, 'gb_academy_programmes', 'select=id,name,description,status,access_mode,price_kobo,currency,subscription_days,duration_label,plan_id&status=eq.published', 100, 10000),
-        sbAll(context, 'gb_academy_courses', 'select=id,portal_programme_id,title,description,duration,cover_image_url,enrollment_mode,status,certificate_on_completion,created_at&status=eq.published&order=created_at.desc', 100, 10000),
+        sbAll(context, 'gb_academy_courses', 'select=id,portal_programme_id,title,description,duration,cover_image_url,icon_emoji,enrollment_mode,status,certificate_on_completion,created_at&status=eq.published&order=created_at.desc', 100, 10000),
         sbAll(context, 'gb_subscriptions', `select=id,plan_id,plan_name,amount_kobo,currency,status,starts_at,ends_at,created_at&student_id=eq.${enc(student.id)}&order=created_at.desc`, 200, 10000)
       ]);
 
@@ -3576,13 +3576,13 @@ async function handler(context) {
         return json({ok:true,topic:rows[0]});
       }
       if (action === 'admin-academy-course-save' && request.method === 'POST') {
-        const id = cleanText(body.id), title = cleanText(body.title).slice(0, 140), description = String(body.description || '').trim().slice(0, 2500), duration = cleanText(body.duration).slice(0, 100), programmeId = cleanText(body.portalProgrammeId).slice(0, 80), status = ['draft','published','archived'].includes(body.status) ? body.status : 'draft', enrollmentMode = body.enrollmentMode === 'open' ? 'open' : 'assigned_only';
+        const id = cleanText(body.id), title = cleanText(body.title).slice(0, 140), description = String(body.description || '').trim().slice(0, 2500), duration = cleanText(body.duration).slice(0, 100), programmeId = cleanText(body.portalProgrammeId).slice(0, 80), iconEmoji = String(body.iconEmoji || '📘').trim().slice(0, 24) || '📘', status = ['draft','published','archived'].includes(body.status) ? body.status : 'draft', enrollmentMode = body.enrollmentMode === 'open' ? 'open' : 'assigned_only';
         if (!title || (id && !isUuid(id)) || !programmeId) return bad('Choose a programme and enter a subject name.');
         const programmeRows=await sb(context,'gb_academy_programmes',{query:`select=id,status& id=eq.${enc(programmeId)}&limit=1`.replace('& id','&id')});
         if(!programmeRows?.length||programmeRows[0].status==='archived')return bad('Choose an available Academy programme.',404);
         let coverImageUrl = '';
         if (body.coverImageUrl) { try { const u = new URL(String(body.coverImageUrl)); if (u.protocol !== 'https:' || u.username || u.password) throw new Error(); coverImageUrl = u.href.slice(0, 1000); } catch { return bad('The course cover must be a valid HTTPS image URL.'); } }
-        const values = { portal_programme_id: programmeId, title, description, duration, cover_image_url: coverImageUrl, enrollment_mode: enrollmentMode, status, certificate_on_completion: Boolean(body.certificateOnCompletion), updated_at: new Date().toISOString() };
+        const values = { portal_programme_id: programmeId, title, description, duration, cover_image_url: coverImageUrl, icon_emoji: iconEmoji, enrollment_mode: enrollmentMode, status, certificate_on_completion: Boolean(body.certificateOnCompletion), updated_at: new Date().toISOString() };
         const rows = id
           ? await sb(context, 'gb_academy_courses', { method: 'PATCH', query: `id=eq.${enc(id)}&select=*`, body: values, headers: { prefer: 'return=representation' } })
           : await sb(context, 'gb_academy_courses', { method: 'POST', query: 'select=*', body: values, headers: { prefer: 'return=representation' } });
@@ -5746,7 +5746,7 @@ async function handler(context) {
       const questionBank = await read('question bank', () => sbAll(context, 'questions',
         'select=id,quiz_id,section_id,passage_id,type,text,options,answer,explanation,subject,topic,difficulty,marks,source_page,needs_review,position,created_at&quiz_id=is.null&pool_id=is.null&order=created_at.desc', 500, 20000), []);
       const attempts = await read('submitted attempts', () => sbAll(context, 'attempts',
-        'select=id,quiz_id,device_id,student_name,student_data,score,total,percent,pass_mark,time_used,submitted_at,status,attempt_no&status=eq.submitted&order=submitted_at.desc', 500, 20000), []);
+        'select=id,quiz_id,student_id,device_id,student_name,student_data,score,total,percent,pass_mark,time_used,submitted_at,status,attempt_no&status=eq.submitted&order=submitted_at.desc', 500, 20000), []);
       const libraries = await read('CBT libraries', () => sbAll(context, 'cbt_libraries',
         'select=id,slug,name,description,access_mode,created_at,updated_at&order=name.asc,created_at.asc', 500, 5000), []);
       const libraryItems = await read('CBT library memberships', () => sbAll(context, 'cbt_library_items',

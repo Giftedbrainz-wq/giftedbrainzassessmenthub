@@ -529,8 +529,11 @@ async function studentHasEntitlement(context, studentId, resourceType, resourceI
 // have an active subscription. Public programme access applies only when there
 // are no published private-programme links for that resource.
 function programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, activeProgrammeIds) {
-  const linkedIds = new Set((linkedProgrammeIds || []).map(String));
-  const activeIds = new Set((activeProgrammeIds || []).map(String));
+  // Callers may provide either arrays or Sets. The student catalogue already
+  // builds a Set for fast entitlement checks; Array.from keeps this shared
+  // access gate compatible with both collection types.
+  const linkedIds = new Set(Array.from(linkedProgrammeIds || [], String));
+  const activeIds = new Set(Array.from(activeProgrammeIds || [], String));
   const linked = (programmeRows || []).filter(programme =>
     programme && programme.status === 'published' && linkedIds.has(String(programme.id))
   );

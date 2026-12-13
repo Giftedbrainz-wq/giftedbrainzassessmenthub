@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const app = read('./app.js');
+const api = read('./edge-functions/api/index.js');
+const css = read('./implementation-v65.8.6.css');
+const html = read('./index.html');
+const migration = read('./supabase/migrations/20261213172935_academy_student_subject_allowlist_v69.sql');
+
+assert.ok(api.includes('async function studentAcademySubjectAccess(context, studentId)'));
+assert.ok(api.includes('if (!studentAcademySubjectAllowed(subjectAccess, course.id)) return false'));
+assert.equal((api.match(/This subject is not assigned to your account\./g)||[]).length,3);
+assert.ok(api.includes('admin-student-academy-access-save'));
+assert.ok(api.includes('academySubjectRestrictions, academySubjectAllowlist'));
+const helperStart=api.indexOf('function studentAcademySubjectAllowed(');
+const helperEnd=api.indexOf('\n}',helperStart)+2;
+const allowed=new Function(api.slice(helperStart,helperEnd)+'; return studentAcademySubjectAllowed;')();
+assert.equal(allowed({restricted:true,courseIds:new Set(['math','english'])},'math'),true);
+assert.equal(allowed({restricted:true,courseIds:new Set(['math','english'])},'biology'),false);
+assert.equal(allowed({restricted:false,courseIds:new Set()},'biology'),true);
+
+assert.ok(app.includes("openStudentAdminModal('academy-subjects'"));
+assert.ok(app.includes("m.type==='academy-subjects'"));
+assert.ok(app.includes('async function saveStudentAcademySubjectAccess(studentId)'));
+assert.ok(app.includes('function academyBackToProgrammes()'));
+const academyStart=app.indexOf('function academyAdminPage(){');
+const academyEnd=app.indexOf('async function academyReviewProgrammePayment',academyStart);
+assert.ok(academyStart>=0&&academyEnd>academyStart);
+assert.doesNotMatch(app.slice(academyStart,academyEnd),/gb-academy-admin-layout/);
+
+assert.equal((app.match(/gb-exam-workspace gb-exam-workspace-v86/g)||[]).length,1);
+assert.equal((app.match(/gb-pool-exam gb-exam-workspace-v86/g)||[]).length,2);
+assert.ok(css.includes('.gb-exam-workspace-v86 .gb-exam-header'));
+assert.ok(css.includes('.gb-exam-workspace-v86.gb-pool-exam .cbt-header'));
+assert.ok(css.includes('.gb-academy-programme-page-grid'));
+assert.ok(css.includes('.gb-academy-subject-access-group'));
+assert.ok(html.includes('app.js?v=65.8.6'));
+assert.ok(html.includes('implementation-v65.8.6.css?v=65.8.6'));
+assert.ok(migration.includes('gb_academy_student_subject_restrictions'));
+assert.ok(migration.includes('gb_admin_set_student_academy_subject_access'));
+console.log('Academy subject allowlist, full-page navigation and CBT v86 regression checks passed.');

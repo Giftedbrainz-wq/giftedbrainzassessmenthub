@@ -2649,6 +2649,8 @@ async function handler(context) {
       const courses=await sb(context,'gb_academy_courses',{query:`select=id,portal_programme_id,title,status&id=eq.${enc(courseId)}&limit=1`});
       const course=courses?.[0];
       if(!course||course.status!=='published')return bad('This Academy subject is not available.',404);
+      const subjectAccess=await studentAcademySubjectAccess(context,student.id);
+      if(!studentAcademySubjectAllowed(subjectAccess,course.id))return bad('Your administrator has limited your Academy access to selected subjects. This subject is not assigned to your account.',403);
       if(moduleId){
         const topicRows=await sb(context,'gb_academy_modules',{query:`select=id,course_id,status&id=eq.${enc(moduleId)}&course_id=eq.${enc(courseId)}&status=eq.published&limit=1`});
         if(!topicRows?.length)return bad('The selected topic is not available in this subject.',404);

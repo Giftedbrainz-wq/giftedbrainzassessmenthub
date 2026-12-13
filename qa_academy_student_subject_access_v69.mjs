@@ -77,7 +77,7 @@ assert.ok(css.includes('.gb-exam-workspace-v86 .gb-exam-header'));
 assert.ok(css.includes('.gb-exam-workspace-v86.gb-pool-exam .cbt-header'));
 assert.ok(css.includes('.gb-academy-programme-page-grid'));
 assert.ok(css.includes('.gb-academy-subject-access-group'));
-assert.ok(html.includes('app.js?v=65.8.6'));
+assert.ok(html.includes('app.js?v=65.8.8'));
 assert.ok(html.includes('implementation-v65.8.6.css?v=65.8.6'));
 assert.ok(migration.includes('gb_academy_student_subject_restrictions'));
 assert.ok(migration.includes('gb_admin_set_student_academy_subject_access'));

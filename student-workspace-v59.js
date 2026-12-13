@@ -527,7 +527,7 @@
     if(hasSupplementary){
       cards+='<button type="button" class="gb-academy-learning-card gb-academy-topic-card gb-academy-supplementary-card" onclick="studentAccountOpenTopic(&quot;__supplementary__&quot;)">'+
         '<span class="gb-academy-learning-card-icon">'+academyOutlineIcon('clipboard',20)+'</span>'+
-        '<span class="gb-academy-learning-card-copy"><strong>Additional practice and resources</strong><small>Assignments, CBT assessments, Question Pools and Question Bank resources assigned to this subject.</small><em>Supplementary learning</em></span>'+
+        '<span class="gb-academy-learning-card-copy"><strong>Additional practice and resources</strong></span>'+
         '<span class="gb-academy-learning-card-arrow">'+academyOutlineIcon('arrow-right',17)+'</span></button>';
     }
     return portalShell('<section class="gb-academy-learning-page">'+

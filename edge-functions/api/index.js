@@ -558,6 +558,19 @@ function programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, activ
   return linked.some(programme => programme.access_mode === 'public');
 }
 
+
+function programmeAndSubjectResourceAccessAllowed(resourceLinks, programmeRows, activeProgrammeIds, subjectAccess) {
+  const links = Array.isArray(resourceLinks) ? resourceLinks : [];
+  if (!links.length) return true;
+  if (subjectAccess?.restricted && !links.some(link =>
+    studentAcademySubjectAllowed(subjectAccess, link?.subject_course_id)
+  )) return false;
+  const linkedProgrammeIds = [...new Set(
+    links.map(link => String(link?.programme_id || '')).filter(Boolean)
+  )];
+  return programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, activeProgrammeIds);
+}
+
 async function programmeResourceGate(context, request, resourceType, resourceId) {
   const links = await sb(context, 'gb_academy_programme_resources', {
     query: `select=programme_id,subject_course_id&resource_type=eq.${enc(resourceType)}&resource_id=eq.${enc(resourceId)}`
@@ -586,23 +599,21 @@ async function programmeResourceGate(context, request, resourceType, resourceId)
   const subjectAccess = student
     ? await studentAcademySubjectAccess(context, student.id)
     : { restricted:false, courseIds:new Set() };
-  const studentAllowedLinks = student && subjectAccess.restricted
-    ? (links || []).filter(link => studentAcademySubjectAllowed(subjectAccess, link.subject_course_id))
-    : (links || []);
-  const allowedProgrammeIds = [...new Set(studentAllowedLinks.map(link => String(link.programme_id)).filter(Boolean))];
-  const allowedProgrammes = (programmes || []).filter(programme => allowedProgrammeIds.includes(String(programme.id)));
-  const privateProgrammeLinked = allowedProgrammes.some(programme=>programme.access_mode==='private');
-  const privateProgrammeAuthorized = privateProgrammeLinked && allowedProgrammes.some(
+  const privateProgrammeLinked = (programmes || []).some(programme=>programme.access_mode==='private');
+  const privateProgrammeAuthorized = privateProgrammeLinked && (programmes || []).some(
     programme=>programme.access_mode==='private' && activeProgrammeIds.includes(String(programme.id))
   );
-  if (!allowedProgrammeIds.length && subjectAccess.restricted) {
+  const hasAllowedSubjectLink = !subjectAccess.restricted || (links || []).some(link =>
+    studentAcademySubjectAllowed(subjectAccess, link.subject_course_id)
+  );
+  if (!hasAllowedSubjectLink) {
     return {
       linked:true,ok:false,status:403,studentAccountRequired:true,student,
-      privateProgrammeLinked,privateProgrammeAuthorized:false,
+      privateProgrammeLinked,privateProgrammeAuthorized,
       message:'Your administrator has not assigned this resource to an Academy subject you can access.'
     };
   }
-  if (programmeResourceAccessAllowed(allowedProgrammeIds, programmes, activeProgrammeIds)) {
+  if (programmeAndSubjectResourceAccessAllowed(links, programmes, activeProgrammeIds, subjectAccess)) {
     return {
       linked:true,ok:true,student,programmes,
       privateProgrammeLinked,privateProgrammeAuthorized
@@ -2215,12 +2226,11 @@ async function handler(context) {
         if(!poolLinksById.has(id))poolLinksById.set(id,[]);
         poolLinksById.get(id).push(link);
       }
-      const programmeResourceLinkAllowed = link =>
-        programmeResourceAccessAllowed([link.programme_id],programmeRows,activeProgrammeIdSet) &&
-        (!subjectAccess.restricted || studentAcademySubjectAllowed(subjectAccess,link.subject_course_id));
+      const programmeSubjectResourcesAllowed = linkedResources =>
+        programmeAndSubjectResourceAccessAllowed(linkedResources,programmeRows,activeProgrammeIdSet,subjectAccess);
       const visiblePools=(pools||[]).filter(pool=>{
         const linked=poolLinksById.get(String(pool.id))||[];
-        return !linked.length||linked.some(programmeResourceLinkAllowed);
+        return !linked.length||programmeSubjectResourcesAllowed(linked);
       });
       const poolIds=visiblePools.map(pool=>String(pool.id));
       const poolTopics=poolIds.length
@@ -2262,7 +2272,7 @@ async function handler(context) {
       const visibleLibraryQuizIds=new Set(libraryQuizIds.filter(id=>{
         if(!publishedLibraryQuizIds.has(id))return false;
         const linked=linksByQuiz.get(id)||[];
-        return !linked.length||linked.some(programmeResourceLinkAllowed);
+        return !linked.length||programmeSubjectResourcesAllowed(linked);
       }));
       const libraryCounts=new Map();
       for(const item of libraryItems||[]){

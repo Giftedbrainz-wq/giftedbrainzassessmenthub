@@ -2710,7 +2710,7 @@ async function handler(context) {
         sb(context, 'gb_academy_lesson_progress', { query: `select=lesson_id,status,last_position_seconds,completed_at,updated_at&student_id=eq.${enc(student.id)}` }),
         sbAll(context, 'gb_academy_assignments', `select=id,course_id,module_id,title,instructions,due_at,max_score,status&course_id=in.(${filter})&status=eq.published&order=created_at.asc`, 100, 20000),
         sbAll(context, 'gb_academy_modules', `select=id,course_id,title,description,sort_order,status,is_completed,completed_at,completed_by&course_id=in.(${filter})&status=eq.published&order=sort_order.asc`, 200, 30000),
-        accessibleProgrammeMap.size ? sbAll(context,'gb_academy_programme_resources',`select=programme_id,subject_course_id,resource_type,resource_id&programme_id=in.(${[...accessibleProgrammeMap.keys()].map(enc).join(',')})`,800,40000) : Promise.resolve([])
+        accessibleProgrammeMap.size ? sbAll(context,'gb_academy_programme_resources',`select=programme_id,subject_course_id,module_id,resource_type,resource_id&programme_id=in.(${[...accessibleProgrammeMap.keys()].map(enc).join(',')})`,800,40000) : Promise.resolve([])
       ]);
       const moduleIds = moduleRows.map(m=>String(m.id));
       const lessonRows = moduleIds.length ? await sbAll(context, 'gb_academy_lessons', `select=id,module_id,title,description,lesson_type,content,media_url,resource_url,duration_minutes,linked_quiz_id,sort_order,status&module_id=in.(${moduleIds.map(enc).join(',')})&status=eq.published&order=sort_order.asc`, 300, 50000) : [];
@@ -3377,14 +3377,17 @@ async function handler(context) {
         const programmeId=cleanText(body.programmeId).slice(0,100);
         const libraryId=cleanText(body.libraryId);
         const subjectCourseId=cleanText(body.subjectCourseId);
+        const moduleId=cleanText(body.moduleId);
         if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,99}$/.test(programmeId))return bad('Choose a valid Academy programme.');
         if(!isUuid(libraryId))return bad('Choose a valid CBT Library.');
         if(subjectCourseId&&!isUuid(subjectCourseId))return bad('Choose a valid programme subject.');
+        if(moduleId&&!isUuid(moduleId))return bad('Choose a valid subject topic.');
+        if(moduleId&&!subjectCourseId)return bad('Choose a subject before assigning imported CBTs to a topic.');
 
         const [programmeRows,libraryRows,existingResources]=await Promise.all([
           sb(context,'gb_academy_programmes',{query:'select=id,name,status,access_mode&id=eq.'+enc(programmeId)+'&limit=1'}),
           sb(context,'cbt_libraries',{query:'select=id,name,access_mode&id=eq.'+enc(libraryId)+'&limit=1'}),
-          sbAll(context,'gb_academy_programme_resources','select=subject_course_id,resource_type,resource_id&programme_id=eq.'+enc(programmeId)+'&order=created_at.asc',800,40000)
+          sbAll(context,'gb_academy_programme_resources','select=subject_course_id,module_id,resource_type,resource_id&programme_id=eq.'+enc(programmeId)+'&order=created_at.asc',800,40000)
         ]);
         const programme=programmeRows&&programmeRows[0],library=libraryRows&&libraryRows[0];
         if(!programme||programme.status==='archived')return bad('Choose an existing, non-archived Academy programme.',404);
@@ -3396,6 +3399,12 @@ async function handler(context) {
           const subjectRows=await sb(context,'gb_academy_courses',{query:'select=id,portal_programme_id,title&id=eq.'+enc(subjectCourseId)+'&limit=1'});
           if(!subjectRows||!subjectRows[0]||String(subjectRows[0].portal_programme_id)!==String(programmeId)){
             return bad('The selected subject does not belong to this programme.',400);
+          }
+        }
+        if(moduleId){
+          const topicRows=await sb(context,'gb_academy_modules',{query:'select=id,course_id& id=eq.'+enc(moduleId)+'&limit=1'.replace('& id','&id')});
+          if(!topicRows?.[0]||String(topicRows[0].course_id)!==String(subjectCourseId)){
+            return bad('The selected topic does not belong to the chosen subject.',400);
           }
         }
 
@@ -3425,20 +3434,22 @@ async function handler(context) {
         }
 
         const subjectKey=subjectCourseId||'';
-        const keyFor=(subject,type,id)=>String(subject||'')+'|'+String(type||'')+'|'+String(id||'');
+        const moduleKey=moduleId||'';
+        const keyFor=(subject,module,type,id)=>String(subject||'')+'|'+String(module||'')+'|'+String(type||'')+'|'+String(id||'');
         // PostgREST rows use snake_case; the resource-save RPC expects camelCase JSON keys.
         const resources=(existingResources||[]).map(row=>({
           subjectCourseId:String(row.subject_course_id||''),
+          moduleId:String(row.module_id||''),
           resourceType:String(row.resource_type||''),
           resourceId:String(row.resource_id||'')
         }));
         const existingKeys=new Set(resources.filter(row=>row.resourceType==='assessment')
-          .map(row=>keyFor(row.subjectCourseId,row.resourceType,row.resourceId)));
+          .map(row=>keyFor(row.subjectCourseId,row.moduleId,row.resourceType,row.resourceId)));
         let importedCount=0,alreadyAssignedCount=0;
         for(const quizId of publishedIds){
-          const key=keyFor(subjectKey,'assessment',quizId);
+          const key=keyFor(subjectKey,moduleKey,'assessment',quizId);
           if(existingKeys.has(key)){alreadyAssignedCount++;continue;}
-          resources.push({subjectCourseId:subjectKey,resourceType:'assessment',resourceId:quizId});
+          resources.push({subjectCourseId:subjectKey,moduleId:moduleKey,resourceType:'assessment',resourceId:quizId});
           existingKeys.add(key);
           importedCount++;
         }

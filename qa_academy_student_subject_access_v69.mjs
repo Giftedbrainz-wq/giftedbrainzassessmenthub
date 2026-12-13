@@ -13,7 +13,7 @@ const gateStart=api.indexOf('async function programmeResourceGate(');
 const gateEnd=api.indexOf('async function hmacSha512Hex',gateStart);
 const resourceGate=api.slice(gateStart,gateEnd);
 assert.ok(resourceGate.includes('select=programme_id,subject_course_id'), 'Shared CBT/Question Pool access must inspect subject assignment.');
-assert.ok(resourceGate.includes('studentAcademySubjectAccess(context, student.id)'), 'Shared resource access must load the student's allowlist.');
+assert.ok(resourceGate.includes('studentAcademySubjectAccess(context, student.id)'), 'Shared resource access must load the student subject allowlist.');
 assert.ok(resourceGate.includes('studentAcademySubjectAllowed(subjectAccess, link.subject_course_id)'), 'Shared resources must be limited to allowed subjects.');
 const catalogueStart=api.indexOf("if (action === 'student-learning-catalogue'");
 const catalogueEnd=api.indexOf('// Public Daily Challenge endpoints',catalogueStart);

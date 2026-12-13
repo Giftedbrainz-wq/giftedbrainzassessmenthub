@@ -51,14 +51,23 @@ assert.ok(feedback.includes('<span>Loading...</span>'));
 assert.ok(styles.includes('.gb63-compact-indicator.is-visible'));
 assert.ok(styles.includes('inset:auto auto auto 50%'));
 assert.ok(html.includes('academy-refinement-v66.css?v=65.8.3'));
-assert.ok(html.includes('student-workspace-v59.js?v=65.8.2'));
-assert.ok(html.includes('app.js?v=65.8.6'));
+assert.ok(html.includes('student-workspace-v59.js?v=65.8.8'));
+assert.ok(html.includes('app.js?v=65.8.8'));
 
 
 assert.ok(topicMigration.includes('ADD COLUMN IF NOT EXISTS module_id uuid'));
 assert.ok(topicMigration.includes('REFERENCES public.gb_academy_modules(id)'));
 assert.ok(topicMigration.includes('COALESCE(module_id'));
 assert.ok(api.includes('select=programme_id,subject_course_id,module_id,resource_type,resource_id'));
+assert.ok(api.includes('libraries:academyLibraries, libraryItems, programmeSubscriptions'));
+assert.ok(app.includes('gbAcResourceLibraryFilter'));
+assert.ok(app.includes('gbAcAssessmentSearch'));
+assert.ok(app.includes('gbAcPoolSearch'));
+assert.ok(app.includes("academyFilterProgrammeResourcePicker('assessment')"));
+assert.ok(app.includes("academySetVisibleProgrammeResources('assessment',true)"));
+assert.ok(app.includes('data-programme-resource-item="assessment"'));
+assert.ok(app.includes('CBT Library mock tests — select one or more'));
+assert.ok(app.includes('These are assignments to existing central resources'));
 assert.ok(api.includes('moduleId=cleanText(body.moduleId)'));
 assert.ok(topicMigration.includes('A selected topic must belong to the selected subject and programme.'));
 assert.ok(api.includes("moduleId?String(r.module_id||'')===moduleId:!r.module_id"));

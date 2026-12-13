@@ -458,8 +458,9 @@ async function verifyGoogleIdToken(token, expectedClientId, expectedNonce) {
   if (!Number.isFinite(Number(claims.exp)) || Number(claims.exp) <= now || Number(claims.iat) > now + 120) throw new Error('Google sign-in credential has expired. Please try again.');
   if (!expectedNonce || claims.nonce !== expectedNonce) throw new Error('Google sign-in could not be matched to this login attempt. Please try again.');
   if (!claims.sub || !/^\S+@\S+\.\S+$/.test(email) || !verifiedEmail) throw new Error('Google must confirm your email address before you can sign in.');
-  const googleManagedEmail = /@(gmail|googlemail)\.com$/i.test(email) || Boolean(cleanText(claims.hd));
-  if (!googleManagedEmail) throw new Error('Use a Gmail or Google Workspace account for automatic Google sign-in.');
+  // Google has already verified the email, signature, issuer, audience and nonce.
+  // Accept any verified Google account; a Gmail-domain restriction would reject
+  // valid Google accounts that use a third-party email address.
   return { subject: String(claims.sub), email, fullName: cleanText(claims.name || [claims.given_name, claims.family_name].filter(Boolean).join(' ')).slice(0, 160) };
 }
 
@@ -3442,7 +3443,7 @@ async function handler(context) {
           libraryItemCounts.set(key,(libraryItemCounts.get(key)||0)+1);
         }
         const academyLibraries=(libraries||[]).map(library=>({...library,item_count:libraryItemCounts.get(String(library.id))||0}));
-        return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, libraries:academyLibraries, programmeSubscriptions });
+        return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, libraries:academyLibraries, libraryItems, programmeSubscriptions });
       }
       if (action === 'admin-academy-library-migrate' && request.method === 'POST') {
         const programmeId=cleanText(body.programmeId).slice(0,100);

@@ -645,6 +645,26 @@ function academySelectedProgramme(){
 function academyProgrammeCourses(programmeId){
   return (academyAdminData().courses||[]).filter(c=>String(c.portal_programme_id||'')===String(programmeId||''));
 }
+function academyFilterProgrammeResourcePicker(type){
+  if(!['assessment','question_pool'].includes(type))return;
+  const searchId=type==='assessment'?'gbAcAssessmentSearch':'gbAcPoolSearch';
+  const query=String(document.getElementById(searchId)?.value||'').trim().toLowerCase();
+  const selectedLibrary=type==='assessment'?String(document.getElementById('gbAcResourceLibraryFilter')?.value||''):'';
+  document.querySelectorAll('[data-programme-resource-item="'+type+'"]').forEach(label=>{
+    const matchesText=!query||String(label.textContent||'').toLowerCase().includes(query);
+    const libraryIds=String(label.dataset.libraryIds||'').split(',').filter(Boolean);
+    const matchesLibrary=type!=='assessment'||!selectedLibrary||libraryIds.includes(selectedLibrary);
+    label.hidden=!(matchesText&&matchesLibrary);
+  });
+}
+function academySetVisibleProgrammeResources(type,checked){
+  if(!['assessment','question_pool'].includes(type))return;
+  document.querySelectorAll('[data-programme-resource-item="'+type+'"]').forEach(label=>{
+    if(label.hidden)return;
+    const input=label.querySelector('input[data-programme-resource="'+type+'"]');
+    if(input)input.checked=Boolean(checked);
+  });
+}
 function academySelectedCourse(){
   return academyProgrammeCourses(state.academySelectedProgrammeId).find(c=>String(c.id)===String(state.academySelectedCourseId))||null;
 }
@@ -844,16 +864,43 @@ function academyModalHtml(){
   }else if(m.type==='programme-resources'){
     const links=(d.programmeResources||[]).filter(r=>String(r.programme_id)===String(programme?.id)),subjectId=String(i.subjectCourseId||''),moduleId=String(i.moduleId||'');
     const selected=(type,id)=>links.some(r=>String(r.subject_course_id||'')===subjectId&&String(r.module_id||'')===moduleId&&r.resource_type===type&&String(r.resource_id)===String(id));
-    const selectedSubject=academyProgrammeCourses(programme?.id).find(c=>String(c.id)===subjectId);
     const topicOptions=(d.modules||[]).filter(topic=>String(topic.course_id)===subjectId).sort((x,y)=>Number(x.sort_order)-Number(y.sort_order));
+    const libraryRows=d.libraries||[],libraryItems=d.libraryItems||[];
+    const libraryById=new Map(libraryRows.map(row=>[String(row.id),row]));
+    const libraryIdsByQuiz=new Map();
+    libraryItems.forEach(item=>{
+      const quizId=String(item.quiz_id||''),libraryId=String(item.library_id||'');
+      if(!quizId||!libraryId)return;
+      const ids=libraryIdsByQuiz.get(quizId)||[];
+      if(!ids.includes(libraryId))ids.push(libraryId);
+      libraryIdsByQuiz.set(quizId,ids);
+    });
+    const libraryQuizzes=(d.quizzes||[]).filter(q=>q.status==='published'&&libraryIdsByQuiz.has(String(q.id)));
+    const libraryNamesForQuiz=q=>(libraryIdsByQuiz.get(String(q.id))||[]).map(id=>libraryById.get(id)?.name||'').filter(Boolean);
     title='Assign programme resources';saveLabel='Save assignments';
     body=`<div class="field"><label>Programme</label><strong>${esc(programme?.name||'')}</strong></div>
       <div class="field"><label>Apply assignments to</label><select id="gbAcResourceSubject" onchange="state.academyModal.item.subjectCourseId=this.value;state.academyModal.item.moduleId='';render()"><option value="">All programme subjects</option>${academyProgrammeCourses(programme?.id).map(c=>`<option value="${escAttr(c.id)}" ${String(c.id)===subjectId?'selected':''}>${esc(c.title)}</option>`).join('')}</select></div>
-      <div class="field"><label>Topic (optional)</label><select id="gbAcResourceTopic" ${subjectId?'':'disabled'} onchange="state.academyModal.item.moduleId=this.value;render()"><option value="">General subject resources</option>${topicOptions.map(topic=>`<option value="${escAttr(topic.id)}" ${String(topic.id)===moduleId?'selected':''}>${esc(topic.title)}</option>`).join('')}</select><small class="sub">${subjectId?'Choose a topic to show these resources on that topic page. Leave blank for general subject resources.':'Choose a subject first to assign resources to one of its topics.'}</small></div>
-      <div class="field gb-academy-span"><label>CBT assessments</label><div class="gb-academy-check-grid">${(d.quizzes||[]).filter(q=>q.status==='published').map(q=>`<label><input type="checkbox" data-programme-resource="assessment" data-resource-id="${escAttr(q.id)}" ${selected('assessment',q.id)?'checked':''}><span>${esc(q.title)}</span></label>`).join('')||'<small>No published CBTs available.</small>'}</div></div>
-      <div class="field gb-academy-span"><label>Question Pools</label><div class="gb-academy-check-grid">${(d.pools||[]).map(q=>`<label><input type="checkbox" data-programme-resource="question_pool" data-resource-id="${escAttr(q.id)}" ${selected('question_pool',q.id)?'checked':''}><span>${esc(q.name)}</span></label>`).join('')||'<small>No Question Pools available.</small>'}</div></div>
+      <div class="field"><label>Topic</label><select id="gbAcResourceTopic" ${subjectId?'':'disabled'} onchange="state.academyModal.item.moduleId=this.value;render()"><option value="">General subject resources</option>${topicOptions.map(topic=>`<option value="${escAttr(topic.id)}" ${String(topic.id)===moduleId?'selected':''}>${esc(topic.title)}</option>`).join('')}</select><small class="sub">${subjectId?'Choose the topic that should display these resources.':'Choose a subject first, then choose one of its topics.'}</small></div>
+      <div class="field gb-academy-span">
+        <label>CBT Library mock tests — select one or more</label>
+        <small class="sub">Choose individual published tests from the central CBT Libraries. You can assign as many tests as you need to this topic.</small>
+        <select id="gbAcResourceLibraryFilter" aria-label="Filter by CBT Library" onchange="academyFilterProgrammeResourcePicker('assessment')"><option value="">All CBT Libraries</option>${libraryRows.map(l=>`<option value="${escAttr(l.id)}">${esc(l.name)}</option>`).join('')}</select>
+        <input id="gbAcAssessmentSearch" type="search" placeholder="Search mock tests or library names…" aria-label="Search CBT Library mock tests" oninput="academyFilterProgrammeResourcePicker('assessment')">
+        <div class="gb-academy-resource-picker-actions"><button type="button" class="btn btn-secondary" onclick="academySetVisibleProgrammeResources('assessment',true)">Select visible</button><button type="button" class="btn btn-secondary" onclick="academySetVisibleProgrammeResources('assessment',false)">Clear visible</button></div>
+        <div class="gb-academy-check-grid">${libraryQuizzes.map(q=>{
+          const ids=libraryIdsByQuiz.get(String(q.id))||[],names=libraryNamesForQuiz(q);
+          return `<label data-programme-resource-item="assessment" data-library-ids="${escAttr(ids.join(','))}"><input type="checkbox" data-programme-resource="assessment" data-resource-id="${escAttr(q.id)}" ${selected('assessment',q.id)?'checked':''}><span>${esc(q.title)}<small>${esc(names.join(' · '))}</small></span></label>`;
+        }).join('')||'<small>No published mock tests are currently listed in the CBT Libraries.</small>'}</div>
+      </div>
+      <div class="field gb-academy-span">
+        <label>Question Pool — select one or more</label>
+        <small class="sub">Choose the existing Question Pool resource(s) that students should open from this topic.</small>
+        <input id="gbAcPoolSearch" type="search" placeholder="Search Question Pools…" aria-label="Search Question Pools" oninput="academyFilterProgrammeResourcePicker('question_pool')">
+        <div class="gb-academy-resource-picker-actions"><button type="button" class="btn btn-secondary" onclick="academySetVisibleProgrammeResources('question_pool',true)">Select visible</button><button type="button" class="btn btn-secondary" onclick="academySetVisibleProgrammeResources('question_pool',false)">Clear visible</button></div>
+        <div class="gb-academy-check-grid">${(d.pools||[]).map(q=>`<label data-programme-resource-item="question_pool"><input type="checkbox" data-programme-resource="question_pool" data-resource-id="${escAttr(q.id)}" ${selected('question_pool',q.id)?'checked':''}><span>${esc(q.name)}</span></label>`).join('')||'<small>No Question Pools available.</small>'}</div>
+      </div>
       <div class="field gb-academy-span"><label>Question Bank</label><label class="gb56-check-label"><input type="checkbox" data-programme-resource="question_bank" data-resource-id="all" ${selected('question_bank','all')?'checked':''}> Give this programme access to the Question Bank.</label></div>
-      <p class="gb-academy-modal-help">Existing assignments for other subjects and topics remain unchanged.</p>`;
+      <p class="gb-academy-modal-help">These are assignments to existing central resources — the tests and question pools are not copied into the topic. Students will see the selected resources on the topic page and can open them directly. Existing assignments for other subjects and topics remain unchanged.</p>`;
   }else if(m.type==='programme-library-migrate'){
     title='Import CBT Library assessments';saveLabel='Import published CBTs';
     const libraries=d.libraries||[];

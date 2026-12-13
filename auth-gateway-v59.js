@@ -1,5 +1,7 @@
 /* Gifted Brainz v59.1.0 — branded learner gateway and email registration. */
 var gb59AuthMode='signin';
+var gb59GoogleScriptWaitAttempts=0;
+var gb59GoogleScriptRetryTimer=null;
 function gb59SetAuthMode(mode){
   if(state.authBusy)return;
   var allowed=['signin','signup','verify','forgot','reset'];
@@ -135,14 +137,29 @@ function gb59MountGoogleButton() {
     return;
   }
   if (!state.googleClientId) {
-    if (status) status.textContent = state.googleAuthConfigError || 'Google sign-in is not available yet. Please contact the administrator.';
+    gb59ShowGoogleRetry(status, state.googleAuthConfigError || 'Google sign-in is not available yet. Please contact the administrator.');
     return;
   }
   if (!window.google || !window.google.accounts || !window.google.accounts.id) {
-    if (status) status.innerHTML = '<span class="gb63-small-loading" aria-hidden="true"></span> Loading...';
-    window.setTimeout(gb59MountGoogleButton, 450);
+    if (gb59GoogleScriptWaitAttempts >= 20) {
+      gb59ShowGoogleRetry(status, 'Google sign-in could not finish loading. Check your connection and try again.');
+      return;
+    }
+    if (status) status.innerHTML = '<span class="gb63-small-loading" aria-hidden="true"></span> Loading Google sign-in…';
+    gb59GoogleScriptWaitAttempts += 1;
+    if (!gb59GoogleScriptRetryTimer) {
+      gb59GoogleScriptRetryTimer = window.setTimeout(function () {
+        gb59GoogleScriptRetryTimer = null;
+        gb59MountGoogleButton();
+      }, 450);
+    }
     return;
   }
+  if (gb59GoogleScriptRetryTimer) {
+    window.clearTimeout(gb59GoogleScriptRetryTimer);
+    gb59GoogleScriptRetryTimer = null;
+  }
+  gb59GoogleScriptWaitAttempts = 0;
   if (!state.googleNonce) state.googleNonce = gb59CreateGoogleNonce();
   if (state.googleInitializedNonce !== state.googleNonce) {
     window.google.accounts.id.initialize({
@@ -162,6 +179,41 @@ function gb59MountGoogleButton() {
     width: Math.max(220, Math.min(360, host.clientWidth || 320))
   });
   if (status) status.textContent = 'Use your Google account to continue.';
+}
+function gb59ShowGoogleRetry(status, message) {
+  if (!status) return;
+  status.textContent = message + ' ';
+  var retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'gb63-auth-text';
+  retry.textContent = 'Try again';
+  retry.addEventListener('click', gb59RetryGoogleSignIn);
+  status.appendChild(retry);
+}
+function gb59RetryGoogleSignIn() {
+  if (state.authBusy) return;
+  if (gb59GoogleScriptRetryTimer) {
+    window.clearTimeout(gb59GoogleScriptRetryTimer);
+    gb59GoogleScriptRetryTimer = null;
+  }
+  gb59GoogleScriptWaitAttempts = 0;
+  state.googleAuthConfigLoaded = false;
+  state.googleAuthConfigLoading = false;
+  state.googleClientId = '';
+  state.googleAuthConfigError = '';
+  state.googleNonce = '';
+  state.googleInitializedNonce = '';
+  var currentScript = document.getElementById('gbGoogleIdentityScript');
+  if (currentScript && !(window.google && window.google.accounts && window.google.accounts.id)) {
+    var replacement = document.createElement('script');
+    replacement.id = 'gbGoogleIdentityScript';
+    replacement.async = true;
+    replacement.src = 'https://accounts.google.com/gsi/client';
+    currentScript.replaceWith(replacement);
+  }
+  var status = document.getElementById('gbGoogleStatus');
+  if (status) status.innerHTML = '<span class="gb63-small-loading" aria-hidden="true"></span> Retrying Google sign-in…';
+  gb59PrepareGoogleSignIn();
 }
 async function handleGoogleCredential(response) {
   if (state.authBusy) return;
@@ -185,6 +237,7 @@ async function handleGoogleCredential(response) {
     state.authBusy = false;
     state.googleNonce = '';
     state.googleInitializedNonce = '';
+    gb59GoogleScriptWaitAttempts = 0;
     if (gbHasPendingProtectedRoute()) { location.reload(); return; }
     state.studentPortalPage = 'loading';
     render();

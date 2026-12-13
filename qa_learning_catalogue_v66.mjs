@@ -22,7 +22,7 @@ assert.match(handler, /const visibleLibraryQuizIds=new Set\(libraryQuizIds\.filt
 
 
 const accessStart = api.indexOf('function programmeResourceAccessAllowed(');
-const accessEnd = api.indexOf('\\n}', accessStart) + 2;
+const accessEnd = api.indexOf('\n}', accessStart) + 2;
 assert.ok(accessStart >= 0 && accessEnd > accessStart,
   'The shared programme-access helper must exist.');
 const accessSource = api.slice(accessStart, accessEnd);

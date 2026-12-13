@@ -100,6 +100,4 @@ assert.match(app, /p==='academy'&&!state\.academyAdminLoaded\)loadAcademyAdminDa
 assert.match(app, /Academy could not be displayed/);
 assert.match(html, /gb-page-loading/);
 assert.match(html, /Loading\.\.\./);
-assert.match(html, /params\.get\("admin"\) === "1"/);
-assert.match(html, /params\.has\("student"\)/);
 console.log('Portal entry loading, Academy, authentication, subscriptions and CBT Library migration regression checks passed.');

@@ -2225,12 +2225,9 @@ async function handler(context) {
         const id=String(link.resource_id);
         if(!poolLinksById.has(id))poolLinksById.set(id,[]);
         poolLinksById.get(id).push(link);
-      }
-      const programmeSubjectResourcesAllowed = linkedResources =>
-        programmeAndSubjectResourceAccessAllowed(linkedResources,programmeRows,activeProgrammeIdSet,subjectAccess);
-      const visiblePools=(pools||[]).filter(pool=>{
+      }      const visiblePools=(pools||[]).filter(pool=>{
         const linked=poolLinksById.get(String(pool.id))||[];
-        return !linked.length||programmeSubjectResourcesAllowed(linked);
+        return !linked.length||programmeAndSubjectResourceAccessAllowed(linked,programmeRows,activeProgrammeIdSet,subjectAccess);
       });
       const poolIds=visiblePools.map(pool=>String(pool.id));
       const poolTopics=poolIds.length
@@ -2272,7 +2269,7 @@ async function handler(context) {
       const visibleLibraryQuizIds=new Set(libraryQuizIds.filter(id=>{
         if(!publishedLibraryQuizIds.has(id))return false;
         const linked=linksByQuiz.get(id)||[];
-        return !linked.length||programmeSubjectResourcesAllowed(linked);
+        return !linked.length||programmeAndSubjectResourceAccessAllowed(linked,programmeRows,activeProgrammeIdSet,subjectAccess);
       }));
       const libraryCounts=new Map();
       for(const item of libraryItems||[]){

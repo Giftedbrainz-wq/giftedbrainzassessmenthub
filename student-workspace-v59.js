@@ -622,7 +622,7 @@
       var qcontent='<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">PROGRAMME QUESTION BANK</span><h1>Practice questions</h1><p>Answer the questions and review the feedback provided for each response.</p></header>';
       if(state.studentProgrammeQuestionBankLoading)qcontent+='<div class="gb-page-loading"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div>';
       else if(state.studentProgrammeQuestionBankError)qcontent+=dataWarning('Question Bank could not be loaded.',state.studentProgrammeQuestionBankError,'studentOpenProgrammeQuestionBank(&quot;'+escAttr(course.id)+'&quot;)');
-      else if(questions.length)qcontent+='<div class="gb-academy-question-list">'+questions.map(function(q,index){
+      else qcontent+=questions.length?'<div class="gb-academy-question-list">'+questions.map(function(q,index){
         var answer=answerMap[q.id],options=(q.options||[]).map(function(option,optionIndex){
           var chosen=answer&&Number(answer.selected)===optionIndex;
           var correct=answer&&Number(answer.correctAnswer)===optionIndex;

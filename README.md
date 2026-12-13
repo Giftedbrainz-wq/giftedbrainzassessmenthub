@@ -17,6 +17,7 @@
 - Extend the Gifted Brainz gold accent to the administrator navigation, active sidebar item, reporting tabs, student/admin tabs and workspace brand labels.
 - Maintain navy and white as the foundation and use gold as a restrained highlight.
 - Refresh the Academy refinement stylesheet cache version so the new gold accents load in browsers.
+- Standardise question-diagram and question-analytics loading with the same small spinner and plain “Loading...” label.
 
 ## Current application
 

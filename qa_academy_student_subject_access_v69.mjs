@@ -26,7 +26,7 @@ const accessLogic=api.slice(accessLogicStart,accessLogicEnd);
 const subjectAllowedStart=api.indexOf('function studentAcademySubjectAllowed(');
 const subjectAllowedEnd=api.indexOf('\n}',subjectAllowedStart)+2;
 const subjectAllowedLogic=api.slice(subjectAllowedStart,subjectAllowedEnd);
-const sharedAccess=new Function(subjectAllowedLogic+';'+accessLogic+';'+sharedHelper+';return programmeAndSubjectResourceAccessAllowed;')();
+const sharedAccess=new Function(subjectAllowedLogic+';'+accessLogic+';return programmeAndSubjectResourceAccessAllowed;')();
 const accessProgrammes=[
  {id:'public-one',status:'published',access_mode:'public'},
  {id:'private-one',status:'published',access_mode:'private'}

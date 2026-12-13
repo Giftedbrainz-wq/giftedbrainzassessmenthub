@@ -117,9 +117,15 @@ assert.match(examLoadingMarkup, /gb-page-loading/);
 assert.match(examLoadingMarkup, /Loading\.\.\./);
 assert.doesNotMatch(examLoadingMarkup, /Setting up a focused examination experience|ONLINE ASSESSMENT WORKSPACE|Preparing your assessment/);
 
-assert.match(libraryLoader, /gb63-loading-reserved/);
-assert.match(poolLoader, /gb63-loading-reserved/);
-assert.match(certificateLoader, /gb63-loading-reserved/);
+assert.match(libraryLoader, /gb-page-loading/);
+assert.match(libraryLoader, /gb63-small-loading/);
+assert.match(libraryLoader, /Loading\.\.\./);
+assert.match(poolLoader, /gb-page-loading/);
+assert.match(poolLoader, /gb63-small-loading/);
+assert.match(poolLoader, /Loading\.\.\./);
+assert.match(certificateLoader, /gb-page-loading/);
+assert.match(certificateLoader, /gb63-small-loading/);
+assert.match(certificateLoader, /Loading\.\.\./);
 
 
 assert.match(html, /student-workspace-v61\.css\?v=65\.0\.0/);

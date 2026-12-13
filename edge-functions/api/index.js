@@ -2574,6 +2574,10 @@ async function handler(context) {
       const courses=await sb(context,'gb_academy_courses',{query:`select=id,portal_programme_id,title,status&id=eq.${enc(courseId)}&limit=1`});
       const course=courses?.[0];
       if(!course||course.status!=='published')return bad('This Academy subject is not available.',404);
+      if(moduleId){
+        const topicRows=await sb(context,'gb_academy_modules',{query:`select=id,course_id,status&id=eq.${enc(moduleId)}&course_id=eq.${enc(courseId)}&status=eq.published&limit=1`});
+        if(!topicRows?.length)return bad('The selected topic is not available in this subject.',404);
+      }
       const programmes=await sb(context,'gb_academy_programmes',{query:`select=id,name,status,access_mode&status=eq.published&id=eq.${enc(course.portal_programme_id)}&limit=1`});
       const programme=programmes?.[0];
       if(!programme)return bad('The programme containing this subject is not available.',404);
@@ -2605,6 +2609,10 @@ async function handler(context) {
       const courses=await sb(context,'gb_academy_courses',{query:`select=id,portal_programme_id,title,status&id=eq.${enc(courseId)}&limit=1`});
       const course=courses?.[0];
       if(!course||course.status!=='published')return bad('This Academy subject is not available.',404);
+      if(moduleId){
+        const topicRows=await sb(context,'gb_academy_modules',{query:`select=id,course_id,status&id=eq.${enc(moduleId)}&course_id=eq.${enc(courseId)}&status=eq.published&limit=1`});
+        if(!topicRows?.length)return bad('The selected topic is not available in this subject.',404);
+      }
       const programmes=await sb(context,'gb_academy_programmes',{query:`select=id,name,status,access_mode&status=eq.published&id=eq.${enc(course.portal_programme_id)}&limit=1`});
       const programme=programmes?.[0];
       if(!programme)return bad('The programme containing this subject is not available.',404);

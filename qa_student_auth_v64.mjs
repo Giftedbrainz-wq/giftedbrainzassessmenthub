@@ -52,7 +52,7 @@ assert.match(migration, /enable row level security/i);
 assert.match(migration, /revoke all on table public.gb_student_email_verifications from anon, authenticated/i);
 assert.match(api, /student-password-reset-request/);
 assert.match(api, /student-password-reset-confirm/);
-assert.match(html, /auth-gateway-v59\.js\?v=65\.5\.0/);
+assert.match(html, /auth-gateway-v59\.js\?v=65\.8\.0/);
 const workspace = read('./student-workspace-v59.js');
 const adminApp = app;
 assert.match(workspace, /programmeSubscriptionRows\.find\(function\(item\)\{return item\.status==='active';\}\)/);

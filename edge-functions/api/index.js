@@ -213,6 +213,19 @@ async function sbRpc(context, fn, body) {
   }
 }
 
+async function studentAcademySubjectAccess(context, studentId) {
+  const rows = await sb(context, 'gb_academy_student_subject_restrictions', {
+    query: `select=restricted&student_id=eq.${enc(studentId)}&limit=1`
+  });
+  if (!rows?.[0]?.restricted) return { restricted: false, courseIds: new Set() };
+  const allowedRows = await sbAll(context, 'gb_academy_student_subject_allowlist',
+    `select=course_id&student_id=eq.${enc(studentId)}`, 200, 50000);
+  return { restricted: true, courseIds: new Set((allowedRows || []).map(row => String(row.course_id))) };
+}
+function studentAcademySubjectAllowed(access, courseId) {
+  return !access?.restricted || access.courseIds.has(String(courseId));
+}
+
 // Smaller pages keep PostgREST responses below gateway/proxy limits when
 // questions contain images or attempts contain sizeable student_data JSON.
 async function sbAll(context, table, query = '', pageSize = 100, maxRecords = 50000) {
@@ -2631,13 +2644,14 @@ async function handler(context) {
       const student = await studentSessionForRequest(context, request);
       if (!student) return bad('Your student session has expired. Please sign in again.', 401);
 
-      const [allStudentEnrollments, paidCourseIds, activeProgrammeIds, programmes, allCourses, programmeSubscriptionRows] = await Promise.all([
+      const [allStudentEnrollments, paidCourseIds, activeProgrammeIds, programmes, allCourses, programmeSubscriptionRows, subjectAccess] = await Promise.all([
         sb(context, 'gb_academy_enrollments', { query: `select=id,course_id,status,enrolled_by,enrolled_at,completed_at&student_id=eq.${enc(student.id)}&order=enrolled_at.desc` }),
         studentEntitledResourceIds(context, student.id, 'course'),
         studentEntitledResourceIds(context, student.id, 'programme'),
         sbAll(context, 'gb_academy_programmes', 'select=id,name,description,status,access_mode,price_kobo,currency,subscription_days,duration_label,plan_id&status=eq.published', 100, 10000),
         sbAll(context, 'gb_academy_courses', 'select=id,portal_programme_id,title,description,duration,cover_image_url,icon_emoji,enrollment_mode,status,certificate_on_completion,created_at&status=eq.published&order=created_at.desc', 100, 10000),
-        sbAll(context, 'gb_subscriptions', `select=id,plan_id,plan_name,amount_kobo,currency,status,starts_at,ends_at,created_at&student_id=eq.${enc(student.id)}&order=created_at.desc`, 200, 10000)
+        sbAll(context, 'gb_subscriptions', `select=id,plan_id,plan_name,amount_kobo,currency,status,starts_at,ends_at,created_at&student_id=eq.${enc(student.id)}&order=created_at.desc`, 200, 10000),
+        studentAcademySubjectAccess(context, student.id)
       ]);
 
       const accessibleProgrammes = (programmes||[]).filter(p =>
@@ -2679,6 +2693,7 @@ async function handler(context) {
       const legacyEnrolledIds = new Set([...existingEnrollments.values()]
         .filter(row=>['active','completed'].includes(row.status)).map(row=>String(row.course_id)));
       const candidateCourses = (allCourses||[]).filter(course => {
+        if (!studentAcademySubjectAllowed(subjectAccess, course.id)) return false;
         const programmeId=String(course.portal_programme_id||'');
         if (programmeId) return accessibleProgrammeMap.has(programmeId);
         return legacyEnrolledIds.has(String(course.id));
@@ -2713,7 +2728,8 @@ async function handler(context) {
       if (!visibleCourseIds.length) return json({
         courses:[],
         programmes:accessibleProgrammes.map(p=>({...p,price_ngn:Number(p.price_kobo||0)/100})),
-        programmeSubscriptions:learnerProgrammeSubscriptions
+        programmeSubscriptions:learnerProgrammeSubscriptions,
+        subjectAccess:{restricted:Boolean(subjectAccess?.restricted),allowedCourseIds:[...(subjectAccess?.courseIds||[])]}
       });
       const filter = visibleCourseIds.map(enc).join(',');
 
@@ -2778,7 +2794,8 @@ async function handler(context) {
       return json({
         courses:result,
         programmes:accessibleProgrammes.map(p=>({...p,price_ngn:Number(p.price_kobo||0)/100})),
-        programmeSubscriptions:learnerProgrammeSubscriptions
+        programmeSubscriptions:learnerProgrammeSubscriptions,
+        subjectAccess:{restricted:Boolean(subjectAccess?.restricted),allowedCourseIds:[...(subjectAccess?.courseIds||[])]}
       });
     }
     if (action === 'student-academy-enrol' && request.method === 'POST') {
@@ -2786,6 +2803,8 @@ async function handler(context) {
       if (!student) return bad('Sign in to your student account before enrolling.', 401);
       const courseId = cleanText(body.courseId);
       if (!isUuid(courseId)) return bad('Choose a valid Academy course.');
+      const subjectAccess = await studentAcademySubjectAccess(context, student.id);
+      if (!studentAcademySubjectAllowed(subjectAccess, courseId)) return bad('Your administrator has limited your Academy access to selected subjects. This subject is not assigned to your account.', 403);
       const rows = await sb(context, 'gb_academy_courses', { query: `select=id,status,enrollment_mode&status=eq.published&id=eq.${enc(courseId)}&limit=1` });
       const course = rows?.[0];
       if (!course) return bad('This Academy course is not currently available.', 404);
@@ -2822,6 +2841,8 @@ async function handler(context) {
       const courseRows = await sb(context, 'gb_academy_courses', { query: `select=id,title,certificate_on_completion,portal_programme_id&status=eq.published&id=eq.${enc(moduleRows[0].course_id)}&limit=1` });
       if (!courseRows?.length) return bad('This course is no longer available.', 404);
       const course = courseRows[0];
+      const subjectAccess = await studentAcademySubjectAccess(context, student.id);
+      if (!studentAcademySubjectAllowed(subjectAccess, course.id)) return bad('Your administrator has limited your Academy access to selected subjects. This subject is not assigned to your account.', 403);
       let programmeAccess = false;
       if (course.portal_programme_id) {
         const programmeRows = await sb(context, 'gb_academy_programmes', { query: `select=id,status,access_mode&status=eq.published&id=eq.${enc(course.portal_programme_id)}&limit=1` });
@@ -2851,6 +2872,8 @@ async function handler(context) {
       const courseRows = await sb(context, 'gb_academy_courses', { query: `select=id,portal_programme_id&status=eq.published&id=eq.${enc(assignment.course_id)}&limit=1` });
       if (!courseRows?.length) return bad('This course is no longer available for submissions.', 404);
       const course = courseRows[0];
+      const subjectAccess = await studentAcademySubjectAccess(context, student.id);
+      if (!studentAcademySubjectAllowed(subjectAccess, course.id)) return bad('Your administrator has limited your Academy access to selected subjects. This subject is not assigned to your account.', 403);
       let programmeAccess = false;
       if (course.portal_programme_id) {
         const programmeRows = await sb(context, 'gb_academy_programmes', { query: `select=id,status,access_mode&status=eq.published&id=eq.${enc(course.portal_programme_id)}&limit=1` });
@@ -4140,15 +4163,35 @@ async function handler(context) {
     if (action.startsWith('admin-student') || action.startsWith('admin-group') || action.startsWith('admin-assessment-access')) {
       if (!(await isAdmin(context, request))) return bad('Administrator authentication required.', 401);
       if (action === 'admin-students' && request.method === 'GET') {
-        const [students, groups, memberships, rules, assignments, quizzes] = await Promise.all([
+        const [students, groups, memberships, rules, assignments, quizzes, academyCourses, academyProgrammes, academySubjectRestrictions, academySubjectAllowlist] = await Promise.all([
           sbAll(context, 'gb_students', 'select=id,student_code,full_name,email,phone,status,created_at,last_login_at&order=created_at.desc', 200, 10000),
           sbAll(context, 'gb_student_groups', 'select=id,name,description,status,created_at&order=name.asc', 200, 5000),
           sbAll(context, 'gb_student_group_members', 'select=group_id,student_id', 500, 30000),
           sbAll(context, 'gb_assessment_access', 'select=id,quiz_id,access_mode,starts_at,ends_at,max_attempts,updated_at', 200, 10000),
           sbAll(context, 'gb_assessment_assignments', 'select=id,quiz_id,group_id,student_id,assigned_at', 500, 30000),
-          sbAll(context, 'quizzes', 'select=id,title,slug,status&order=created_at.desc', 200, 10000)
+          sbAll(context, 'quizzes', 'select=id,title,slug,status&order=created_at.desc', 200, 10000),
+          sbAll(context, 'gb_academy_courses', 'select=id,portal_programme_id,title,icon_emoji,status&status=eq.published&order=title.asc', 200, 20000),
+          sbAll(context, 'gb_academy_programmes', 'select=id,name,status&status=eq.published&order=name.asc', 100, 10000),
+          sbAll(context, 'gb_academy_student_subject_restrictions', 'select=student_id,restricted,updated_at', 200, 20000),
+          sbAll(context, 'gb_academy_student_subject_allowlist', 'select=student_id,course_id', 500, 50000)
         ]);
-        return json({ students, groups, memberships, rules, assignments, quizzes });
+        return json({ students, groups, memberships, rules, assignments, quizzes, academyCourses, academyProgrammes, academySubjectRestrictions, academySubjectAllowlist });
+      }
+      if (action === 'admin-student-academy-access-save' && request.method === 'POST') {
+        const studentId = cleanText(body.studentId);
+        const restricted = body.restricted === true;
+        const rawCourseIds = Array.isArray(body.courseIds) ? body.courseIds.map(value => String(value).trim()).filter(Boolean) : [];
+        if (!isUuid(studentId)) return bad('Choose a valid student account.');
+        if (rawCourseIds.length > 500) return bad('Select no more than 500 Academy subjects.');
+        if (rawCourseIds.some(id => !isUuid(id))) return bad('One or more selected subjects are invalid. Refresh the list and try again.');
+        const courseIds = [...new Set(rawCourseIds)];
+        if (restricted && !courseIds.length) return bad('Choose at least one subject, or switch off the restriction to restore the student’s normal Academy access.');
+        const saved = await sbRpc(context, 'gb_admin_set_student_academy_subject_access', {
+          p_student_id: studentId,
+          p_restricted: restricted,
+          p_course_ids: restricted ? courseIds : []
+        });
+        return json({ ok:true, ...saved });
       }
       if (action === 'admin-student-save' && request.method === 'POST') {
         const id = cleanText(body.id), fullName = cleanText(body.fullName).slice(0, 160), email = cleanText(body.email).toLowerCase().slice(0, 254), phone = cleanText(body.phone).slice(0, 50), status = body.status === 'inactive' ? 'inactive' : 'active';

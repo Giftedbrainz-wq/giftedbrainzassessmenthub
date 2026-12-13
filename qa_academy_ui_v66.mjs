@@ -50,9 +50,9 @@ assert.ok(feedback.includes("'file-text':'<path"));
 assert.ok(feedback.includes('<span>Loading...</span>'));
 assert.ok(styles.includes('.gb63-compact-indicator.is-visible'));
 assert.ok(styles.includes('inset:auto auto auto 50%'));
-assert.ok(html.includes('academy-refinement-v66.css?v=65.8.1'));
-assert.ok(html.includes('student-workspace-v59.js?v=65.8.1'));
-assert.ok(html.includes('app.js?v=65.8.1'));
+assert.ok(html.includes('academy-refinement-v66.css?v=65.8.2'));
+assert.ok(html.includes('student-workspace-v59.js?v=65.8.2'));
+assert.ok(html.includes('app.js?v=65.8.2'));
 
 
 assert.ok(topicMigration.includes('ADD COLUMN IF NOT EXISTS module_id uuid'));
@@ -69,5 +69,45 @@ assert.ok(app.includes('{subjectCourseId,moduleId,resourceType:'));
 assert.ok(workspace.includes("String(row.module_id||'')===String(topic.id)"));
 assert.ok(workspace.includes("String(r.module_id||'')===String(topic.id)"));
 assert.ok(workspace.includes('studentOpenProgrammeQuestionBank(state.studentSubjectCourseId,state.studentTopicId'));
+
+
+const programmePageStart = workspace.indexOf('function studentAccountProgrammePage()');
+const subjectPageStart = workspace.indexOf('function studentAccountSubjectPage()');
+const topicPageStart = workspace.indexOf('function studentAccountTopicPage()');
+const resourcePageStart = workspace.indexOf('function studentAccountResourcePage()');
+assert.ok(programmePageStart >= 0 && subjectPageStart > programmePageStart);
+assert.ok(topicPageStart > subjectPageStart && resourcePageStart > topicPageStart);
+const programmePage = workspace.slice(programmePageStart, subjectPageStart);
+const subjectPage = workspace.slice(subjectPageStart, topicPageStart);
+const topicPage = workspace.slice(topicPageStart, resourcePageStart);
+assert.match(programmePage, /PROGRAMME INTRODUCTION/);
+assert.match(programmePage, /Available subjects/);
+assert.doesNotMatch(programmePage, /topics\.length|completed.*topic/i,
+  'Programme page should not mix topic lists or topic progress into subject selection.');
+assert.match(subjectPage, /gb-academy-learning-subject-intro/);
+assert.match(subjectPage, /studentAccountOpenTopic/);
+assert.doesNotMatch(subjectPage, /course\.description|topic\.description|resource\(s\)|topic\(s\)/i,
+  'Subject page should focus on topic selection rather than descriptions and resource counts.');
+assert.match(topicPage, /studentAccountOpenAcademyResource/);
+assert.match(topicPage, /studentAccountOpenAssessment/);
+assert.match(topicPage, /studentAccountOpenPool/);
+assert.doesNotMatch(topicPage, /LEARNING RESOURCES|itemCount/,
+  'Topic page should show its resource list without an extra heading/count panel.');
+
+assert.ok(app.includes("window.gb62Icon(icon,17)"), 'Administrator topic resources must use outlined SVG icons.');
+assert.ok(app.includes("window.gb62Icon('file-text',18)"), 'Assignments must use the shared outlined icon family.');
+assert.ok(app.includes("window.gb62Icon('user',18)"), 'Student rows must use the shared outlined icon family.');
+assert.ok(app.includes("window.gb62Icon('clipboard',18)"), 'Submission rows must use the shared outlined icon family.');
+assert.ok(app.includes('gb-portal-home-error'));
+assert.ok(!app.includes('gb63-loader-screen'), 'The homepage error fallback must not use the old oversized loader.');
+assert.ok(!workspace.includes('gb63-loader-screen'), 'The student workspace must not use the old oversized loader.');
+assert.ok(styles.includes('.gb-portal-nav button.active'));
+assert.ok(styles.includes('.btn.btn-primary'));
+assert.ok(styles.includes('.gb-academy-topic-complete'));
+assert.ok(styles.includes('font:600 16px/1.4'));
+assert.ok(styles.includes('font-size:15px!important'));
+const fullPageLoader = feedback.slice(feedback.indexOf('function isFullPageOperation'), feedback.indexOf('function isCompactOperation'));
+assert.doesNotMatch(fullPageLoader, /'student-dashboard'|'public-library'|'public-pool'/,
+  'Routes with their own in-page spinner should not start a second global loading overlay.');
 
 console.log('Academy hierarchy, preview, branding and loading regression checks passed.');

@@ -754,7 +754,7 @@
     var pageSize=20;
     var content='';
     if(state.studentResultsLoading&&!state.studentResultsLoaded){
-      content='<div class="gb-portal-loading"><img src="assets/icon.png" alt=""><span>Loading your results…</span></div>';
+      content='<div class="gb-page-loading" role="status" aria-live="polite"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div>';
     }else if(state.studentResultsError){
       content=dataWarning('Your results could not be loaded.',state.studentResultsError,'loadStudentResultsPage('+page+',true)')+(page>0?'<button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentResultsPage('+(page-1)+',true)">← Return to previous page</button>':'');
     }else if(rows.length){

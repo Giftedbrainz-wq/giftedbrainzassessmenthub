@@ -7,6 +7,7 @@ const app = read('./app.js');
 const api = read('./edge-functions/api/index.js');
 const feedback = read('./global-feedback-v63.js');
 const styles = read('./academy-refinement-v66.css');
+const topicMigration = read('./supabase/migrations/20261213143000_academy_topic_resource_assignment.sql');
 const html = read('./index.html');
 
 for (const page of [
@@ -52,5 +53,21 @@ assert.ok(styles.includes('inset:auto auto auto 50%'));
 assert.ok(html.includes('academy-refinement-v66.css?v=65.8.0'));
 assert.ok(html.includes('student-workspace-v59.js?v=65.8.0'));
 assert.ok(html.includes('app.js?v=65.8.0'));
+
+
+assert.ok(topicMigration.includes('ADD COLUMN IF NOT EXISTS module_id uuid'));
+assert.ok(topicMigration.includes('REFERENCES public.gb_academy_modules(id)'));
+assert.ok(topicMigration.includes('COALESCE(module_id'));
+assert.ok(api.includes('select=programme_id,subject_course_id,module_id,resource_type,resource_id'));
+assert.ok(api.includes('moduleId=cleanText(body.moduleId)'));
+assert.ok(api.includes('A selected topic must belong to the selected subject and programme.'));
+assert.ok(api.includes("moduleId?String(r.module_id||'')===moduleId:!r.module_id"));
+assert.ok(api.includes('The selected topic is not available in this subject.'));
+assert.ok(app.includes('gbAcResourceTopic'));
+assert.ok(app.includes('gbAcLibraryTopic'));
+assert.ok(app.includes('moduleId,moduleId'));
+assert.ok(workspace.includes("String(row.module_id||'')===String(topic.id)"));
+assert.ok(workspace.includes("String(r.module_id||'')===String(topic.id)"));
+assert.ok(workspace.includes('studentOpenProgrammeQuestionBank(state.studentSubjectCourseId,state.studentTopicId'));
 
 console.log('Academy hierarchy, preview, branding and loading regression checks passed.');

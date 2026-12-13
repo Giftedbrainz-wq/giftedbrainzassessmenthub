@@ -1,12 +1,22 @@
-# Gifted Brainz Assessment Hub — v65.8.1
+# Gifted Brainz Assessment Hub — v65.8.2
 
 **Canonical branch: `main`.** EdgeOne should deploy `main` only. The v58-preview line has been consolidated into main; archived branches are not deployment targets.
+
+## Release 65.8.2 — Academy clarity, gold branding and restrained loading
+
+- Simplified Academy navigation: programme pages show the programme introduction and subjects; subject pages focus on topics; topic pages focus on their learning resources.
+- Kept existing subject-wide assigned resources accessible through a compact additional-resources entry rather than moving any resource to an arbitrary topic.
+- Reorganised and retained grouped administrator programme actions, including a student-facing preview path.
+- Replaced Academy management pictograms and legacy lesson glyphs with the shared outlined SVG icon family.
+- Extended the Gifted Brainz gold accent across primary actions and active navigation while preserving the navy/white identity.
+- Removed duplicate loading indicators from Academy, Question Pools, CBT Library, student dashboard and administrator data sections. Each section uses one small spinner with “Loading...” when it genuinely needs to wait.
+- No new database migration was required. Existing programme, subject, topic, resource and entitlement records were preserved.
 
 ## Current application
 
 The mainline contains the upgraded public homepage, central loading experience, redesigned student workspace, student management, Academy LMS, engagement and operations tools, intelligence centre, global feedback, SVG icon system, examination and question-bank workflows, CBT libraries, question pools, study mode, and existing administrator features.
 
-## Current UI and Academy experience (v65.8.0)
+## Current UI and Academy experience (v65.8.2)
 
 The current `main` release uses a unified small circular spinner with the label **Loading...**, shown only for operations that genuinely need to wait. The Academy student experience is organised into separate programme, subject, topic and resource pages. The administrator programme toolbar groups programme settings, learning content and student access, with a student-facing preview for published programmes. Refined Gifted Brainz gold accents and outlined SVG icons are used alongside the navy-and-white brand palette.
 

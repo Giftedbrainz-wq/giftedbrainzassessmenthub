@@ -14,13 +14,37 @@ const gateEnd=api.indexOf('async function hmacSha512Hex',gateStart);
 const resourceGate=api.slice(gateStart,gateEnd);
 assert.ok(resourceGate.includes('select=programme_id,subject_course_id'), 'Shared CBT/Question Pool access must inspect subject assignment.');
 assert.ok(resourceGate.includes('studentAcademySubjectAccess(context, student.id)'), 'Shared resource access must load the student subject allowlist.');
-assert.ok(resourceGate.includes('studentAcademySubjectAllowed(subjectAccess, link.subject_course_id)'), 'Shared resources must be limited to allowed subjects.');
+assert.ok(resourceGate.includes('programmeAndSubjectResourceAccessAllowed(links, programmes, activeProgrammeIds, subjectAccess)'), 'Shared resources must apply subject and programme entitlements together.');
+const sharedHelperStart=api.indexOf('function programmeAndSubjectResourceAccessAllowed(');
+const sharedHelperEnd=api.indexOf('\n}',sharedHelperStart)+2;
+const sharedHelper=api.slice(sharedHelperStart,sharedHelperEnd);
+assert.ok(sharedHelper.includes('studentAcademySubjectAllowed(subjectAccess, link?.subject_course_id)'), 'At least one linked subject must be allowed.');
+assert.ok(sharedHelper.includes('programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, activeProgrammeIds)'), 'Private-programme precedence must still apply across all linked programmes.');
+const accessLogicStart=api.indexOf('function programmeResourceAccessAllowed(');
+const accessLogicEnd=api.indexOf('async function programmeResourceGate(',accessLogicStart);
+const accessLogic=api.slice(accessLogicStart,accessLogicEnd);
+const subjectAllowedStart=api.indexOf('function studentAcademySubjectAllowed(');
+const subjectAllowedEnd=api.indexOf('\n}',subjectAllowedStart)+2;
+const subjectAllowedLogic=api.slice(subjectAllowedStart,subjectAllowedEnd);
+const sharedAccess=new Function(subjectAllowedLogic+';'+accessLogic+';'+sharedHelper+';return programmeAndSubjectResourceAccessAllowed;')();
+const accessProgrammes=[
+ {id:'public-one',status:'published',access_mode:'public'},
+ {id:'private-one',status:'published',access_mode:'private'}
+];
+const publicAndPrivateLinks=[
+ {programme_id:'public-one',subject_course_id:'math'},
+ {programme_id:'private-one',subject_course_id:'biology'}
+];
+assert.equal(sharedAccess({restricted:true,courseIds:new Set(['math'])},publicAndPrivateLinks,accessProgrammes,[]),false);
+assert.equal(sharedAccess({restricted:true,courseIds:new Set(['math'])},publicAndPrivateLinks,accessProgrammes,['private-one']),true);
+assert.equal(sharedAccess({restricted:true,courseIds:new Set(['math'])},[{programme_id:'private-one',subject_course_id:'biology'}],accessProgrammes,['private-one']),false);
+assert.equal(sharedAccess({restricted:false,courseIds:new Set()},publicAndPrivateLinks,accessProgrammes,[]),false);
 const catalogueStart=api.indexOf("if (action === 'student-learning-catalogue'");
 const catalogueEnd=api.indexOf('// Public Daily Challenge endpoints',catalogueStart);
 const catalogue=api.slice(catalogueStart,catalogueEnd);
 assert.ok(catalogue.includes('studentAcademySubjectAccess(context,student.id)'), 'The student resource catalogue must load the allowlist.');
 assert.ok(catalogue.includes('select=programme_id,resource_id,subject_course_id'), 'Catalogue links must include their subject.');
-assert.ok(catalogue.includes('linked.some(programmeResourceLinkAllowed)'), 'Catalogue resources must be filtered by allowed subjects.');
+assert.ok(catalogue.includes('programmeAndSubjectResourceAccessAllowed(linked,programmeRows,activeProgrammeIdSet,subjectAccess)'), 'Catalogue resources must apply subject restrictions and private-programme precedence together.');
 const bankStart=api.indexOf("if (action === 'student-programme-question-bank'");
 const bankEnd=api.indexOf("if (action === 'student-programme-question-bank-answer'",bankStart);
 const bank=api.slice(bankStart,bankEnd);

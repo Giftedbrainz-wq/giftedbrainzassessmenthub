@@ -76,7 +76,7 @@ assert.match(feedback, /else if\(inline\)/);
 assert.match(feedback, /else if\(compact\)/);
 
 assert.match(academyRefinementCss, /\.gb63-compact-indicator\.is-visible/);
-assert.match(academyRefinementCss, /font:600 14px/);
+assert.match(academyRefinementCss, /font:600 16px/);
 assert.match(academyRefinementCss, /inset:auto auto auto 50%/);
 assert.match(typography, /body\{font-size:14px/);
 assert.match(html, /global-feedback-v63\.js\?v=65\.8\.2/);

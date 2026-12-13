@@ -26,7 +26,7 @@
   });
 
   function workspaceHeader(){
-    var workspacePages=['dashboard','dashboard-error','assessments','pools','my-academy','results','services','profile','course'];
+    var workspacePages=['dashboard','dashboard-error','assessments','pools','my-academy','programme','subject','topic','resource','results','services','profile','course'];
     var active=Boolean(studentAuth.token&&workspacePages.indexOf(state.studentPortalPage)>=0);
     if(!active){
       var brand=portalBrand();
@@ -43,7 +43,7 @@
     ];
     var nav=groups.map(function(group){
       var items=group.items.map(function(item){
-        var selected=state.studentPortalPage===item[0]||(state.studentPortalPage==='dashboard-error'&&item[0]==='dashboard')||(state.studentPortalPage==='course'&&item[0]==='my-academy');
+        var selected=state.studentPortalPage===item[0]||(state.studentPortalPage==='dashboard-error'&&item[0]==='dashboard')||(['course','programme','subject','topic','resource'].indexOf(state.studentPortalPage)>=0&&item[0]==='my-academy');
         return '<button type="button" class="gb61-nav-item'+(selected?' active':'')+'" '+(selected?'aria-current="page"':'')+' onclick="studentAccountNavigate(\''+item[0]+'\')"><span class="gb61-nav-icon" aria-hidden="true">'+(window.gb62Icon?window.gb62Icon(item[1],16):'')+'</span><span>'+item[2]+'</span>'+(selected?'<i aria-hidden="true"></i>':'')+'</button>';
       }).join('');
       return '<div class="gb61-nav-group"><span class="gb61-nav-label">'+group.label+'</span>'+items+'</div>';

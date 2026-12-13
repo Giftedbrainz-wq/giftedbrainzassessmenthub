@@ -163,8 +163,8 @@
     if(details.feedback==='compact')return false;
     return [
       'health','bootstrap','bootstrapAdmin','login',
-      'student-dashboard','student-google-login','student-login',
-      'public-quiz','public-library','public-pool','pool-session-start',
+      'student-google-login','student-login',
+      'public-quiz','pool-session-start',
       'attempt-start','attempt','attempt-submit'
     ].indexOf(details.action)>=0;
   }
@@ -172,12 +172,10 @@
     if(details.feedback==='compact')return true;
     if(details.feedback==='full'||details.feedback==='none')return false;
     return [
-      // These are genuine section-entry reads. Background prefetches and
-      // post-save refreshes explicitly opt out with feedback:'none'.
-      'admin-students','admin-academy','admin-engagement',
-      'admin-intelligence','admin-intelligence-topics',
-      'feedback-list','student-academy','student-engagement',
-      'public-library','public-pool','certificate-verify'
+      // Use the floating compact indicator only for section reads that do
+      // not already render their own local loading state. Most screens use a
+      // single in-page spinner; clicked actions use their own button spinner.
+      'feedback-list','admin-intelligence-topics'
     ].indexOf(details.action)>=0;
   }
   function makeOverlay(action){

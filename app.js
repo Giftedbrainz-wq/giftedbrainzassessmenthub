@@ -503,7 +503,7 @@ function portalProgrammeDetail(){
     '</div>';
   }
   const subjectCards=subjects.map(c=>adminPreview
-    ?'<article class="gb-portal-card gb-programme-card gb-course-card gb-academy-preview-subject"><span class="gb-programme-image">'+(c.cover_image_url?'<img src="'+escAttr(c.cover_image_url)+'" alt="">':'<span>'+(window.gb62Icon?window.gb62Icon('book-open',24):'')+'</span>')+'</span><span class="gb-card-content"><strong>'+esc(c.title)+'</strong><small>'+esc(c.description||'Published programme subject.')+'</small><em>'+Number(c.moduleCount||0)+' topics · '+Number(c.lessonCount||0)+' resources</em></span></article>'
+    ?'<article class="gb-portal-card gb-programme-card gb-course-card gb-academy-preview-subject"><span class="gb-programme-image">'+(c.cover_image_url?'<img src="'+escAttr(c.cover_image_url)+'" alt="">':'')+'<span class="gb-subject-emoji">'+esc(c.icon_emoji||'📘')+'</span>'+'</span><span class="gb-card-content"><strong>'+esc(c.title)+'</strong><small>'+esc(c.description||'Published programme subject.')+'</small><em>'+Number(c.moduleCount||0)+' topics · '+Number(c.lessonCount||0)+' resources</em></span></article>'
     :portalCourseCard(c)).join('');
   return portalShell(
     '<section class="gb-portal-page-head"><button class="gb-back-link" onclick="portalGo(&quot;academy&quot;)">← Gifted Brainz Academy</button><span class="gb-portal-kicker">'+(privateProgramme?'PRIVATE PROGRAMME':'PUBLIC PROGRAMME')+'</span><h1>'+esc(programme.name)+'</h1><p>'+esc(programme.description||'A structured learning programme from Gifted Brainz Academy.')+'</p></section>'+

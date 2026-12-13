@@ -337,3 +337,28 @@ html,body,button,input,select,textarea,#app{
 @media(prefers-reduced-motion:reduce){
  .gb-global-leaderboard *,.gb-exam-workspace *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+/* Final audit refinements: align every student-side blue token and keep gold decorative. */
+.gb61-nav-item.active{background:#eaf2fb!important;color:#1767ad!important}
+.gb61-nav-item.active:before,.gb61-nav-item>i{background:#1767ad!important}
+.gb61-nav-item.active .gb61-nav-icon{background:#dbeaf8!important;color:#1767ad!important}
+.gb61-stat-icon.blue,.gb61-quick-icon.blue{color:#1767ad!important}
+.gb61-loading-progress span{background:linear-gradient(90deg,#d5aa45 0%,#1767ad 58%,#8eb5da 100%)!important}
+.gb61-loading-spinner{border-top-color:#1767ad!important}
+.gb-btn-gold,.gb-academy-add-subject-action{
+ border:1px solid #765515!important;
+ background:linear-gradient(135deg,#825d16 0%,#946a16 100%)!important;
+ color:#fff!important;box-shadow:0 4px 12px rgba(130,93,22,.16)!important
+}
+.gb-btn-gold:hover,.gb-academy-add-subject-action:hover{
+ background:linear-gradient(135deg,#6f4f13 0%,#825d16 100%)!important
+}
+#app .hero::before,#app .hero::after,
+#app [class*="gold"]::before,#app [class*="gold"]::after,
+#app [class*="brand"]::before,#app [class*="brand"]::after{
+ pointer-events:none!important
+}
+#app :is(.btn-primary,.gb-btn-gold,.gb-academy-add-subject-action)::before,
+#app :is(.btn-primary,.gb-btn-gold,.gb-academy-add-subject-action)::after{
+ pointer-events:none!important;z-index:0!important
+}

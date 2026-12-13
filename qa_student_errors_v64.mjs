@@ -123,7 +123,7 @@ assert.match(certificateLoader, /gb63-loading-reserved/);
 
 assert.match(html, /student-workspace-v61\.css\?v=65\.0\.0/);
 assert.match(html, /student-workspace-v59\.js\?v=65\.7\.6/);
-assert.equal(packageJson.version, '65.7.7');
+assert.equal(packageJson.version, '65.7.8');
 const compactMarkup = feedback.slice(feedback.indexOf('function makeCompactIndicator'), feedback.indexOf('function setCompactMessage'));
 assert.match(compactMarkup, /gb63-compact-label.*Loading\.\.\./);
 const overlayMarkup = feedback.slice(feedback.indexOf('function makeOverlay(action)'), feedback.indexOf('function makeCompactIndicator'));

@@ -19,7 +19,7 @@
   gap:11px;
   padding:24px;
   color:#40546c;
-  font:600 15px/1.4 "Plus Jakarta Sans",Arial,sans-serif;
+  font:600 16px/1.4 "Plus Jakarta Sans",Arial,sans-serif;
 }
 .gb-page-loading.gb63-initial-fallback{
   min-height:100svh;
@@ -90,7 +90,7 @@
   background:rgba(255,255,255,.98)!important;
   color:#344860!important;
   box-shadow:0 7px 24px rgba(23,44,70,.12)!important;
-  font:600 14px/1.35 "Plus Jakarta Sans",Arial,sans-serif!important;
+  font:600 15px/1.35 "Plus Jakarta Sans",Arial,sans-serif!important;
   opacity:0;
   visibility:hidden;
   pointer-events:none!important;
@@ -108,12 +108,12 @@
   text-overflow:ellipsis!important;
   white-space:nowrap!important;
   color:#344860!important;
-  font-size:14px!important;
+  font-size:15px!important;
   font-weight:600!important;
 }
 .gb63-compact-spinner{
-  width:16px!important;
-  height:16px!important;
+  width:17px!important;
+  height:17px!important;
   margin:0!important;
   border-color:#eadfca!important;
   border-top-color:var(--gb-brand-gold-deep)!important;
@@ -609,4 +609,105 @@
   .gb-academy-resource-content{padding:16px;font-size:13px}
   .gb-academy-resource-completion{align-items:flex-start;flex-direction:column}
   .gb-academy-programme-select-help{align-items:flex-start}
+}
+
+/* Final brand and interface refinements across the application. */
+.gb-portal-nav button{
+  border-bottom:2px solid transparent;
+  transition:color .16s ease,border-color .16s ease,background .16s ease;
+}
+.gb-portal-nav button:hover,
+.gb-portal-nav button.active{
+  color:var(--gb-brand-gold-deep)!important;
+  border-bottom-color:var(--gb-brand-gold)!important;
+}
+.btn.btn-primary,
+.btn-primary{
+  border-color:#b88b32!important;
+  background:linear-gradient(135deg,#b98b32 0%,#d5aa45 100%)!important;
+  color:#fff!important;
+  box-shadow:0 5px 14px rgba(160,117,33,.14)!important;
+}
+.btn.btn-primary:hover,
+.btn-primary:hover{
+  border-color:#9b7126!important;
+  background:linear-gradient(135deg,#a77a27 0%,#c49a3e 100%)!important;
+}
+.btn:focus-visible,.gb-btn:focus-visible,.gb-portal-nav button:focus-visible,
+.gb61-nav-item:focus-visible,.gb-academy-learning-card:focus-visible,
+.gb-academy-resource-row:focus-visible{
+  outline:3px solid rgba(213,170,69,.45)!important;
+  outline-offset:2px!important;
+}
+.gb-academy-admin-resource-icon,
+.gb-academy-row-icon{
+  width:34px;
+  height:34px;
+  flex:0 0 34px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:1px solid var(--gb-brand-gold-border);
+  border-radius:9px;
+  background:var(--gb-brand-gold-soft);
+  color:var(--gb-brand-gold-deep);
+}
+.gb-academy-admin-resource-icon .gb62-svg-icon,
+.gb-academy-row-icon .gb62-svg-icon{
+  width:17px;
+  height:17px;
+}
+.gb-academy-topic-complete{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:27px;
+  height:27px;
+  flex:0 0 27px;
+  border:1px solid #c9e2d2;
+  border-radius:50%;
+  background:#f1faf4;
+  color:#37845a;
+}
+.gb-academy-topic-complete .gb62-svg-icon{width:15px;height:15px}
+.gb-academy-learning-topic-intro{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  margin-bottom:18px;
+  padding:16px 20px;
+}
+.gb-academy-learning-topic-intro h1{margin:0;font-size:clamp(21px,2.5vw,27px)}
+.gb-academy-learning-topic-intro .gb-academy-learning-access{margin:0;flex:none}
+.gb-portal-home-error{
+  min-height:65vh;
+  display:grid;
+  place-items:center;
+  padding:28px 18px;
+  background:#f7f9fc;
+}
+.gb-portal-home-error-card{
+  width:min(460px,100%);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:11px;
+  padding:30px 26px;
+  border:1px solid #e5eaf0;
+  border-radius:16px;
+  background:#fff;
+  box-shadow:0 10px 30px rgba(19,43,71,.06);
+  text-align:center;
+}
+.gb-portal-home-error-icon{
+  width:48px;height:48px;display:grid;place-items:center;
+  border-radius:14px;background:var(--gb-brand-gold-soft);color:var(--gb-brand-gold-deep);
+}
+.gb-portal-home-error-icon .gb62-svg-icon{width:24px;height:24px}
+.gb-portal-home-error-card h1{margin:0;color:var(--gb-brand-navy);font-size:20px}
+.gb-portal-home-error-card p{margin:0;color:#718096;font-size:13px;line-height:1.6}
+@media(max-width:680px){
+  .gb-academy-learning-topic-intro{align-items:flex-start;flex-direction:column;padding:15px}
+  .gb-academy-learning-topic-intro .gb-academy-learning-access{margin-top:3px}
 }

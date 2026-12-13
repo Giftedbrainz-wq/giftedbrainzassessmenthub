@@ -35,10 +35,10 @@ const publicAndPrivateLinks=[
  {programme_id:'public-one',subject_course_id:'math'},
  {programme_id:'private-one',subject_course_id:'biology'}
 ];
-assert.equal(sharedAccess({restricted:true,courseIds:new Set(['math'])},publicAndPrivateLinks,accessProgrammes,[]),false);
-assert.equal(sharedAccess({restricted:true,courseIds:new Set(['math'])},publicAndPrivateLinks,accessProgrammes,['private-one']),true);
-assert.equal(sharedAccess({restricted:true,courseIds:new Set(['math'])},[{programme_id:'private-one',subject_course_id:'biology'}],accessProgrammes,['private-one']),false);
-assert.equal(sharedAccess({restricted:false,courseIds:new Set()},publicAndPrivateLinks,accessProgrammes,[]),false);
+assert.equal(sharedAccess(publicAndPrivateLinks,accessProgrammes,[],{restricted:true,courseIds:new Set(['math'])}),false);
+assert.equal(sharedAccess(publicAndPrivateLinks,accessProgrammes,['private-one'],{restricted:true,courseIds:new Set(['math'])}),true);
+assert.equal(sharedAccess([{programme_id:'private-one',subject_course_id:'biology'}],accessProgrammes,['private-one'],{restricted:true,courseIds:new Set(['math'])}),false);
+assert.equal(sharedAccess(publicAndPrivateLinks,accessProgrammes,[],{restricted:false,courseIds:new Set()}),false);
 const catalogueStart=api.indexOf("if (action === 'student-learning-catalogue'");
 const catalogueEnd=api.indexOf('// Public Daily Challenge endpoints',catalogueStart);
 const catalogue=api.slice(catalogueStart,catalogueEnd);

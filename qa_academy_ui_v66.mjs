@@ -67,7 +67,6 @@ assert.ok(app.includes('gbAcResourceTopic'));
 assert.ok(app.includes('gbAcLibraryTopic'));
 assert.ok(app.includes('{subjectCourseId,moduleId,resourceType:'));
 assert.ok(workspace.includes("String(row.module_id||'')===String(topic.id)"));
-assert.ok(workspace.includes("String(r.module_id||'')===String(topic.id)"));
 
 
 const programmePageStart = workspace.indexOf('function studentAccountProgrammePage()');

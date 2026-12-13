@@ -89,7 +89,7 @@ assert.match(libraryMigration, /resourceType:String\(row.resource_type\|\|'\'\)/
 assert.match(libraryMigration, /resourceId:String\(row.resource_id\|\|'\'\)/);
 assert.match(libraryMigration, /subjectCourseId/);
 assert.match(libraryMigration, /source library were preserved/);
-assert.match(html, /app\.js\?v=65\.7\.2/);
+assert.match(html, /app\.js\?v=65\.8\.0/);
 const adminBootstrapStart = api.indexOf("if (action === 'admin-academy' && request.method === 'GET')");
 const adminBootstrapEnd = api.indexOf("if (action === 'admin-academy-library-migrate'", adminBootstrapStart);
 assert.ok(adminBootstrapStart >= 0 && adminBootstrapEnd > adminBootstrapStart);

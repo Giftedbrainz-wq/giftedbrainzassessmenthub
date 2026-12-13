@@ -3402,7 +3402,7 @@ async function handler(context) {
           }
         }
         if(moduleId){
-          const topicRows=await sb(context,'gb_academy_modules',{query:'select=id,course_id& id=eq.'+enc(moduleId)+'&limit=1'.replace('& id','&id')});
+          const topicRows=await sb(context,'gb_academy_modules',{query:'select=id,course_id&id=eq.'+enc(moduleId)+'&limit=1'});
           if(!topicRows?.[0]||String(topicRows[0].course_id)!==String(subjectCourseId)){
             return bad('The selected topic does not belong to the chosen subject.',400);
           }

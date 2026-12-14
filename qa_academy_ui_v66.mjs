@@ -55,7 +55,7 @@ assert.ok(!feedback.includes('var iconPaths={'), 'The monochrome SVG icon map mu
 assert.ok(styles.includes('.gb63-compact-indicator.is-visible'));
 assert.ok(styles.includes('inset:auto auto auto 50%'));
 assert.ok(html.includes('academy-refinement-v66.css?v=65.9.2'));
-assert.ok(html.includes('student-workspace-v59.js?v=65.9.8'));
+assert.ok(html.includes('student-workspace-v59.js?v=65.9.9'));
 const appCacheVersion = ((html.split('app.js?v=')[1] || '').split('"')[0]).split('&')[0];
 assert.ok(/^[0-9]+[.][0-9]+[.][0-9]+$/.test(appCacheVersion), 'The application cache key must contain a semantic version.');
 

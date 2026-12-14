@@ -350,8 +350,10 @@ function shell(content){
   <section class="content">${state.bootstrapWarnings?.length?`<div class="system-warning" role="status"><div><strong>Some dashboard data is temporarily unavailable.</strong><div>${state.bootstrapWarnings.slice(0,3).map(w=>`<span>${esc(w)}</span>`).join('')}</div></div><button class="mini" onclick="retryAdminLoad()">🔄 Retry</button></div>`:''}${content}</section></main></div>`;
 }
 // ------------------------- Public portal and academy catalogue -------------------------
-function portalGo(page,selection={}){state.studentPortalPage='';state.academyPreviewMode=false;state.portalBrowseMode=true;state.portalPage=page;state.portalSelection=selection;render();if(page!=='home'&&(!state.portalLoaded||state.portalLoadError||((['academy','programme','course'].includes(page))&&state.academyProgrammesError))){state.portalLoaded=false;loadPortalPublic();}window.scrollTo({top:0,behavior:'smooth'});}
-function openAdminLogin(){window.__gb63EntryMode='admin';state.academyPreviewMode=false;state.portalBrowseMode=false;state.studentPortalPage='';state.adminRequested=true;render();if(!state.healthChecked)checkHealth();}
+function portalMenuToggle(){const panel=document.getElementById('gbPortalMenuPanel');const button=document.querySelector('.gb-portal-menu-toggle');if(!panel||!button)return;const isOpen=panel.classList.toggle('is-open');button.setAttribute('aria-expanded',String(isOpen));button.setAttribute('aria-label',isOpen?'Close navigation menu':'Open navigation menu');}
+function portalMenuClose(){const panel=document.getElementById('gbPortalMenuPanel');const button=document.querySelector('.gb-portal-menu-toggle');if(panel)panel.classList.remove('is-open');if(button){button.setAttribute('aria-expanded','false');button.setAttribute('aria-label','Open navigation menu');}}
+function portalGo(page,selection={}){portalMenuClose();state.studentPortalPage='';state.academyPreviewMode=false;state.portalBrowseMode=true;state.portalPage=page;state.portalSelection=selection;render();if(page!=='home'&&(!state.portalLoaded||state.portalLoadError||((['academy','programme','course'].includes(page))&&state.academyProgrammesError))){state.portalLoaded=false;loadPortalPublic();}window.scrollTo({top:0,behavior:'smooth'});}
+function openAdminLogin(){portalMenuClose();window.__gb63EntryMode='admin';state.academyPreviewMode=false;state.portalBrowseMode=false;state.studentPortalPage='';state.adminRequested=true;render();if(!state.healthChecked)checkHealth();}
 function portalPublicExams(){return (state.portalConfig?.exams||[]).filter(x=>x.status==='published');}
 function portalPublicProgrammes(){
   if(state.academyProgrammesLoaded){
@@ -369,7 +371,7 @@ function portalPublicProgrammes(){
 }
 function portalQuizById(id){return (state.portalQuizzes||[]).find(q=>String(q.id)===String(id));}
 function portalBrand(){return state.portalConfig?.brand||PORTAL_DEFAULT_CONFIG.brand;}
-function portalHeader(){const b=portalBrand();return `<header class="gb-portal-header"><button class="gb-portal-brand" onclick="portalGo('home')"><img src="assets/icon.png" alt="Gifted Brainz logo"><span><strong>${esc(b.name)}</strong><small>${esc(b.subtitle)}</small></span></button><nav class="gb-portal-nav"><button class="${state.portalPage==='home'?'active':''}" onclick="portalGo('home')">Home</button><button class="${['assessments','exam','subject'].includes(state.portalPage)?'active':''}" onclick="portalGo('assessments')">Assessment Centre</button><button class="${['academy','programme','course'].includes(state.portalPage)?'active':''}" onclick="portalGo('academy')">Academy</button></nav><div class="gb-portal-actions"><button class="gb-portal-student" onclick="openStudentAccount()">${studentAuth.token?'My dashboard':'Student sign in'}</button><button class="gb-portal-admin" onclick="openAdminLogin()">Administrator </button></div></header>`;}
+function portalHeader(){const b=portalBrand();return `<header class="gb-portal-header"><button class="gb-portal-brand" onclick="portalGo('home')"><img src="assets/icon.png" alt="Gifted Brainz logo"><span><strong>${esc(b.name)}</strong><small>${esc(b.subtitle)}</small></span></button><button type="button" class="gb-portal-menu-toggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="gbPortalMenuPanel" onclick="portalMenuToggle()"><span></span><span></span><span></span></button><div class="gb-portal-menu-panel" id="gbPortalMenuPanel"><nav class="gb-portal-nav" aria-label="Main navigation"><button class="${state.portalPage==='home'?'active':''}" onclick="portalGo('home')">Home</button><button class="${['assessments','exam','subject'].includes(state.portalPage)?'active':''}" onclick="portalGo('assessments')">Assessment Centre</button><button class="${['academy','programme','course'].includes(state.portalPage)?'active':''}" onclick="portalGo('academy')">Academy</button></nav><div class="gb-portal-actions"><button class="gb-portal-student" onclick="openStudentAccount()">${studentAuth.token?'My dashboard':'Student sign in'}</button><button class="gb-portal-admin" onclick="openAdminLogin()">Administrator</button></div></div></header>`;}
 function portalFooter(){const b=portalBrand();return `<footer class="gb-portal-footer"><span>© ${new Date().getFullYear()} ${esc(b.name)}.</span><span>${esc(b.tagline)}</span></footer>`;}
 function portalShell(content){
   const workspacePages=['dashboard','dashboard-error','assessments','pools','my-academy','programme','subject','topic','resource','results','services','profile','course'];
@@ -1130,6 +1132,7 @@ async function academyRevokeStudent(studentId){if(!await appConfirm('Revoke this
 
 // ------------------------- Student accounts and dashboard (v53) -------------------------
 function openStudentAccount(){
+  portalMenuClose();
   window.__gb63EntryMode='student';
   state.portalBrowseMode=false;
   state.studentPortalNotice='';

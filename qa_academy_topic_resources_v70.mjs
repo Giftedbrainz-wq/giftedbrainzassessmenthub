@@ -46,5 +46,5 @@ assert.doesNotMatch(app, /saved as Unicode text/);
 assert.match(html, /academy-refinement-v66\.css\?v=65\.9\.2/);
 assert.match(html, /app\.js\?v=65\.9\.5/);
 assert.match(html, /student-workspace-v59\.js\?v=65\.9\.2/);
-assert.equal(pkg.version, '65.9.5');
+assert.equal(pkg.version, '65.9.6');
 console.log('Academy topic-specific Question Bank and native emoji regression checks passed.');

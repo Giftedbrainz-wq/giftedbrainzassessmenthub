@@ -27,7 +27,7 @@ assert.doesNotMatch(app, /➡️|⬅️|↗️/,
   'Navigation arrows must use plain arrow symbols rather than emoji presentation.');
 assert.match(html, /app\.js\?v=65\.9\.5/,
   'The deployed app bundle cache key must be updated.');
-assert.equal(packageJson.version, '65.9.5',
+assert.equal(packageJson.version, '65.9.6',
   'The package release version must match the current release.');
 assert.match(packageJson.scripts.check, /qa_academy_share_links_v72\.mjs/,
   'The Academy sharing regression test must run as part of npm run check.');

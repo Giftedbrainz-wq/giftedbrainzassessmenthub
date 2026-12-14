@@ -86,7 +86,7 @@ const portalHomeFallback = app.slice(app.indexOf('function portalHome()'), app.i
 assert.match(portalHomeFallback, /The academy homepage could not be opened/);
 assert.match(portalHomeFallback, /startup-retry/);
 assert.doesNotMatch(portalHomeFallback, /gb63-loader-progress/);
-assert.match(html, /public-home-v60\.js\?v=65\.8\.11/);
+assert.match(html, /public-home-v60\.js\?v=65\.9\.10/);
 
 
 

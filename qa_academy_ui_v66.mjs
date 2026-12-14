@@ -56,7 +56,7 @@ assert.ok(styles.includes('.gb63-compact-indicator.is-visible'));
 assert.ok(styles.includes('inset:auto auto auto 50%'));
 assert.ok(html.includes('academy-refinement-v66.css?v=65.8.9'));
 assert.ok(html.includes('student-workspace-v59.js?v=65.8.11'));
-assert.match(html, /app\\.js\\?v=\\d+\\.\\d+\\.\\d+/, 'The application cache key must include a versioned bundle URL.');
+assert.ok(html.includes('app.js?v=' + packageJson.version), 'The application cache key must match the package release version.');
 
 
 assert.ok(topicMigration.includes('ADD COLUMN IF NOT EXISTS module_id uuid'));

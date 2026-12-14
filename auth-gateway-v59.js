@@ -1,77 +1,14 @@
 /* Gifted Brainz v59.1.0 — branded learner gateway and email registration. */
-var gb59AuthMode='signin';
 var gb59GoogleScriptWaitAttempts=0;
 var gb59GoogleScriptRetryTimer=null;
-function gb59SetAuthMode(mode){
-  if(state.authBusy)return;
-  var allowed=['signin','signup','forgot','reset'];
-  gb59AuthMode=allowed.includes(mode)?mode:'signin';
-  if(gb59AuthMode==='reset'&&!state.passwordResetToken&&!new URLSearchParams(location.search).get('reset'))gb59AuthMode='forgot';
-  state.studentPortalError='';
-  state.studentPortalNotice='';
-  renderStudentAccountPage();
-}
 function gb59LoginMarkup(){
-  var mode=gb59AuthMode||'signin';
-  if(mode==='reset'&&!state.passwordResetToken&&!new URLSearchParams(location.search).get('reset'))mode='forgot';
   var errorHtml=state.studentPortalError?'<div class="gb60-login-error" role="alert">'+esc(state.studentPortalError)+'</div>':'';
   var noticeHtml=state.studentPortalNotice?'<div class="gb63-login-notice" role="status">'+esc(state.studentPortalNotice)+'</div>':'';
-  var tabs=(mode==='signin'||mode==='signup')
-    ? '<div class="gb63-auth-tabs" role="tablist" aria-label="Student account access">'+
-      '<button type="button" role="tab" aria-selected="'+(mode==='signin'?'true':'false')+'" class="'+(mode==='signin'?'active':'')+'" onclick="gb59SetAuthMode(\'signin\')">Sign In</button>'+
-      '<button type="button" role="tab" aria-selected="'+(mode==='signup'?'true':'false')+'" class="'+(mode==='signup'?'active':'')+'" onclick="gb59SetAuthMode(\'signup\')">Create Account</button></div>'
-    : '';
-  var title=mode==='forgot'?'Forgot your password?':mode==='reset'?'Create a new password':'Student Login';
-  var form='';
-  if(mode==='signin'){
-    form='<div class="gb63-auth-pane">'+
-      '<p class="gb63-auth-intro">Sign in with your Google account or registered email address.</p>'+
-      '<div id="gbGoogleButton" class="gb59-google-button gb60-google-button"></div>'+
-      '<p id="gbGoogleStatus" class="gb59-google-status" aria-live="polite"><span class="gb63-small-loading" aria-hidden="true"></span> Loading...</p>'+
-      '<div class="gb63-auth-divider"><span>OR SIGN IN WITH EMAIL</span></div>'+
-      '<label class="gb63-field-label" for="gbStudentEmail">Email address</label>'+
-      '<input class="gb63-auth-input" id="gbStudentEmail" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com">'+
-      '<label class="gb63-field-label" for="gbStudentPassword">Password</label>'+
-      '<input class="gb63-auth-input" id="gbStudentPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="Enter your password" onkeydown="if(event.key===\'Enter\')studentAccountLoginSubmit()">'+
-      '<button type="button" class="gb63-auth-primary" onclick="studentAccountLoginSubmit()" '+(state.authBusy?'disabled':'')+'>'+(state.authBusy?'Signing in…':'Sign in with email')+'</button>'+
-      '<button type="button" class="gb63-auth-text" onclick="gb59SetAuthMode(\'forgot\')">Forgot password?</button>'+
-      '</div>';
-  }else if(mode==='signup'){
-    form='<div class="gb63-auth-pane">'+
-      '<p class="gb63-auth-intro">Create your Gifted Brainz student account with Google, or use your name, email address and password.</p>'+
-      '<div id="gbGoogleButton" class="gb59-google-button gb60-google-button"></div>'+
-      '<p id="gbGoogleStatus" class="gb59-google-status" aria-live="polite">Use Google to create a new account or access an existing account.</p>'+
-      '<div class="gb63-auth-divider"><span>OR CREATE WITH EMAIL</span></div>'+
-      '<label class="gb63-field-label" for="gbStudentFullName">Full name</label>'+
-      '<input class="gb63-auth-input" id="gbStudentFullName" type="text" autocomplete="name" maxlength="160" placeholder="Enter your full name">'+
-      '<label class="gb63-field-label" for="gbStudentEmail">Email address</label>'+
-      '<input class="gb63-auth-input" id="gbStudentEmail" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com">'+
-      '<label class="gb63-field-label" for="gbStudentPassword">Create password</label>'+
-      '<input class="gb63-auth-input" id="gbStudentPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters">'+
-      '<label class="gb63-field-label" for="gbStudentConfirmPassword">Confirm password</label>'+
-      '<input class="gb63-auth-input" id="gbStudentConfirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Enter your password again" onkeydown="if(event.key===\'Enter\')studentAccountRegisterSubmit()">'+
-      '<button type="button" class="gb63-auth-primary" onclick="studentAccountRegisterSubmit()" '+(state.authBusy?'disabled':'')+'>'+(state.authBusy?'Creating account…':'Create account')+'</button>'+
-      '<p class="gb63-auth-footnote">Your account is created immediately. You can sign in as soon as registration is complete.</p>'+
-      '</div>';
-  }else if(mode==='forgot'){
-    form='<div class="gb63-auth-pane">'+
-      '<p class="gb63-auth-intro">Enter the email address linked to your student account. If it matches an active account, we will send a secure password reset link.</p>'+
-      '<label class="gb63-field-label" for="gbPasswordResetEmail">Email address</label>'+
-      '<input class="gb63-auth-input" id="gbPasswordResetEmail" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com">'+
-      '<button type="button" class="gb63-auth-primary" onclick="studentAccountPasswordResetRequest()" '+(state.authBusy?'disabled':'')+'>'+(state.authBusy?'Sending link…':'Send password reset link')+'</button>'+
-      '<button type="button" class="gb63-auth-text" onclick="gb59SetAuthMode(\'signin\')">Back to sign in</button>'+
-      '</div>';
-  }else{
-    form='<div class="gb63-auth-pane">'+
-      '<p class="gb63-auth-intro">Choose a new password for your Gifted Brainz student account.</p>'+
-      '<label class="gb63-field-label" for="gbStudentNewPassword">New password</label>'+
-      '<input class="gb63-auth-input" id="gbStudentNewPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters">'+
-      '<label class="gb63-field-label" for="gbStudentConfirmNewPassword">Confirm new password</label>'+
-      '<input class="gb63-auth-input" id="gbStudentConfirmNewPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Enter the password again" onkeydown="if(event.key===\'Enter\')studentAccountPasswordResetConfirm()">'+
-      '<button type="button" class="gb63-auth-primary" onclick="studentAccountPasswordResetConfirm()" '+(state.authBusy?'disabled':'')+'>'+(state.authBusy?'Updating password…':'Update password')+'</button>'+
-      '<button type="button" class="gb63-auth-text" onclick="gb59SetAuthMode(\'signin\')">Back to sign in</button>'+
-      '</div>';
-  }
+  var form='<div class="gb63-auth-pane">'+
+    '<p class="gb63-auth-intro">Continue with your Google account to access the Student Portal. New students are registered automatically.</p>'+
+    '<div id="gbGoogleButton" class="gb59-google-button gb60-google-button"></div>'+
+    '<p id="gbGoogleStatus" class="gb59-google-status" aria-live="polite"><span class="gb63-small-loading" aria-hidden="true"></span> Loading...</p>'+
+    '</div>';
   return '<main class="gb60-student-login">'+
     '<header class="gb60-login-nav">'+
       '<a class="gb60-brand" href="'+location.pathname+'"><img src="assets/logo-full.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>ASSESSMENT HUB · EXAMINATION &amp; ACADEMY</small></span></a>'+
@@ -79,8 +16,8 @@ function gb59LoginMarkup(){
     '<section class="gb60-login-main"><div class="gb60-login-card gb63-login-card">'+
       '<div class="gb60-login-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div>'+
       '<span class="gb60-login-kicker">STUDENT PORTAL</span>'+
-      '<h1>'+title+'</h1>'+
-      tabs+errorHtml+noticeHtml+form+
+      '<h1>Student Login</h1>'+
+      errorHtml+noticeHtml+form+
       '<a class="gb60-back-home" href="'+location.pathname+'"> Back to homepage</a>'+
     '</div></section>'+
     '<footer class="gb60-login-footer">Gifted Brainz Assessment Examination Academy</footer>'+
@@ -155,29 +92,26 @@ function gb59MountGoogleButton() {
   }
   gb59GoogleScriptWaitAttempts = 0;
   if (!state.googleNonce) state.googleNonce = gb59CreateGoogleNonce();
-  var googleMode = gb59AuthMode === 'signup' ? 'signup' : 'signin';
-  if (state.googleInitializedNonce !== state.googleNonce || state.googleInitializedMode !== googleMode) {
+  if (state.googleInitializedNonce !== state.googleNonce) {
     window.google.accounts.id.initialize({
       client_id: state.googleClientId,
       nonce: state.googleNonce,
       callback: handleGoogleCredential,
-      context: googleMode,
+      context: 'signin',
       ux_mode: 'popup',
       auto_select: false
     });
     state.googleInitializedNonce = state.googleNonce;
-    state.googleInitializedMode = googleMode;
+    state.googleInitializedMode = 'signin';
   }
   host.innerHTML = '';
   window.google.accounts.id.renderButton(host, {
-    type: 'standard', theme: 'outline', size: 'large',
-    text: googleMode === 'signup' ? 'signup_with' : 'continue_with',
+    type: 'standard', theme: 'outline', size: 'large', text: 'continue_with',
     shape: 'rectangular', logo_alignment: 'left',
     width: Math.max(220, Math.min(360, host.clientWidth || 320))
   });
-  if (status) status.textContent = googleMode === 'signup'
-    ? 'A new account will be created automatically for a new Google email address.'
-    : 'Use your Google account to continue.';
+  if (status) status.textContent = 'Use your Google account to continue.';
+
 }
 function gb59ShowGoogleRetry(status, message) {
   if (!status) return;

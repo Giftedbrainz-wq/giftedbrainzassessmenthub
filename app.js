@@ -1132,15 +1132,6 @@ async function academyRevokeStudent(studentId){if(!await appConfirm('Revoke this
 function openStudentAccount(){
   window.__gb63EntryMode='student';
   state.portalBrowseMode=false;
-  const params=new URLSearchParams(location.search);
-  const resetToken=String(params.get('reset')||'').trim();
-  if(resetToken){
-    studentAuth.token='';storage.remove('gb_student_token');
-    state.studentAccount=null;state.studentAccountData=null;state.studentAcademyData=null;
-    state.passwordResetToken=resetToken;state.studentPortalError='';state.studentPortalNotice='';
-    state.studentPortalPage='login';gb59AuthMode='reset';renderStudentAccountPage();return;
-  }
-  state.passwordResetToken='';
   state.studentPortalNotice='';
   state.studentPortalPage='loading';render();
   if(studentAuth.token)loadStudentAccountDashboard();
@@ -1158,97 +1149,6 @@ function renderStudentAccountPage(){
 function studentAccountAccessDenied(){return portalShell(`<section class="gb-account-page"><div class="gb-account-login-card"><div class="gb-account-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div><span class="gb-portal-kicker">ASSESSMENT ACCESS</span><h1>Access not assigned.</h1><p>${esc(state.studentPortalError||'This examination is not currently assigned to your student account. Contact your administrator if you believe this is an error.')}</p><div class="gb-account-access-actions"><button class="gb-btn gb-btn-navy" onclick="openStudentAccount()">My dashboard</button><button class="gb-btn gb-btn-outline" onclick="studentAccountLogout()">Sign out</button></div></div></section>`);}
 function studentAccountLogin(){return gb59LoginMarkup();}
 
-async function studentAccountLoginSubmit(){
-  if(state.authBusy)return;
-  const email=$('#gbStudentEmail')?.value?.trim()||'',password=$('#gbStudentPassword')?.value||'';
-  if(!email||!password){state.studentPortalError='Enter your registered email address and password.';render();return;}
-  state.authBusy=true;state.studentPortalError='';renderStudentAccountPage();
-  try{
-    const result=await api('student-login',{method:'POST',body:{email,password}});
-    studentAuth.token=result.token;storage.set('gb_student_token',studentAuth.token);state.studentAccount=result.student;state.studentPortalData=null;
-    state.authBusy=false;
-    if(gbHasPendingProtectedRoute()){location.reload();return;}
-    state.studentPortalPage='loading';render();await loadStudentAccountDashboard();
-  }catch(error){
-    state.authBusy=false;state.studentPortalError=error.message||'Sign-in failed. Check your details and try again.';
-    state.studentPortalPage='login';render();
-  }
-}
-
-async function studentAccountRegisterSubmit(){
-  if(state.authBusy)return;
-  const fullName=$('#gbStudentFullName')?.value?.trim()||'';
-  const email=$('#gbStudentEmail')?.value?.trim().toLowerCase()||'';
-  const password=$('#gbStudentPassword')?.value||'';
-  const confirmPassword=$('#gbStudentConfirmPassword')?.value||'';
-  if(fullName.length<2){state.studentPortalError='Enter your full name.';renderStudentAccountPage();return;}
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254){state.studentPortalError='Enter a valid email address.';renderStudentAccountPage();return;}
-  if(password.length<8||password.length>128){state.studentPortalError='Your password must contain between 8 and 128 characters.';renderStudentAccountPage();return;}
-  if(password!==confirmPassword){state.studentPortalError='The passwords do not match.';renderStudentAccountPage();return;}
-  state.authBusy=true;state.studentPortalError='';state.studentPortalNotice='';renderStudentAccountPage();
-  try{
-    const result=await api('student-register',{method:'POST',body:{fullName,email,password}});
-    studentAuth.token=result.token;
-    storage.set('gb_student_token',studentAuth.token);
-    state.studentAccount=result.student;
-    state.studentAccountData=null;
-    state.authBusy=false;
-    state.studentPortalError='';
-    state.studentPortalNotice='';
-    gb59AuthMode='signin';
-    toast('Your Gifted Brainz account has been created.');
-    if(gbHasPendingProtectedRoute()){location.reload();return;}
-    state.studentPortalPage='loading';render();
-    await loadStudentAccountDashboard();
-  }catch(error){
-    state.authBusy=false;
-    state.studentPortalError=error.message||'Account creation failed. Please try again.';
-    state.studentPortalPage='login';
-    gb59AuthMode='signup';
-    renderStudentAccountPage();
-  }
-}
-async function studentAccountPasswordResetRequest(){
-  if(state.authBusy)return;
-  const email=$('#gbPasswordResetEmail')?.value?.trim().toLowerCase()||'';
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254){
-    state.studentPortalError='Enter a valid email address.';state.studentPortalNotice='';renderStudentAccountPage();return;
-  }
-  state.authBusy=true;state.studentPortalError='';state.studentPortalNotice='';renderStudentAccountPage();
-  try{
-    const result=await api('student-password-reset-request',{method:'POST',body:{email}});
-    state.authBusy=false;
-    state.studentPortalNotice=result.message||'If an active account matches that email address, password reset instructions will be sent shortly.';
-    renderStudentAccountPage();
-  }catch(error){
-    state.authBusy=false;state.studentPortalError=error.message||'The password reset request could not be completed.';
-    state.studentPortalNotice='';renderStudentAccountPage();
-  }
-}
-async function studentAccountPasswordResetConfirm(){
-  if(state.authBusy)return;
-  const token=String(state.passwordResetToken||new URLSearchParams(location.search).get('reset')||'').trim();
-  const password=$('#gbStudentNewPassword')?.value||'';
-  const confirmPassword=$('#gbStudentConfirmNewPassword')?.value||'';
-  if(!token){state.studentPortalError='The password reset link is invalid or has expired.';state.studentPortalNotice='';renderStudentAccountPage();return;}
-  if(password.length<8||password.length>128){state.studentPortalError='Your new password must contain between 8 and 128 characters.';state.studentPortalNotice='';renderStudentAccountPage();return;}
-  if(password!==confirmPassword){state.studentPortalError='The passwords do not match.';state.studentPortalNotice='';renderStudentAccountPage();return;}
-  state.authBusy=true;state.studentPortalError='';state.studentPortalNotice='';renderStudentAccountPage();
-  try{
-    const result=await api('student-password-reset-confirm',{method:'POST',body:{token,password}});
-    state.authBusy=false;
-    storage.remove('gb_student_token');studentAuth.token='';
-    state.studentAccount=null;state.studentAccountData=null;state.studentAcademyData=null;state.studentEngagementData=null;
-    state.passwordResetToken='';state.studentPortalPage='login';state.studentPortalError='';
-    state.studentPortalNotice=result.message||'Your password has been updated. Sign in with your new password.';
-    gb59AuthMode='signin';
-    history.replaceState({},'',location.pathname+'?student=1');
-    renderStudentAccountPage();
-  }catch(error){
-    state.authBusy=false;state.studentPortalError=error.message||'The password could not be updated.';
-    state.studentPortalNotice='';renderStudentAccountPage();
-  }
-}
 async function loadStudentAccountDashboard(){
   try{
     const data=await api('student-dashboard');
@@ -3315,7 +3215,7 @@ async function loadStudent(slug,challengeSlug=''){studyAiReset();state.studentPo
 
 function copyStudentLinkFromModal(){const slug=state.modal.quiz.slug;copyQuizLink(slug)}
 
-window.openStudentAccount=openStudentAccount;window.studentAccountLoginSubmit=studentAccountLoginSubmit;window.studentAccountRegisterSubmit=studentAccountRegisterSubmit;window.studentAccountLogout=studentAccountLogout;window.studentAccountOpenAssessment=studentAccountOpenAssessment;window.openStudentAdminModal=openStudentAdminModal;window.closeStudentAdminModal=closeStudentAdminModal;window.saveStudentFromForm=saveStudentFromForm;window.saveStudentPassword=saveStudentPassword;window.saveStudentGroupFromForm=saveStudentGroupFromForm;window.deleteStudentGroup=deleteStudentGroup;window.setStudentAdminTab=setStudentAdminTab;window.toggleStudentAssignmentTargets=toggleStudentAssignmentTargets;window.saveAssessmentAccessFromForm=saveAssessmentAccessFromForm;window.deleteAssessmentAccess=deleteAssessmentAccess;window.loadStudentAdminData=loadStudentAdminData;window.poolStudyAiOpen=poolStudyAiOpen;window.poolStudyAiClose=poolStudyAiClose;window.poolStudyAiNew=poolStudyAiNew;window.poolStudyAiSubmit=poolStudyAiSubmit;window.poolStudyAiAsk=poolStudyAiAsk;window.poolStudyAiMistake=poolStudyAiMistake;
+window.openStudentAccount=openStudentAccount;window.studentAccountLogout=studentAccountLogout;window.studentAccountOpenAssessment=studentAccountOpenAssessment;window.openStudentAdminModal=openStudentAdminModal;window.closeStudentAdminModal=closeStudentAdminModal;window.saveStudentFromForm=saveStudentFromForm;window.saveStudentPassword=saveStudentPassword;window.saveStudentGroupFromForm=saveStudentGroupFromForm;window.deleteStudentGroup=deleteStudentGroup;window.setStudentAdminTab=setStudentAdminTab;window.toggleStudentAssignmentTargets=toggleStudentAssignmentTargets;window.saveAssessmentAccessFromForm=saveAssessmentAccessFromForm;window.deleteAssessmentAccess=deleteAssessmentAccess;window.loadStudentAdminData=loadStudentAdminData;window.poolStudyAiOpen=poolStudyAiOpen;window.poolStudyAiClose=poolStudyAiClose;window.poolStudyAiNew=poolStudyAiNew;window.poolStudyAiSubmit=poolStudyAiSubmit;window.poolStudyAiAsk=poolStudyAiAsk;window.poolStudyAiMistake=poolStudyAiMistake;
 window.submitStudentFeedback=submitStudentFeedback;window.copyStudentResultLink=copyStudentResultLink;window.loadFeedback=loadFeedback;window.updateFeedbackStatus=updateFeedbackStatus;window.updateManualPreview=updateManualPreview;window.updateDraftPreview=updateDraftPreview;window.updateDraftPassage=updateDraftPassage;window.updateMarksPreview=updateMarksPreview;window.logoutAdmin=logoutAdmin;window.nav=nav;window.newQuiz=newQuiz;window.editQuiz=editQuiz;window.newQuestion=newQuestion;window.editQuestion=editQuestion;window.closeModal=closeModal;window.loginAdmin=loginAdmin;window.retryAdminLoad=retryAdminLoad;window.checkHealth=checkHealth;window.generateAI=generateAI;window.extractDocument=extractDocument;window.removeDraft=removeDraft;window.saveDraftToBank=saveDraftToBank;window.openSaveDraftModal=openSaveDraftModal;window.saveDraftToQuiz=saveDraftToQuiz;window.addQuestionToQuiz=addQuestionToQuiz;window.saveAddQuestion=saveAddQuestion;window.deleteBankQuestion=deleteBankQuestion;window.deleteQuiz=deleteQuiz;window.duplicateQuiz=duplicateQuiz;window.deleteLeaderboardStudent=deleteLeaderboardStudent;window.publishQuiz=publishQuiz;window.copyQuizLink=copyQuizLink;window.showLeaderboard=showLeaderboard;window.refreshLeaderboard=refreshLeaderboard;window.scrollLeaderboard=scrollLeaderboard;window.exportLeaderboardImage=exportLeaderboardImage;window.newLibrary=newLibrary;window.manageLibrary=manageLibrary;window.savePlatformSettings=savePlatformSettings;window.updateMockTitleCount=updateMockTitleCount;window.saveLibrary=saveLibrary;window.activateResourceOnThisDevice=activateResourceOnThisDevice;window.createResourceActivationCode=createResourceActivationCode;window.copyResourceActivationCode=copyResourceActivationCode;window.revokeResourceActivationCode=revokeResourceActivationCode;window.revokeAllResourceActivationCodes=revokeAllResourceActivationCodes;window.deleteLibrary=deleteLibrary;window.toggleAllLibraryQuizzes=toggleAllLibraryQuizzes;window.copyLibraryLink=copyLibraryLink;window.publishQuizNow=publishQuizNow;window.toggleUnlimitedAttempts=toggleUnlimitedAttempts;window.saveQuizForm=saveQuizForm;window.updateSectionMarksTotal=updateSectionMarksTotal;window.saveManualQuestion=saveManualQuestion;window.togglePassageFields=togglePassageFields;window.addFieldRow=addFieldRow;window.addSectionRow=addSectionRow;window.chooseStudentAnswer=chooseStudentAnswer;window.switchStudentSection=switchStudentSection;window.goStudent=goStudent;window.nextStudent=nextStudent;window.prevStudent=prevStudent;window.toggleFlag=toggleFlag;window.confirmSubmit=confirmSubmit;window.retakeStudent=retakeStudent;window.exitStudent=exitStudent;window.showStudentLeaderboard=showStudentLeaderboard;window.closeStudentOverlay=closeStudentOverlay;window.newQuestionForQuiz=newQuestionForQuiz;window.previewQuestionImage=previewQuestionImage;window.clearQuestionImage=clearQuestionImage;window.deleteQuizQuestion=deleteQuizQuestion;window.toggleBuilderSelection=toggleBuilderSelection;window.toggleAllBuilder=toggleAllBuilder;window.bulkDeleteBuilderQuestions=bulkDeleteBuilderQuestions;window.moveBuilderQuestions=moveBuilderQuestions;window.showStudentReview=showStudentReview;window.toggleCalculator=toggleCalculator;window.calcPress=calcPress;window.resumeStudentAfterTabSwitch=resumeStudentAfterTabSwitch;window.forfeitStudentAfterTabSwitch=forfeitStudentAfterTabSwitch;
 window.newPool=newPool;window.managePool=managePool;window.savePool=savePool;window.deletePool=deletePool;window.copyPoolLink=copyPoolLink;window.addPoolTopic=addPoolTopic;window.renamePoolTopic=renamePoolTopic;window.deletePoolTopic=deletePoolTopic;window.openPoolTopic=openPoolTopic;window.loadPoolTopicQuestions=loadPoolTopicQuestions;window.newPoolQuestion=newPoolQuestion;window.editPoolQuestion=editPoolQuestion;window.deletePoolQuestionItem=deletePoolQuestionItem;window.togglePoolPassageFields=togglePoolPassageFields;window.updatePoolManualPreview=updatePoolManualPreview;window.previewPoolQuestionImage=previewPoolQuestionImage;window.clearPoolQuestionImage=clearPoolQuestionImage;window.savePoolManualQuestion=savePoolManualQuestion;window.saveDraftToPoolTopic=saveDraftToPoolTopic;window.togglePoolQuestionSelect=togglePoolQuestionSelect;window.togglePoolQuestionSelectAll=togglePoolQuestionSelectAll;window.movePoolSelectedQuestions=movePoolSelectedQuestions;window.bulkDeletePoolQuestions=bulkDeletePoolQuestions;
 window.openAiForQuiz=openAiForQuiz;window.openAiForPoolTopic=openAiForPoolTopic;window.togglePoolTopicSelect=togglePoolTopicSelect;window.togglePoolSelectAll=togglePoolSelectAll;window.poolBeginStudy=poolBeginStudy;window.poolBeginPractice=poolBeginPractice;window.poolChooseAnswer=poolChooseAnswer;window.poolNextQuestion=poolNextQuestion;window.poolPrevQuestion=poolPrevQuestion;window.poolToggleFlag=poolToggleFlag;window.poolGotoQuestion=poolGotoQuestion;window.poolRestartStudy=poolRestartStudy;window.gbShowPoolReview=gbShowPoolReview;window.gbToggleSubject=gbToggleSubject;window.gbConfirmSubjects=gbConfirmSubjects;window.gbRefreshChoiceEditor=gbRefreshChoiceEditor;window.poolSubmitPractice=poolSubmitPractice;window.poolExit=poolExit;window.poolBackToTopics=poolBackToTopics;window.poolChoosePracticeAnswer=poolChoosePracticeAnswer;window.poolConfirmSubmitPractice=poolConfirmSubmitPractice;window.retrySubmitStudent=retrySubmitStudent;window.abandonStuckSubmission=abandonStuckSubmission;

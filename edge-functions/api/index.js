@@ -3837,7 +3837,7 @@ async function handler(context) {
       if (loginBlocked(ip, now)) return bad('Too many sign-in attempts. Please try again later.', 429);
       const clientId = cleanText(env(context, 'GOOGLE_CLIENT_ID'));
       const credential = String(body.credential || ''), nonce = String(body.nonce || '');
-      if (!clientId) return bad('Google sign-in is not configured yet. Use email sign-in or contact the administrator.', 503);
+      if (!clientId) return bad('Google sign-in is not configured yet. Please contact the administrator.', 503);
       if (credential.length < 100 || credential.length > 12000 || nonce.length < 16 || nonce.length > 128) return bad('Google sign-in could not be completed. Please try again.');
       let identity;
       try { identity = await verifyGoogleIdToken(credential, clientId, nonce); }
@@ -3875,153 +3875,10 @@ async function handler(context) {
     }
     // Email/password registration creates the account and starts the session immediately.
     // No OTP, verification email, Resend configuration or separate activation step is required.
-    if (action === 'student-register' && request.method === 'POST') {
-      const ip=clientIp(request),now=Date.now();
-      if(!studentSignupAllowed(ip,now))return bad('Account registration is temporarily unavailable. Please try again in 15 minutes.',429);
-      const origin=String(request.headers.get('origin')||'');
-      if(origin&&origin!==new URL(request.url).origin)return bad('Account registration must come from the Gifted Brainz website.',403);
-      const fullName=cleanText(body.fullName).replace(/\s+/g,' ').slice(0,160);
-      const email=cleanText(body.email).toLowerCase().slice(0,254);
-      const password=String(body.password||'');
-      if(fullName.length<2)return bad('Enter your full name.');
-      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return bad('Enter a valid email address.');
-      if(password.length<8||password.length>128)return bad('Your password must contain between 8 and 128 characters.');
+    // Student authentication is Google-only. First-time Google users are created by
+    // student-google-login; returning users are matched by their verified email.
+    // Email/password registration, sign-in and password-reset routes are not exposed.
 
-      const existing=await sb(context,'gb_students',{query:'select=id,status&email=eq.'+enc(email)+'&limit=1'});
-      if(existing?.length)return bad('An account with this email already exists. Please sign in or use Forgot password.',409);
-
-      const derived=await deriveStudentPassword(context,password);
-      const studentData={
-        student_code:'GB-'+randomToken(7).toUpperCase(),
-        full_name:fullName,email,phone:'',
-        password_salt:derived.salt,password_hash:derived.hash,status:'active'
-      };
-      let inserted;
-      try{
-        inserted=await sb(context,'gb_students',{
-          method:'POST',
-          query:'select=id,student_code,full_name,email,phone,status',
-          body:studentData,
-          headers:{prefer:'return=representation'}
-        });
-      }catch(error){
-        const detail=String(error?.responseBody||error?.message||'');
-        if(Number(error?.supabaseStatus||error?.status)===409||/23505|duplicate key|unique constraint/i.test(detail)){
-          return bad('An account with this email already exists. Please sign in or use Forgot password.',409);
-        }
-        throw error;
-      }
-      const student=inserted?.[0]||null;
-      if(!student)throw new Error('The student account could not be created. Please try again.');
-      const session=await createStudentSession(context,student,now);
-      return json({...session,accountCreated:true},201);
-    }
-
-    if (action === 'student-password-reset-request' && request.method === 'POST') {
-      const genericMessage = 'If an active account matches that email address, password reset instructions will be sent shortly.';
-      const ip = clientIp(request), now = Date.now();
-      if (!studentPasswordResetAllowed(ip, now)) return json({ ok: true, message: genericMessage });
-      const origin = String(request.headers.get('origin') || '');
-      if (origin && origin !== new URL(request.url).origin) return bad('Password reset could not be completed.', 403);
-      const email = cleanText(body.email).toLowerCase().slice(0, 254);
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ ok: true, message: genericMessage });
-      if (!env(context, 'RESEND_API_KEY') || !env(context, 'RESEND_FROM_EMAIL')) {
-        return bad('Password reset is temporarily unavailable. Please contact the administrator.', 503);
-      }
-      try {
-        const rows = await sb(context, 'gb_students', {
-          query: `select=id,full_name,email,status&email=eq.${enc(email)}&limit=1`
-        });
-        const student = rows?.[0];
-        if (student && student.status === 'active') {
-          const token = randomToken(64);
-          const tokenHash = await sha256Hex(token);
-          const expiresAt = new Date(now + 30 * 60 * 1000).toISOString();
-          await sb(context, 'gb_students', {
-            method: 'PATCH',
-            query: `id=eq.${enc(student.id)}`,
-            body: { password_reset_token_hash: tokenHash, password_reset_expires_at: expiresAt },
-            headers: { prefer: 'return=minimal' }
-          });
-          const resetUrl = new URL('/?student=1&reset=' + encodeURIComponent(token), request.url).href;
-          const sent = await sendPortalEmail(
-            context,
-            student.email,
-            'Reset your Gifted Brainz student password',
-            `Hello ${student.full_name || 'Student'},\n\nUse the secure link below to create a new password for your Gifted Brainz student account. The link expires in 30 minutes and can be used only once.\n\n${resetUrl}\n\nIf you did not request this, you can ignore this email. Your current password will remain unchanged.`,
-            `<p>Hello ${htmlEscape(student.full_name || 'Student')},</p><p>Use the secure link below to create a new password for your Gifted Brainz student account.</p><p><a href="${htmlEscape(resetUrl)}" style="display:inline-block;padding:12px 20px;background:#0b2d5c;color:#fff;text-decoration:none;border-radius:8px;font-weight:700">Reset my password</a></p><p>This link expires in <strong>30 minutes</strong> and can be used only once.</p><p>If you did not request this, you can ignore this email. Your current password will remain unchanged.</p><p>Gifted Brainz Tutorial</p>`
-          );
-          if (!sent.sent) {
-            await sb(context, 'gb_students', {
-              method: 'PATCH',
-              query: `id=eq.${enc(student.id)}&password_reset_token_hash=eq.${enc(tokenHash)}`,
-              body: { password_reset_token_hash: null, password_reset_expires_at: null },
-              headers: { prefer: 'return=minimal' }
-            }).catch(() => {});
-          }
-        }
-      } catch (error) {
-        console.error('Student password reset request failed:', error?.message || error);
-      }
-      return json({ ok: true, message: genericMessage });
-    }
-
-    if (action === 'student-password-reset-confirm' && request.method === 'POST') {
-      const token = String(body.token || '').trim();
-      const password = String(body.password || '');
-      if (!/^[A-Za-z0-9]{40,100}$/.test(token) || password.length < 8 || password.length > 128) {
-        return bad('The password reset link is invalid or has expired. Request a new link.', 410);
-      }
-      const tokenHash = await sha256Hex(token);
-      const rows = await sb(context, 'gb_students', {
-        query: `select=id,student_code,full_name,email,status,password_reset_expires_at&password_reset_token_hash=eq.${enc(tokenHash)}&limit=1`
-      });
-      const student = rows?.[0];
-      const expiry = Date.parse(student?.password_reset_expires_at || '');
-      if (!student || student.status !== 'active' || !Number.isFinite(expiry) || expiry <= Date.now()) {
-        return bad('The password reset link is invalid or has expired. Request a new link.', 410);
-      }
-      const derived = await deriveStudentPassword(context, password);
-      // Consume the reset token before changing the password. If the atomic
-      // password/session update fails, the learner can request a fresh link.
-      const consumed = await sb(context, 'gb_students', {
-        method: 'PATCH',
-        query: `id=eq.${enc(student.id)}&password_reset_token_hash=eq.${enc(tokenHash)}&select=id`,
-        body: { password_reset_token_hash: null, password_reset_expires_at: null },
-        headers: { prefer: 'return=representation' }
-      });
-      if (!consumed?.length) return bad('The password reset link is invalid or has expired. Request a new link.', 410);
-      const reset = await sbRpc(context, 'gb_admin_reset_student_password', {
-        p_student_id: student.id,
-        p_password_salt: derived.salt,
-        p_password_hash: derived.hash
-      });
-      if (!reset?.ok) return bad('The student account could not be updated. Request a new reset link.', 409);
-      return json({ ok: true, message: 'Your password has been updated. Sign in with your new password.', sessionsRevoked: Number(reset.sessions_revoked) || 0 });
-    }
-
-    // Student sign-in and student-facing account dashboard.
-    if (action === 'student-login' && request.method === 'POST') {
-      const ip = `student:${clientIp(request)}`, now = Date.now();
-      if (loginBlocked(ip, now)) return bad('Too many failed sign-in attempts. Please try again later.', 429);
-      const email = cleanText(body.email).toLowerCase().slice(0, 254), password = String(body.password || '');
-      if (!email || !/^.{3,254}$/.test(email) || !password) return bad('Enter your registered email address and password.');
-      const rows = await sb(context, 'gb_students', { query: `select=id,student_code,full_name,email,phone,password_salt,password_hash,status&email=eq.${enc(email)}&limit=1` });
-      const student = rows?.[0];
-      if (!student || student.status !== 'active' || !(await verifyStudentPassword(context, password, student.password_salt, student.password_hash))) {
-        const rec = loginFailures.get(ip);
-        if (!rec || now - rec.windowStart > LOGIN_WINDOW_MS) loginFailures.set(ip, { count: 1, windowStart: now, lockedUntil: 0 });
-        else { rec.count += 1; if (rec.count >= LOGIN_MAX_ATTEMPTS) rec.lockedUntil = now + LOGIN_LOCK_MS; }
-        return bad('The email address or password is incorrect, or the account is inactive.', 401);
-      }
-      loginFailures.delete(ip);
-      return json(await createStudentSession(context, student, now));
-    }
-    if (action === 'student-logout' && request.method === 'POST') {
-      const student = await studentSessionForRequest(context, request);
-      if (student?.sessionId) await sb(context, 'gb_student_sessions', { method: 'PATCH', query: `id=eq.${enc(student.sessionId)}`, body: { revoked_at: new Date().toISOString() }, headers: { prefer: 'return=minimal' } });
-      return json({ ok: true });
-    }
     if (action === 'student-dashboard' && request.method === 'GET') {
       const student = await studentSessionForRequest(context, request);
       if (!student) return bad('Your student session has expired. Please sign in again.', 401);

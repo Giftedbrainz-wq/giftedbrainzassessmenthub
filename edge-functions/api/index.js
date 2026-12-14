@@ -3850,12 +3850,14 @@ async function handler(context) {
       loginFailures.delete(ip);
       let rows = await sb(context, 'gb_students', { query: `select=id,student_code,full_name,email,phone,status&email=eq.${enc(identity.email)}&limit=1` });
       let student = rows?.[0] || null;
+      let accountCreated = false;
       if (!student) {
         const derived = await deriveStudentPassword(context, randomToken(64));
         const newStudent = { student_code: `GB-${randomToken(7).toUpperCase()}`, full_name: identity.fullName || identity.email.split('@')[0], email: identity.email, phone: '', password_salt: derived.salt, password_hash: derived.hash, status: 'active' };
         try {
           const inserted = await sb(context, 'gb_students', { method: 'POST', query: 'select=id,student_code,full_name,email,phone,status', body: newStudent, headers: { prefer: 'return=representation' } });
           student = inserted?.[0] || null;
+          accountCreated = Boolean(student);
         } catch (error) {
           rows = await sb(context, 'gb_students', { query: `select=id,student_code,full_name,email,phone,status&email=eq.${enc(identity.email)}&limit=1` });
           student = rows?.[0] || null;
@@ -3868,7 +3870,14 @@ async function handler(context) {
         const updated = await sb(context, 'gb_students', { method: 'PATCH', query: `id=eq.${enc(student.id)}&select=id,student_code,full_name,email,phone,status`, body: { full_name: googleName, updated_at: new Date(now).toISOString() }, headers: { prefer: 'return=representation' } });
         student = updated?.[0] || { ...student, full_name: googleName };
       }
-      return json(await createStudentSession(context, student, now));
+      // A verified Google email can complete an earlier pending email registration.
+      // Remove the pending code so it cannot later be replayed against this account.
+      await sb(context, 'gb_student_email_verifications', {
+        method: 'DELETE',
+        query: `email=eq.${enc(identity.email)}`
+      }).catch(() => {});
+      const session = await createStudentSession(context, student, now);
+      return json({ ...session, accountCreated });
     }
     // Email/password accounts stay pending until the six-digit email code is verified.
     if (action === 'student-register' && request.method === 'POST') {

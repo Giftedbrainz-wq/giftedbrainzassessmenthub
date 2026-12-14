@@ -43,9 +43,9 @@ assert.equal(renderRoute('unknown-route'), 'home',
 assert.equal(renderRoute(''), 'home');
 
 assert.match(app, /function portalAssessmentCentre\(\)/);
-assert.match(html, /app\.js\?v=65\.9\.3/,
+assert.match(html, /app\.js\?v=65\.9\.4/,
   'The repaired app must use a new cache key.');
-assert.equal(pkg.version, '65.9.3');
+assert.equal(pkg.version, '65.9.4');
 assert.match(pkg.scripts.check, /qa_portal_page_router_v74\.mjs/,
   'The portal router regression test must run in the full verification suite.');
 

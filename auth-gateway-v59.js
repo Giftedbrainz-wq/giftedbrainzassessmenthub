@@ -47,7 +47,10 @@ function gb59LoginMarkup(){
       '</div>';
   }else if(mode==='signup'){
     form='<div class="gb63-auth-pane">'+
-      '<p class="gb63-auth-intro">Create your Gifted Brainz student account with your name, email address and password.</p>'+
+      '<p class="gb63-auth-intro">Create your Gifted Brainz student account with Google, or use your name, email address and password.</p>'+
+      '<div id="gbGoogleButton" class="gb59-google-button gb60-google-button"></div>'+
+      '<p id="gbGoogleStatus" class="gb59-google-status" aria-live="polite">Use Google to create a new account or access an existing account.</p>'+
+      '<div class="gb63-auth-divider"><span>OR CREATE WITH EMAIL</span></div>'+
       '<label class="gb63-field-label" for="gbStudentFullName">Full name</label>'+
       '<input class="gb63-auth-input" id="gbStudentFullName" type="text" autocomplete="name" maxlength="160" placeholder="Enter your full name">'+
       '<label class="gb63-field-label" for="gbStudentEmail">Email address</label>'+
@@ -161,24 +164,29 @@ function gb59MountGoogleButton() {
   }
   gb59GoogleScriptWaitAttempts = 0;
   if (!state.googleNonce) state.googleNonce = gb59CreateGoogleNonce();
-  if (state.googleInitializedNonce !== state.googleNonce) {
+  var googleMode = gb59AuthMode === 'signup' ? 'signup' : 'signin';
+  if (state.googleInitializedNonce !== state.googleNonce || state.googleInitializedMode !== googleMode) {
     window.google.accounts.id.initialize({
       client_id: state.googleClientId,
       nonce: state.googleNonce,
       callback: handleGoogleCredential,
-      context: 'signin',
+      context: googleMode,
       ux_mode: 'popup',
       auto_select: false
     });
     state.googleInitializedNonce = state.googleNonce;
+    state.googleInitializedMode = googleMode;
   }
   host.innerHTML = '';
   window.google.accounts.id.renderButton(host, {
-    type: 'standard', theme: 'outline', size: 'large', text: 'continue_with',
+    type: 'standard', theme: 'outline', size: 'large',
+    text: googleMode === 'signup' ? 'signup_with' : 'continue_with',
     shape: 'rectangular', logo_alignment: 'left',
     width: Math.max(220, Math.min(360, host.clientWidth || 320))
   });
-  if (status) status.textContent = 'Use your Google account to continue.';
+  if (status) status.textContent = googleMode === 'signup'
+    ? 'A new account will be created automatically for a new Google email address.'
+    : 'Use your Google account to continue.';
 }
 function gb59ShowGoogleRetry(status, message) {
   if (!status) return;
@@ -203,6 +211,7 @@ function gb59RetryGoogleSignIn() {
   state.googleAuthConfigError = '';
   state.googleNonce = '';
   state.googleInitializedNonce = '';
+  state.googleInitializedMode = '';
   var currentScript = document.getElementById('gbGoogleIdentityScript');
   if (currentScript && !(window.google && window.google.accounts && window.google.accounts.id)) {
     var replacement = document.createElement('script');
@@ -237,7 +246,9 @@ async function handleGoogleCredential(response) {
     state.authBusy = false;
     state.googleNonce = '';
     state.googleInitializedNonce = '';
+    state.googleInitializedMode = '';
     gb59GoogleScriptWaitAttempts = 0;
+    toast(result.accountCreated ? 'Your Gifted Brainz account has been created with Google.' : 'You have signed in with Google.');
     if (gbHasPendingProtectedRoute()) { location.reload(); return; }
     state.studentPortalPage = 'loading';
     render();
@@ -246,6 +257,7 @@ async function handleGoogleCredential(response) {
     state.authBusy = false;
     state.googleNonce = '';
     state.googleInitializedNonce = '';
+    state.googleInitializedMode = '';
     state.studentPortalError = error.message || 'Google sign-in failed. Please try again.';
     state.studentPortalPage = 'login';
     render();

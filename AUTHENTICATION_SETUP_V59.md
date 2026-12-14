@@ -1,39 +1,51 @@
-# Gifted Brainz Assessment Hub — Student Authentication (main v65.3.0)
+# Gifted Brainz Assessment Hub — Student Authentication (main v65.9.4)
 
-## Student sign-in
+## Student account options
 
-Students can enter using either:
-- Google sign-in. A student who chooses Google continues with the verified Google account and does not need to create or enter a separate Gifted Brainz password.
-- Email and password. Students enter the email address and password registered to their Gifted Brainz student account.
+Students can create or access accounts in either of two ways:
 
-## Create an account
+- **Google:** Students select Google on either the Sign In or Create Account tab. Google verifies the email address. If no Gifted Brainz student account exists for that email, the server creates one automatically and starts a student session. If an account already exists, the student signs in to that account. Existing inactive accounts remain blocked until an administrator reactivates them.
+- **Email and password:** Students provide their name, email address and a password. The server stores a pending registration and sends a six-digit verification code. The student account is activated only after the correct code is entered.
 
-The Create Account tab collects full name, email address and a password. The server creates the student record immediately and starts the session. No signup verification code, OTP, confirmation email or resend step is used.
+Google account creation does not depend on the email-verification sender. Email/password registration does.
 
-Passwords are hashed server-side through the existing PostgreSQL password-hashing RPC. Raw passwords are not stored in the student record.
+## Required EdgeOne environment variables
 
-## Forgot password
+Keep all values server-side in the EdgeOne environment. Do not put secrets in browser files or commit them to GitHub.
 
-The student sign-in screen includes a Forgot password? action. A student enters the registered email address and receives a single-use password reset link when an active account matches. The link expires after 30 minutes. Completing a reset revokes the student's existing sessions so the new password is required on every device.
+| Variable | Purpose |
+|---|---|
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_SECRET_KEY` (or supported legacy `SUPABASE_SERVICE_ROLE_KEY`) | Server-side database access |
+| `SESSION_SECRET` | Signs sessions and email verification codes; must be at least 32 characters |
+| `ADMIN_PASSWORD` | Administrator access |
+| `GOOGLE_CLIENT_ID` | Google Identity Services Web OAuth client ID |
+| `RESEND_API_KEY` | Sends email-verification messages |
+| `RESEND_FROM_EMAIL` | Verified sender identity used for verification emails, e.g. `Gifted Brainz Tutorial <no-reply@your-verified-domain.example>` |
 
-Password reset emails use the existing server-side `RESEND_API_KEY` and `RESEND_FROM_EMAIL` settings. If the email service is not configured, students are asked to contact the administrator. Signup itself never sends an email or verification code.
+The sender address must be a sender/domain verified in the Resend account. After adding or changing EdgeOne environment variables, redeploy or restart the API deployment so the runtime receives the values.
 
-## Required server configuration
+## Email registration flow
 
-Keep these values in the EdgeOne server-side environment:
-- `SUPABASE_URL`
-- `SUPABASE_SECRET_KEY` (or the supported legacy `SUPABASE_SERVICE_ROLE_KEY`)
-- `SESSION_SECRET`
-- `ADMIN_PASSWORD`
-- `GOOGLE_CLIENT_ID` for Google sign-in
-- `GROQ_API_KEY` and other existing service values when AI features are enabled
+1. The student submits their full name, email address and password.
+2. The API validates the request and checks for an existing account.
+3. The password is hashed server-side; the raw password is never stored.
+4. A six-digit verification code is emailed to the student.
+5. The code expires after 10 minutes. A maximum of five verification attempts is allowed.
+6. Successful verification creates the active student account and starts the student session.
 
-Do not place the Supabase secret, administrator password or session secret in browser files. `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are not required for student signup; retain them only if other email-notification features use them.
+Email registration returns HTTP 503 when `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, or a sufficiently long `SESSION_SECRET` is missing, or when the verification message cannot be sent. The student interface should direct the student to Google account creation when email verification is unavailable.
 
-## Database
+Verification messages use the sender label **Gifted Brainz Tutorial**.
 
-The no-code student signup uses the existing `gb_students`, `gb_student_sessions` tables and `gb_student_password_hash` RPC. Password recovery uses two server-only columns on `gb_students` and the existing `gb_admin_reset_student_password` RPC to update the credential and revoke sessions. Migration `20261212144829_gb_student_password_reset_v64` adds the reset-token hash and expiry fields; it has been applied to the connected Gifted Brainz Supabase project. The old email-verification table is not used by signup. The historical `gb_student_email_verifications` table from v63 may remain in the schema, but the current `main` application does not read or write it.
+## Database and security
 
-## Branch and deployment
+The current email verification flow uses `gb_student_email_verifications` and the existing `gb_students` and `gb_student_sessions` tables. Passwords are hashed server-side through the existing PostgreSQL password-hashing RPC. Verification codes are stored as HMAC hashes, not as plain text.
 
-`main` is the canonical branch. EdgeOne should deploy `main` only. Deploy the static site and `edge-functions/api/index.js` from the same commit. Do not deploy the separate preview or archived feature branches.
+Google credentials are verified server-side, including signature, issuer, audience, nonce and verified email. A Google account is matched to an existing student by the verified email address before a session is issued. A first-time Google account receives a generated server-side password hash that is not disclosed to the student.
+
+Password recovery uses the server-side Resend configuration and a single-use password-reset link.
+
+## Deployment
+
+`main` is the canonical branch. Deploy the static site and `edge-functions/api/index.js` from the same commit. Keep the EdgeOne variables configured in the production API environment. Never commit API keys, Supabase secrets, admin passwords, or session secrets.

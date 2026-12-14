@@ -45,7 +45,7 @@ assert.ok(portalCss.includes("content:'✅'"));
 assert.match(html, /global-feedback-v63\.js\?v=65\.9\.2/);
 assert.match(html, /auth-gateway-v59\.js\?v=65\.8\.11/);
 assert.match(html, /brand-and-feedback-v62\.css\?v=65\.8\.10/);
-assert.ok(html.includes('app.js?v=65.9.3'));
+assert.ok(html.includes('app.js?v=65.9.4'));
 assert.ok(html.includes('student-workspace-v59.js?v=65.9.2'));
 assert.ok(html.includes('public-home-v60.js?v=65.8.11'));
 assert.ok(html.includes('daily-challenge-v51.11.js?v=65.9.2'));
@@ -55,7 +55,7 @@ assert.ok(html.includes('exam-workspace-v51.css?v=65.9.2'));
 assert.ok(html.includes('academy-refinement-v66.css?v=65.9.2'));
 assert.ok(html.includes('daily-premium-v51.12.css?v=65.8.11'));
 assert.ok(html.includes('portal-v52.css?v=65.8.11'));
-assert.equal(pkg.version, '65.9.3');
+assert.equal(pkg.version, '65.9.4');
 const arrowEmojiPattern = /[←↑→↓↔↕↖↗↘↙↩↪↫↬↭↮↯↰↱↲↳↴↵↶↷↸↹↺↻↼↽↾↿⇀⇁⇂⇃⇄⇅⇆⇇⇈⇉⇊⇋⇌⇍⇎⇏⇐⇑⇒⇓⇔⇕⇖⇗⇘⇙⇚⇛⇜⇝⇞⇟⇠⇡⇢⇣⇤⇥⇦⇧⇨⇩⇪⇫⇬⇭⇮⇯⇰⇱⇲⇳⇴⇵⇶⇷⇸⇹⇺⇻⇼⇽⇾⇿➔➜➝➞➟➠➡➢➣➤➥➦➧➨➩➪➫➬➭➮➯➱➲➳➴➵➶➷➸➹➺➻➼➽➾⟵⟶⟷⟸⟹⟺⤀⤁⤂⤃⤄⤅⤆⤇⤈⤉⤊⤋⤌⤍⤎⤏⤐⤑⤒⤓⤔⤕⤖⤗⤘⤙⤚⤛⤜⤝⤞⤟⤠⤡⤢⤣⤤⤥⤦⤧⤨⤩⤪⤫⤬⤭⤮⤯⤰⤱⤲⤳⬅⬆⬇⬈⬉⬊⬋⬌⬍⬎⬏⬐⬑⭅⭆⭇⭈⭉⭊⭋⭌⭍⭎⭏⭢⭠⭡⭣⭤⭥⭦⭧⭨⭩⭪⭫⭬⭭⭮⭯⭰⭱⭲⭳⯅⯆⯇⯈]/u;
 for (const [label, source] of [['admin app',app],['student workspace',student],['student auth',auth],['public home',publicHome],['Daily Challenge',daily],['channel prompt',channel],['assessment styles',examCss],['Academy styles',academyCss]]) {
   assert.doesNotMatch(source, arrowEmojiPattern, label+' must not contain arrow emoji decorations.');

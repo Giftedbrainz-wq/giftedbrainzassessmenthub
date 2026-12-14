@@ -40,7 +40,7 @@ const googleMountEnd = auth.indexOf('async function handleGoogleCredential', goo
 const googleMount = auth.slice(googleMountStart, googleMountEnd);
 assert.match(googleMount, /if \(!state\.googleAuthConfigLoaded\)[\s\S]*?gb59PrepareGoogleSignIn\(\);[\s\S]*?return;/);
 assert.match(html, /auth-gateway-v59\.js\?v=65\.8\.11/);
-assert.match(html, /app\.js\?v=65\.9\.3/);
+assert.match(html, /app\.js\?v=65\.9\.4/);
 
 assert.ok(app.includes('state.studentAcademyError=gbStudentSafeError(error).message'));
 assert.ok((app.match(/esc\(gbStudentSafeError\(e\)\.message\)/g)||[]).length>=3);
@@ -135,7 +135,7 @@ assert.match(app, /function quizAnalyticsPanel\(\)\{const r=state\.analyticsDeta
 
 assert.match(html, /student-workspace-v61\.css\?v=65\.0\.0/);
 assert.match(html, /student-workspace-v59\.js\?v=65\.9\.2/);
-assert.equal(packageJson.version, '65.9.3');
+assert.equal(packageJson.version, '65.9.4');
 const compactMarkup = feedback.slice(feedback.indexOf('function makeCompactIndicator'), feedback.indexOf('function setCompactMessage'));
 assert.match(compactMarkup, /gb63-compact-label.*Loading\.\.\./);
 const overlayMarkup = feedback.slice(feedback.indexOf('function makeOverlay(action)'), feedback.indexOf('function makeCompactIndicator'));

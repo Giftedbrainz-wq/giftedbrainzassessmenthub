@@ -24,6 +24,6 @@ assert.match(css, /\.gb-library-actions \.gb-library-share\{grid-column:1\/-1!im
 assert.match(css, /\.gb60-home-actions\.is-open\{display:flex!important\}/, 'Homepage menu must reveal its login options.');
 assert.match(css, /\.student-landing>\.student-card\{[\s\S]*?max-width:850px!important/, 'Student login card must be constrained to the mobile viewport.');
 assert.match(css, /\.app-shell \.sidebar\.open \+ \.hub-menu-scrim/, 'Admin drawer must show a mobile backdrop.');
-assert.match(index, /mobile-polish-v77\.css\?v=65\.9\.10/, 'Final mobile stylesheet must be loaded with a fresh cache version.');
+assert.match(index, /mobile-polish-v77\.css\?v=65\.9\.11/, 'Final mobile stylesheet must be loaded with a fresh cache version.');
 
 console.log('Mobile responsive visual checks passed.');

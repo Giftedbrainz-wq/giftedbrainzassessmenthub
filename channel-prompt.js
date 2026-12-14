@@ -32,7 +32,7 @@
       <span class="gb-hub-channel-mark" aria-hidden="true">✨</span>
       <h2 id="gbHubChannelHeading">Follow our WhatsApp Channel</h2>
       <p id="gbHubChannelText">Get new CBT announcements, academic updates and learning opportunities.</p>
-      <a class="gb-hub-channel-follow" href="${URL}" target="_blank" rel="noopener noreferrer" data-follow>Follow the Channel ↗️</a>
+      <a class="gb-hub-channel-follow" href="${URL}" target="_blank" rel="noopener noreferrer" data-follow>Follow the Channel </a>
       <button class="gb-hub-channel-later" type="button" data-dismiss>Not now</button>
     </section>`;
     document.body.appendChild(host);

@@ -9,10 +9,13 @@ const home = read('public-home-v60.js');
 const index = read('index.html');
 
 assert.match(student, /function studentWorkspaceMenuToggle\(button\)/, 'Student navigation must have a working menu toggle.');
+assert.match(student, /gb61-menu-glyph[^>]*>☰<\/span>/, 'Student mobile navigation must use a plain hamburger glyph.');
 assert.match(student, /gb61StudentNav/, 'Student navigation panel must have a stable target.');
 assert.match(student, /studentAccountMenuClose\(\);\s*var allowed=/, 'Selecting a student section must close the menu.');
 assert.match(admin, /function toggleAdminNavigation\(button\)/, 'Admin navigation must expose an accessible mobile toggle.');
+assert.match(admin, /class="hub-hamburger" aria-hidden="true">☰<\/span>/, 'Admin mobile navigation must use a plain hamburger glyph.');
 assert.match(admin, /function closeAdminNavigation\(\)/, 'Admin navigation must expose a reliable close action.');
+assert.match(home, /gb60-menu-glyph[^>]*>☰<\/span>/, 'Homepage navigation must use a plain hamburger glyph.');
 assert.match(home, /gb60ToggleHomeMenu/, 'Homepage header menu must be operable.');
 assert.match(home, /<b aria-hidden="true">→<\/b>/, 'Homepage action cards must use a plain Unicode arrow.');
 assert.match(css, /\.gb61-sidebar\.gb61-menu-open \.gb61-sidebar-nav\{display:flex!important\}/, 'Student menu panel must open on mobile.');

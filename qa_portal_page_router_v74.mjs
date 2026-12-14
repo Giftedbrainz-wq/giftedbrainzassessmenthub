@@ -42,16 +42,16 @@ assert.equal(renderRoute('unknown-route'), 'home',
   'Unknown portal routes must fall back safely instead of throwing ReferenceError.');
 assert.equal(renderRoute(''), 'home');
 
-assert.match(app, /function portalAssessmentCentre\\(\\)/);
-assert.match(app, /function portalMenuToggle\\(\\)/);
-assert.match(app, /function portalMenuClose\\(\\)/);
-assert.match(app, /class="gb-portal-menu-toggle"/);
-assert.match(app, /id="gbPortalMenuPanel"/);
-assert.match(app, /aria-expanded="false"/);
-assert.match(app, /aria-label="Open navigation menu"/);
-assert.match(app, /onclick="portalMenuToggle\\(\\)"/);
-assert.match(app, /class="gb-portal-nav"/);
-assert.match(app, /class="gb-portal-actions"/);
+assert.ok(app.includes('function portalAssessmentCentre()'));
+assert.ok(app.includes('function portalMenuToggle()'));
+assert.ok(app.includes('function portalMenuClose()'));
+assert.ok(app.includes('class="gb-portal-menu-toggle"'));
+assert.ok(app.includes('id="gbPortalMenuPanel"'));
+assert.ok(app.includes('aria-expanded="false"'));
+assert.ok(app.includes('aria-label="Open navigation menu"'));
+assert.ok(app.includes('onclick="portalMenuToggle()"'));
+assert.ok(app.includes('class="gb-portal-nav"'));
+assert.ok(app.includes('class="gb-portal-actions"'));
 assert.match(html, /portal-v52\\.css\\?v=65\\.9\\.6/);
 
 assert.match(html, /app\.js\?v=65\.9\.6/,

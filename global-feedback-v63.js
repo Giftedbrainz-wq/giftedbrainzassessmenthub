@@ -47,6 +47,7 @@
        (node.classList&&(node.classList.contains('gb62-emoji-icon')||node.classList.contains('gb63-emoji-prefix')))||
        node.querySelector('.gb62-emoji-icon,.gb63-emoji-prefix'))return;
     var key=(node.textContent||'').trim().replace(/[\uFE0E\uFE0F]/g,'');
+    if(['➤','↩','→','←','↗','›','↦','↲'].indexOf(key)>=0){node.textContent='';return;}
     var emoji=emojiFor(key);
     if(emoji){node.innerHTML=icon(key,18);node.classList.add('gb62-icon-ready');}
   }
@@ -60,7 +61,13 @@
       var glyph=candidates[i];
       if(trimmed.indexOf(glyph)!==0)continue;
       var emoji=legacySymbols[glyph];
-      if(!emoji)continue;
+      if(!emoji){
+        if(['➤','↩','→','←','↗','›','↦','↲'].indexOf(glyph)>=0){
+          first.nodeValue=leading+trimmed.slice(glyph.length).replace(/^[\uFE0E\uFE0F]/,'').replace(/^\s+/,' ');
+          return;
+        }
+        continue;
+      }
       var wrapper=document.createElement('span');
       wrapper.className='gb63-emoji-prefix';
       wrapper.setAttribute('aria-hidden','true');

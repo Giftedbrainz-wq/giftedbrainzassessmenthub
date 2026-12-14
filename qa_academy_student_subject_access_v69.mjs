@@ -14,12 +14,12 @@ const gateEnd=api.indexOf('async function hmacSha512Hex',gateStart);
 const resourceGate=api.slice(gateStart,gateEnd);
 assert.ok(resourceGate.includes('select=programme_id,subject_course_id'), 'Shared CBT/Question Pool access must inspect subject assignment.');
 assert.ok(resourceGate.includes('studentAcademySubjectAccess(context, student.id)'), 'Shared resource access must load the student subject allowlist.');
-assert.ok(resourceGate.includes('programmeAndSubjectResourceAccessAllowed(links, programmes, activeProgrammeIds, subjectAccess)'), 'Shared resources must apply subject and programme entitlements together.');
+assert.ok(resourceGate.includes('programmeAndSubjectResourceAccessAllowed(links, programmes, activeProgrammeIds, subjectAccess, privateProgrammeAccessIds)'), 'Shared resources must apply subject restrictions, private grants and paid entitlements together.');
 const sharedHelperStart=api.indexOf('function programmeAndSubjectResourceAccessAllowed(');
 const sharedHelperEnd=api.indexOf('\n}',sharedHelperStart)+2;
 const sharedHelper=api.slice(sharedHelperStart,sharedHelperEnd);
 assert.ok(sharedHelper.includes('studentAcademySubjectAllowed(subjectAccess, link?.subject_course_id)'), 'At least one linked subject must be allowed.');
-assert.ok(sharedHelper.includes('programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, activeProgrammeIds)'), 'Private-programme precedence must still apply across all linked programmes.');
+assert.ok(sharedHelper.includes('programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, paidProgrammeIds, privateProgrammeAccessIds)'), 'Private-programme precedence must remain separate from paid entitlements.');
 const accessLogicStart=api.indexOf('function programmeResourceAccessAllowed(');
 const accessLogicEnd=api.indexOf('async function programmeResourceGate(',accessLogicStart);
 const accessLogic=api.slice(accessLogicStart,accessLogicEnd);
@@ -35,23 +35,37 @@ const publicAndPrivateLinks=[
  {programme_id:'public-one',subject_course_id:'math'},
  {programme_id:'private-one',subject_course_id:'biology'}
 ];
-assert.equal(sharedAccess(publicAndPrivateLinks,accessProgrammes,[],{restricted:true,courseIds:new Set(['math'])}),false);
-assert.equal(sharedAccess(publicAndPrivateLinks,accessProgrammes,['private-one'],{restricted:true,courseIds:new Set(['math'])}),true);
-assert.equal(sharedAccess([{programme_id:'private-one',subject_course_id:'biology'}],accessProgrammes,['private-one'],{restricted:true,courseIds:new Set(['math'])}),false);
-assert.equal(sharedAccess(publicAndPrivateLinks,accessProgrammes,[],{restricted:false,courseIds:new Set()}),false);
+assert.equal(sharedAccess(publicAndPrivateLinks,accessProgrammes,[],{restricted:true,courseIds:new Set(['math'])},[]),false,
+  'A public link must not bypass a linked private programme.');
+assert.equal(sharedAccess(publicAndPrivateLinks,accessProgrammes,[],{restricted:true,courseIds:new Set(['math'])},['private-one']),true,
+  'A private free programme may grant access through its private student grant.');
+assert.equal(sharedAccess([{programme_id:'private-one',subject_course_id:'biology'}],accessProgrammes,[],{restricted:true,courseIds:new Set(['math'])},['private-one']),false,
+  'The student subject allowlist must still restrict a private-programme resource.');
+assert.equal(sharedAccess(publicAndPrivateLinks,accessProgrammes,[],{restricted:false,courseIds:new Set()},['private-one']),true,
+  'A matching private grant should allow a private free programme resource.');
+
+const paidPrivateProgrammes=[
+ {id:'private-paid',status:'published',access_mode:'private',price_kobo:50000}
+];
+assert.equal(sharedAccess([{programme_id:'private-paid',subject_course_id:'math'}],paidPrivateProgrammes,[],{restricted:false,courseIds:new Set()},['private-paid']),false,
+  'A private paid programme also requires a paid entitlement.');
+assert.equal(sharedAccess([{programme_id:'private-paid',subject_course_id:'math'}],paidPrivateProgrammes,['private-paid'],{restricted:false,courseIds:new Set()},['private-paid']),true,
+  'A private paid programme opens when both its private grant and paid entitlement are active.');
 const catalogueStart=api.indexOf("if (action === 'student-learning-catalogue'");
 const catalogueEnd=api.indexOf('// Public Daily Challenge endpoints',catalogueStart);
 const catalogue=api.slice(catalogueStart,catalogueEnd);
 assert.ok(catalogue.includes('studentAcademySubjectAccess(context,student.id)'), 'The student resource catalogue must load the allowlist.');
 assert.ok(catalogue.includes('select=programme_id,resource_id,subject_course_id'), 'Catalogue links must include their subject.');
-assert.ok(catalogue.includes('programmeAndSubjectResourceAccessAllowed(linked,programmeRows,activeProgrammeIdSet,subjectAccess)'), 'Catalogue resources must apply subject restrictions and private-programme precedence together.');
+assert.ok(catalogue.includes('programmeAndSubjectResourceAccessAllowed(linked,programmeRows,activeProgrammeIdSet,subjectAccess,privateProgrammeAccessSet)'), 'Catalogue resources must apply subject restrictions, private grants and paid entitlements together.');
 const bankStart=api.indexOf("if (action === 'student-programme-question-bank'");
 const bankEnd=api.indexOf("if (action === 'student-programme-question-bank-answer'",bankStart);
 const bank=api.slice(bankStart,bankEnd);
 assert.ok(bank.includes('studentAcademySubjectAllowed(subjectAccess,course.id)'), 'Question Bank reads must enforce the subject allowlist.');
+assert.ok(bank.includes('studentProgrammeAccessGranted(context,student.id,programme)'), 'Question Bank reads must distinguish private grants from paid programme entitlements.');
 const bankAnswerEnd=api.indexOf("if (action === 'student-academy'",bankEnd);
 const bankAnswer=api.slice(bankEnd,bankAnswerEnd);
 assert.ok(bankAnswer.includes('studentAcademySubjectAllowed(subjectAccess,course.id)'), 'Question Bank answers must enforce the subject allowlist.');
+assert.ok(bankAnswer.includes('studentProgrammeAccessGranted(context,student.id,programme)'), 'Question Bank answers must enforce separate private and paid programme access.');
 
 assert.ok(api.includes('admin-student-academy-access-save'));
 assert.ok(api.includes('academySubjectRestrictions, academySubjectAllowlist'));

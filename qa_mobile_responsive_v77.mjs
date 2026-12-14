@@ -17,7 +17,7 @@ assert.match(admin, /class="hub-hamburger" aria-hidden="true">☰<\/span>/, 'Adm
 assert.match(admin, /function closeAdminNavigation\(\)/, 'Admin navigation must expose a reliable close action.');
 assert.match(home, /gb60-menu-glyph[^>]*>☰<\/span>/, 'Homepage navigation must use a plain hamburger glyph.');
 assert.match(home, /gb60ToggleHomeMenu/, 'Homepage header menu must be operable.');
-assert.match(home, /<b aria-hidden="true">→<\/b>/, 'Homepage action cards must use a plain Unicode arrow.');
+assert.match(home, /<b class="gb60-entry-arrow" aria-hidden="true">→<\/b>/, 'Homepage action cards must use a preserved plain Unicode arrow.');
 assert.match(css, /\.gb61-sidebar\.gb61-menu-open \.gb61-sidebar-nav\{display:flex!important\}/, 'Student menu panel must open on mobile.');
 assert.match(css, /\.gb61-student-shell \.gb-student-resource-grid\{display:grid!important;grid-template-columns:minmax\(0,1fr\)!important/, 'Student Question Pools must use one column on mobile.');
 assert.match(css, /\.gb-library-actions \.gb-library-share\{grid-column:1\/-1!important\}/, 'CBT Share action must span the full mobile card width.');

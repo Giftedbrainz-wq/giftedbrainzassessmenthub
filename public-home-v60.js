@@ -30,7 +30,8 @@
       '<main class="gb60-public-home">'+
         '<header class="gb60-home-nav">'+
           '<a class="gb60-brand" href="'+location.pathname+'"><img src="assets/logo-full.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>ASSESSMENT HUB · EXAMINATION &amp; ACADEMY</small></span></a>'+
-          '<div class="gb60-home-actions">'+
+          '<button type="button" class="gb60-home-menu-toggle" aria-label="Open homepage menu" aria-expanded="false" aria-controls="gb60HomeActions" onclick="gb60ToggleHomeMenu(this)"><span aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('menu',18):'☰')+'</span></button>'+
+          '<div class="gb60-home-actions" id="gb60HomeActions">'+
             '<a class="gb60-nav-admin" href="'+location.pathname+'?admin=1">Administrator Login</a>'+
             '<a class="gb60-nav-student" href="'+location.pathname+'?student=1">Student Login</a>'+
           '</div>'+
@@ -43,8 +44,8 @@
             '<h1>Prepare with purpose.<br><em>Perform with confidence.</em></h1>'+
             '<p>A focused digital space for examination practice, learning and academic progress. Choose your portal to continue.</p>'+
             '<div class="gb60-entry-actions">'+
-              '<a class="gb60-student-entry" href="'+location.pathname+'?student=1"><span class="gb60-entry-icon" aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('graduation',22):'')+'</span><span><strong>Student Login</strong><small>Continue with your Google account</small></span><b aria-hidden="true"></b></a>'+
-              '<a class="gb60-admin-entry" href="'+location.pathname+'?admin=1"><span class="gb60-entry-icon" aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('grid',22):'')+'</span><span><strong>Administrator Login</strong><small>Manage the assessment platform</small></span><b aria-hidden="true"></b></a>'+
+              '<a class="gb60-student-entry" href="'+location.pathname+'?student=1"><span class="gb60-entry-icon" aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('graduation',22):'')+'</span><span><strong>Student Login</strong><small>Continue with your Google account</small></span><b aria-hidden="true">→</b></a>'+
+              '<a class="gb60-admin-entry" href="'+location.pathname+'?admin=1"><span class="gb60-entry-icon" aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('grid',22):'')+'</span><span><strong>Administrator Login</strong><small>Manage the assessment platform</small></span><b aria-hidden="true">→</b></a>'+
             '</div>'+
           '</div>'+
           '<div class="gb60-slide-dots" aria-hidden="true">'+backgrounds.map(function(_,i){return '<span class="'+(i===0?'active':'')+'"></span>';}).join('')+'</div>'+
@@ -65,6 +66,13 @@
       },6500);
     }
   }
+  window.gb60ToggleHomeMenu=function(button){
+    var panel=document.getElementById('gb60HomeActions');
+    if(!panel||!button)return;
+    var isOpen=panel.classList.toggle('is-open');
+    button.setAttribute('aria-expanded',String(isOpen));
+    button.setAttribute('aria-label',isOpen?'Close homepage menu':'Open homepage menu');
+  };
   window.gb60ApplyTheme=apply;
   window.gb60RenderPublicHome=render;
   apply();

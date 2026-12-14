@@ -564,13 +564,17 @@ function programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, paidP
   const linked = (programmeRows || []).filter(programme =>
     programme && programme.status === 'published' && linkedIds.has(String(programme.id))
   );
-  return linked.some(programme => {
-    const id = String(programme.id);
-    const requiresPayment = Number(programme.price_kobo || 0) > 0;
-    const requiresPrivateAccess = programme.access_mode === 'private';
-    return (!requiresPayment || paidIds.has(id)) &&
-      (!requiresPrivateAccess || privateIds.has(id));
-  });
+  const privateLinks = linked.filter(programme => programme.access_mode === 'private');
+  if (privateLinks.length) {
+    return privateLinks.some(programme => {
+      const id = String(programme.id);
+      return privateIds.has(id) &&
+        (Number(programme.price_kobo || 0) <= 0 || paidIds.has(id));
+    });
+  }
+  return linked.some(programme =>
+    Number(programme.price_kobo || 0) <= 0 || paidIds.has(String(programme.id))
+  );
 }
 
 

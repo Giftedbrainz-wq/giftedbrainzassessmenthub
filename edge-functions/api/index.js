@@ -2758,7 +2758,7 @@ async function handler(context) {
         p.access_mode === 'public' || privateProgrammeAccessSet.has(String(p.id))
       );
       const accessibleProgrammeMap = new Map(accessibleProgrammes.map(p=>[String(p.id),p]));
-      (programmes||[]).filter(p=>p.plan_id).map(p=>[String(p.plan_id),p]));
+      const programmeByPlanId = new Map((programmes||[]).filter(p=>p.plan_id).map(p=>[String(p.plan_id),p]));
       const programmePlanIds = new Set(programmeByPlanId.keys());
       const nowMs = Date.now();
       const learnerProgrammeSubscriptions = (programmeSubscriptionRows||[])

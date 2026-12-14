@@ -45,7 +45,7 @@ assert.ok(portalCss.includes("content:'✅'"));
 assert.match(html, /global-feedback-v63\.js\?v=65\.8\.10/);
 assert.match(html, /auth-gateway-v59\.js\?v=65\.8\.11/);
 assert.match(html, /brand-and-feedback-v62\.css\?v=65\.8\.10/);
-assert.ok(html.includes('app.js?v=65.8.11'));
+assert.ok(html.includes('app.js?v=65.9.0'));
 assert.ok(html.includes('student-workspace-v59.js?v=65.8.11'));
 assert.ok(html.includes('public-home-v60.js?v=65.8.11'));
 assert.ok(html.includes('daily-challenge-v51.11.js?v=65.8.11'));
@@ -54,7 +54,7 @@ assert.ok(html.includes('premium-interface.css?v=65.8.11'));
 assert.ok(html.includes('exam-workspace-v51.css?v=65.8.11'));
 assert.ok(html.includes('daily-premium-v51.12.css?v=65.8.11'));
 assert.ok(html.includes('portal-v52.css?v=65.8.11'));
-assert.equal(pkg.version, '65.8.11');
+assert.equal(pkg.version, '65.9.0');
 const stripEmojiVariation = (source) => {
   const variation = String.fromCharCode(0xFE0F);
   const pattern = new RegExp('['+String.fromCharCode(0x2000)+'-'+String.fromCharCode(0x27FF)+']'+variation,'gu');

@@ -384,7 +384,7 @@ function portalShell(content){
   return `<div class="gb-portal gb61-student-shell">${portalHeader()}<div class="gb61-main-column"><header class="gb61-topbar"><div class="gb61-topbar-title"><h1>${title}</h1><p>${state.studentPortalPage==='dashboard'?'Your learning overview':esc(today)}</p></div><div class="gb61-topbar-account"><div class="gb61-avatar">${esc(initials)}</div><div class="gb61-topbar-user"><strong>${esc(fullName)}</strong><small>Student account</small></div><button type="button" class="gb61-signout" onclick="studentAccountLogout()">Sign out</button></div></header><main class="gb-portal-main gb61-content">${content}</main></div></div>`;
 }
 function portalExamCard(exam){const subjects=(exam.subjects||[]).filter(x=>(x.quizIds||[]).some(id=>portalQuizById(id)));const accent=escAttr(exam.accent||'#D7A944');return `<button class="gb-portal-card gb-exam-card" style="--card-accent:${accent}" onclick="portalGo('exam',{examId:'${escAttr(exam.id)}'})"><span class="gb-card-logo">${exam.logoUrl?`<img src="${escAttr(exam.logoUrl)}" alt="">`:'<span>✨</span>'}</span><span class="gb-card-content"><strong>${esc(exam.name)}</strong><small>${esc(exam.description||'Explore available subjects and assessments.')}</small><em>${subjects.length} subject${subjects.length===1?'':'s'} available</em></span><span class="gb-card-arrow">↗</span></button>`;}
-function portalProgrammeCard(programme){const line=programme.accessMode==='private'?'₦'+(Number(programme.priceNgn)||0).toLocaleString('en-NG')+' · '+(Number(programme.subscriptionDays)||0)+' days':'Free public programme';return `<button class="gb-portal-card gb-programme-card" onclick="portalGo('programme',{programmeId:'${escAttr(programme.id)}'})"><span class="gb-programme-image">${programme.imageUrl?`<img src="${escAttr(programme.imageUrl)}" alt="">`:'<span class="gb-programme-image-fallback">'+(window.gb62Icon?window.gb62Icon('graduation',26):'')+'</span>'}</span><span class="gb-card-content"><strong>${esc(programme.name)}</strong><small>${esc(programme.description||'Explore this learning programme.')}</small><em>${esc(line)}</em></span><span class="gb-card-arrow">↗</span></button>`;}
+function portalProgrammeCard(programme){const price=Number(programme.priceNgn)||0;const line=price>0?'₦'+price.toLocaleString('en-NG')+' · '+(Number(programme.subscriptionDays)||0)+' days':programme.accessMode==='private'?'Private · Free access':'Free public programme';return `<button class="gb-portal-card gb-programme-card" onclick="portalGo('programme',{programmeId:'${escAttr(programme.id)}'})"><span class="gb-programme-image">${programme.imageUrl?`<img src="${escAttr(programme.imageUrl)}" alt="">`:'<span class="gb-programme-image-fallback">'+(window.gb62Icon?window.gb62Icon('graduation',26):'')+'</span>'}</span><span class="gb-card-content"><strong>${esc(programme.name)}</strong><small>${esc(programme.description||'Explore this learning programme.')}</small><em>${esc(line)}</em></span><span class="gb-card-arrow">↗</span></button>`;}
 function portalHome(){
   if(window.gb60RenderPublicHome){window.gb60RenderPublicHome();return '';}
   // The public homepage bundle is loaded before app.js. If its renderer is
@@ -395,7 +395,7 @@ function portalHome(){
 }
 
 function portalAcademy(){
-  const programmes=portalPublicProgrammes();
+  const programmes=portalPublicProgrammes().filter(programme=>programme.accessMode!=='private');
   const cards=programmes.map(portalProgrammeCard).join('');
   const warning=state.portalLoadError||state.academyProgrammesError
     ?'<div class="gb-account-error" role="alert">Academy programmes could not be loaded. <button type="button" class="gb-text-link" onclick="state.portalLoaded=false;state.portalLoadError=&quot;&quot;;state.academyProgrammesError=&quot;&quot;;loadPortalPublic()">Try again</button></div>'
@@ -492,10 +492,12 @@ function portalProgrammeDetail(){
   const programme=portalPublicProgrammes().find(p=>String(p.id)===String(state.portalSelection.programmeId));
   if(!programme)return portalAcademy();
   const privateProgramme=programme.accessMode==='private';
+  const price=Number(programme.priceNgn)||0;
+  const paid=price>0;
   const studentCourses=(state.studentAcademyData?.courses||[]).filter(c=>String(c.portal_programme_id||'')===String(programme.id));
   const publicCourses=(state.academyPublicCourses||[]).filter(c=>String(c.portal_programme_id||'')===String(programme.id));
   const activeProgramme=(state.studentAcademyData?.programmes||[]).find(p=>String(p.id)===String(programme.id));
-  const active=Boolean(activeProgramme);
+  const privateAccessConfirmed=Boolean(activeProgramme);
   const adminPreview=Boolean(state.academyPreviewMode&&auth.token);
   const adminPreviewCourses=adminPreview
     ?(academyAdminData().courses||[]).filter(c=>String(c.portal_programme_id||'')===String(programme.id)&&c.status==='published').map(c=>({
@@ -504,52 +506,53 @@ function portalProgrammeDetail(){
       lessonCount:(academyAdminData().lessons||[]).filter(l=>(academyAdminData().modules||[]).some(m=>String(m.course_id)===String(c.id)&&String(m.id)===String(l.module_id))&&l.status==='published').length
     }))
     :[];
-  const subjects=privateProgramme?(active?studentCourses:adminPreview?adminPreviewCourses:[]):publicCourses;
-  const price=Number(programme.priceNgn)||0;
   const pending=(state.studentAcademyData?.programmeSubscriptions||[]).find(s=>
     String(s.planId||'')===String(programme.plan_id||'')&&s.status==='pending'
   );
   const activeSubscription=(state.studentAcademyData?.programmeSubscriptions||[]).find(s=>
     String(s.planId||'')===String(programme.plan_id||'')&&s.status==='active'
   );
+  const paidAccessActive=!paid||Boolean(activeSubscription);
+  const canSeeSubjects=adminPreview||(!privateProgramme||privateAccessConfirmed)&&paidAccessActive;
+  const subjects=adminPreview?adminPreviewCourses:(privateProgramme?studentCourses:(canSeeSubjects?publicCourses:[]));
   let action='';
   if(adminPreview){
-    action='<span class="gb-programme-note">Administrator preview · Student access and subscription rules remain unchanged.</span>';
-  }else if(!privateProgramme){
-    action=!studentAuth.token
-      ?'<div class="gb-programme-action-copy"><p>This is a public programme. Register or sign in to continue learning and keep your progress connected to your account.</p><button class="gb-btn gb-btn-gold" type="button" onclick="openAcademyProgrammeSignIn(&quot;'+escAttr(programme.id)+'&quot;)">Register or sign in →</button></div>'
-      :'<span class="gb-programme-note">This is a public programme. Its published subjects are available to students.</span>';
+    action='<span class="gb-programme-note">Administrator preview. Student access and subscription rules remain unchanged.</span>';
   }else if(!studentAuth.token){
-    action='<div class="gb-programme-action-copy"><p>Register or sign in to continue to this programme. After signing in, you will return to this programme page to continue with its available access options.</p><button class="gb-btn gb-btn-gold" onclick="openAcademyProgrammeSignIn(&quot;'+escAttr(programme.id)+'&quot;)">Register or sign in →</button></div>';
-  }else if(pending&&!active){
-    action='<div class="gb-programme-pending" role="status"><strong>Payment request submitted</strong><p>Your bank transfer is awaiting administrator verification. Programme access will activate after the payment is verified.</p></div>';
-  }else{
+    action='<div class="gb-programme-action-copy"><p>Register or sign in to continue to this programme. You will return here after signing in.</p><button class="gb-btn gb-btn-gold" type="button" onclick="openAcademyProgrammeSignIn(&quot;'+escAttr(programme.id)+'&quot;)">Register or sign in</button></div>';
+  }else if(privateProgramme&&!privateAccessConfirmed){
+    action='<div class="gb-programme-action-copy"><p>This is a private programme. Open its shared link from your student account to confirm access'+(programme.access_password_enabled?' with the programme password.':'.')+'</p><button class="gb-btn gb-btn-gold" type="button" onclick="studentAccountOpenProgramme(&quot;'+escAttr(programme.id)+'&quot;)">Open private programme</button></div>';
+  }else if(paid&&pending&&!paidAccessActive){
+    action='<div class="gb-programme-pending" role="status"><strong>Payment request submitted</strong><p>Your payment is awaiting administrator verification. Programme access will activate after the payment is verified.</p></div>';
+  }else if(paid){
     const expanded=String(state.academySubscriptionProgrammeId||'')===String(programme.id);
     const endLabel=activeSubscription?.endsAt?' · Current access ends '+esc(formatDateTime(activeSubscription.endsAt)):'';
-    const renewalPending=pending?'<div class="gb-programme-pending" role="status"><strong>Renewal payment submitted</strong><p>Your current programme access remains active. The renewal will take effect after the administrator verifies the payment.</p></div>':'';
-    const paymentAction=active&&pending?'':(expanded?
-        (programme.ctaUrl?'<p><a class="gb-programme-payment-link" href="'+escAttr(programme.ctaUrl)+'" target="_blank" rel="noopener noreferrer">Open payment instructions ↗</a></p>':'<p>Contact the administrator for the current bank-transfer details, then enter your transfer reference below.</p><button class="gb-btn gb-btn-outline" type="button" onclick="openStudentMessageComposer()">Contact administrator</button>')+
-        '<div class="gb-programme-subscribe-form"><label for="gbProgrammePaymentReference">Bank transfer reference (optional)</label><input id="gbProgrammePaymentReference" type="text" maxlength="160" placeholder="Enter your transaction reference"><button class="gb-btn gb-btn-gold" type="button" '+(state.academySubscriptionSubmitting?'disabled':'')+' onclick="requestAcademyProgrammeSubscription(&quot;'+escAttr(programme.id)+'&quot;)">'+(state.academySubscriptionSubmitting?'Submitting…':'I have paid — submit for verification')+'</button><button class="gb-btn gb-btn-outline" type="button" onclick="state.academySubscriptionProgrammeId=\'\';render()">Cancel</button></div>'
-        :
-        '<button class="gb-btn gb-btn-gold" type="button" onclick="state.academySubscriptionProgrammeId=\''+escAttr(programme.id)+'\';render()">'+(active?'Renew programme access':'Subscribe to this programme')+' →</button>');
+    const renewalPending=pending&&paidAccessActive?'<div class="gb-programme-pending" role="status"><strong>Renewal payment submitted</strong><p>Your current programme access remains active. The renewal will take effect after verification.</p></div>':'';
+    const paymentAction=paidAccessActive&&pending?'':(expanded?
+      (programme.ctaUrl?'<p><a class="gb-programme-payment-link" href="'+escAttr(programme.ctaUrl)+'" target="_blank" rel="noopener noreferrer">Open payment instructions</a></p>':'<p>Contact the administrator for the current bank-transfer details, then enter your transfer reference below.</p><button class="gb-btn gb-btn-outline" type="button" onclick="openStudentMessageComposer()">Contact administrator</button>')+
+      '<div class="gb-programme-subscribe-form"><label for="gbProgrammePaymentReference">Bank transfer reference (optional)</label><input id="gbProgrammePaymentReference" type="text" maxlength="160" placeholder="Enter your transaction reference"><button class="gb-btn gb-btn-gold" type="button" '+(state.academySubscriptionSubmitting?'disabled':'')+' onclick="requestAcademyProgrammeSubscription(&quot;'+escAttr(programme.id)+'&quot;)">'+(state.academySubscriptionSubmitting?'Submitting…':'I have paid — submit for verification')+'</button><button class="gb-btn gb-btn-outline" type="button" onclick="state.academySubscriptionProgrammeId=\'\';render()">Cancel</button></div>'
+      :
+      '<button class="gb-btn gb-btn-gold" type="button" onclick="state.academySubscriptionProgrammeId=\''+escAttr(programme.id)+'\';render()">'+(paidAccessActive?'Renew programme access':'View payment options')+'</button>');
     action='<div class="gb-programme-action-copy">'+
-      (active?'<span class="gb-programme-note">Your programme subscription is active'+endLabel+'.</span>'+renewalPending:'<p>Subscribe to unlock all programme subjects, learning resources and assigned assessments.</p>')+
+      (paidAccessActive?'<span class="gb-programme-note">Programme payment is active'+endLabel+'.</span>'+renewalPending:'<p>Subscribe to unlock the programme subjects, topics, learning resources and assigned assessments.</p>')+
       paymentAction+
     '</div>';
+  }else{
+    action='<span class="gb-programme-note">'+(privateProgramme?'Your private programme access is confirmed.':'This is a free public programme.')+' No payment is required.</span>';
   }
   const subjectCards=subjects.map(c=>adminPreview
     ?'<article class="gb-portal-card gb-programme-card gb-course-card gb-academy-preview-subject"><span class="gb-programme-image">'+(c.cover_image_url?'<img src="'+escAttr(c.cover_image_url)+'" alt="">':'')+'<span class="gb-subject-emoji">'+esc(c.icon_emoji||'📘')+'</span>'+'</span><span class="gb-card-content"><strong>'+esc(c.title)+'</strong><small>'+esc(c.description||'Published programme subject.')+'</small><em>'+Number(c.moduleCount||0)+' topics · '+Number(c.lessonCount||0)+' resources</em></span></article>'
     :portalCourseCard(c)).join('');
   return portalShell(
-    '<section class="gb-portal-page-head"><button class="gb-back-link" onclick="portalGo(&quot;academy&quot;)">← Gifted Brainz Academy</button><span class="gb-portal-kicker">'+(privateProgramme?'PRIVATE PROGRAMME':'PUBLIC PROGRAMME')+'</span><h1>'+esc(programme.name)+'</h1><p>'+esc(programme.description||'A structured learning programme from Gifted Brainz Academy.')+'</p></section>'+
+    '<section class="gb-portal-page-head"><button class="gb-back-link" onclick="portalGo(&quot;academy&quot;)">Gifted Brainz Academy</button><span class="gb-portal-kicker">'+(privateProgramme?'PRIVATE PROGRAMME':'PUBLIC PROGRAMME')+'</span><h1>'+esc(programme.name)+'</h1><p>'+esc(programme.description||'A structured learning programme from Gifted Brainz Academy.')+'</p></section>'+
     '<article class="gb-programme-detail"><div class="gb-programme-detail-image">'+(programme.imageUrl?'<img src="'+escAttr(programme.imageUrl)+'" alt="">':'<span>✨</span>')+'</div><div class="gb-programme-detail-copy"><span class="gb-portal-kicker">PROGRAMME ACCESS</span>'+
-    (privateProgramme?'<h2>₦'+price.toLocaleString('en-NG')+'</h2><p>'+Number(programme.subscriptionDays||0)+' days of access. Renewal is required when the subscription expires.</p>':'<h2>Free access</h2><p>Explore the learning subjects in this public programme.</p>')+
+    (paid?'<h2>₦'+price.toLocaleString('en-NG')+'</h2><p>'+(Number(programme.subscriptionDays||0)>0?Number(programme.subscriptionDays)+' days of access.':'Subscription duration set by administrator.')+'</p>':'<h2>Free access</h2><p>'+(privateProgramme?'This programme is private and shared with selected students.':'Explore the learning subjects in this free public programme.')+'</p>')+
     '<div class="gb-programme-action">'+action+'</div></div></article>'+
     '<section class="gb-portal-catalogue"><div class="gb-portal-section-heading"><div><h2>Available subjects</h2><p>Choose a subject to view its topics and learning resources.</p></div><span>'+subjects.length+' subject(s)</span></div>'+
-    (subjects.length?'<div class="gb-portal-card-grid">'+subjectCards+'</div>':privateProgramme&&!active?'<div class="gb-portal-locked-panel"><strong>Programme subjects are protected</strong><p>A valid programme subscription is required to view its subjects, topics and learning resources.</p></div>':'<div class="gb-portal-empty"><strong>No subjects have been published yet</strong><p>The administrator will add subjects to this programme.</p></div>')+'</section>'
+    (subjects.length?'<div class="gb-portal-card-grid">'+subjectCards+'</div>':(!canSeeSubjects?'<div class="gb-portal-locked-panel"><strong>Programme subjects are protected</strong><p>'+(paid&&!paidAccessActive?'A valid programme payment is required to view its subjects, topics and learning resources.':'Open the private programme using its shared link'+(programme.access_password_enabled?' and password.':'.'))+'</p></div>':'<div class="gb-portal-empty"><strong>No subjects have been published yet</strong><p>The administrator will add subjects to this programme.</p></div>'))+'</section>'
   );
 }
-function portalPage(){switch(state.portalPage){case'assessments':return portalAssessments();case'exam':return portalExamDetail();case'subject':return portalSubjectDetail();case'academy':return portalAcademy();case'programme':return portalProgrammeDetail();case'course':return portalCourseDetail();default:return portalHome();}}
+
 // ------------------------- Academy LMS: public courses and student learning space -------------------------
 function portalCourseCard(course){
   return `<button class="gb-portal-card gb-programme-card gb-course-card" onclick="portalGo('course',{courseId:'${escAttr(course.id)}'})"><span class="gb-programme-image">${course.cover_image_url?`<img src="${escAttr(course.cover_image_url)}" alt="">`:''}<span class="gb-subject-emoji">${esc(course.icon_emoji||'📘')}</span></span><span class="gb-card-content"><strong>${esc(course.title)}</strong><small>${esc(course.description||'Structured online course with guided lessons and assignments.')}</small><em>${Number(course.moduleCount)||0} topics · ${Number(course.lessonCount)||0} resources${course.duration?' · '+esc(course.duration):''}</em></span><span class="gb-card-arrow">↗</span></button>`;
@@ -806,7 +809,7 @@ function academyAdminPage(){
   const error=state.academyAdminError?'<div class="system-warning" role="alert"><strong>'+esc(state.academyAdminError)+'</strong><button class="mini" type="button" onclick="loadAcademyAdminData(false)">Retry Academy</button></div>':'';
   const stats='<div class="grid stats gb-academy-stats"><div class="stat"><div class="label">PROGRAMMES</div><div class="value">'+programmes.length+'</div></div><div class="stat"><div class="label">SUBJECTS</div><div class="value">'+allCourses.length+'</div></div><div class="stat"><div class="label">TOPICS / RESOURCES</div><div class="value">'+topicCount+' / '+lessonCount+'</div></div><div class="stat"><div class="label">ACTIVE PROGRAMME SUBSCRIPTIONS</div><div class="value">'+active+'</div><div class="delta">'+pending+' pending payment review</div></div></div>';
   const programmeSubscriptions=programme?.plan_id?allProgrammeSubscriptions.filter(s=>String(s.plan_id)===String(programme.plan_id)):[];
-  const subscriptionPanel=programme?.access_mode==='private'?'<section class="card gb-academy-subscription-panel"><div class="gb-academy-list-head"><div><h3>Programme subscriptions</h3><p>Enrolments, payment verification and subscription expiry for this private programme.</p></div><span class="tag">'+programmeSubscriptions.length+' record(s)</span></div>'+
+  const subscriptionPanel=programme?.plan_id&&Number(programme.price_kobo||0)>0?'<section class="card gb-academy-subscription-panel"><div class="gb-academy-list-head"><div><h3>Programme subscriptions</h3><p>Enrolments, payment verification and subscription expiry for this private programme.</p></div><span class="tag">'+programmeSubscriptions.length+' record(s)</span></div>'+
     (programmeSubscriptions.length?programmeSubscriptions.map(s=>{
       const statusLabel=s.status==='active'?'Active':s.status==='pending'?'Awaiting payment':s.status==='scheduled'?'Renewal scheduled':s.status==='expired'?'Expired':s.status==='cancelled'?'Cancelled':esc(s.status);
       const payment=s.payment||null,amount='₦'+(Number(s.amount_kobo||0)/100).toLocaleString('en-NG');
@@ -823,7 +826,7 @@ function academyAdminPage(){
     '<button type="button" class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-resources&quot;)">'+(window.gb62Icon?window.gb62Icon('clipboard',16):'')+'<span>Assign CBTs / Question Pools / Question Bank</span></button>'+
     '<button type="button" class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-library-migrate&quot;)">'+(window.gb62Icon?window.gb62Icon('upload',16):'')+'<span>Import CBT Library assessments</span></button>'+
     '<button type="button" class="btn btn-primary gb-academy-add-subject-action" onclick="academyOpenModal(&quot;course&quot;)">'+(window.gb62Icon?window.gb62Icon('plus',16):'')+'<span>Add subject</span></button></div></section>'+
-    (programme.access_mode==='private'?'<section class="gb-academy-programme-action-group"><span class="gb-academy-programme-action-label">STUDENT ACCESS</span><div class="gb-academy-programme-action-buttons"><button type="button" class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-enrolment&quot;)">'+(window.gb62Icon?window.gb62Icon('user',16):'')+'<span>Enrol by student code</span></button></div></section>':'')+'</div>':'';
+    (programme.plan_id&&Number(programme.price_kobo||0)>0?'<section class="gb-academy-programme-action-group"><span class="gb-academy-programme-action-label">STUDENT ACCESS</span><div class="gb-academy-programme-action-buttons"><button type="button" class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-enrolment&quot;)">'+(window.gb62Icon?window.gb62Icon('user',16):'')+'<span>Enrol by student code</span></button></div></section>':'')+'</div>':'';
   const programmeCards=programmes.map(p=>{
     const subjectCount=allCourses.filter(c=>String(c.portal_programme_id)===String(p.id)).length;
     return '<button type="button" class="gb-academy-programme-page-card" onclick="academySelectProgramme(&quot;'+escAttr(p.id)+'&quot;)"><span class="gb-academy-programme-page-icon">'+(p.access_mode==='private'?'🔒':'🎓')+'</span><span class="gb-academy-programme-page-copy"><small>'+(p.access_mode==='private'?'PRIVATE PROGRAMME':'PUBLIC PROGRAMME')+' · '+esc(p.status)+'</small><strong>'+esc(p.name)+'</strong><span>'+esc(p.description||'Structured learning programme.')+'</span></span><span class="gb-academy-programme-page-count">'+subjectCount+' subject'+(subjectCount===1?'':'s')+' <b>→</b></span></button>';
@@ -836,7 +839,7 @@ function academyAdminPage(){
   const programmesPage='<section class="gb-academy-page-heading"><div><span class="gb-portal-kicker">ACADEMY MANAGEMENT</span><h2>Your programmes</h2><p>Choose a programme to manage its subjects, topics, learning resources and student access.</p></div></section>'+
     (state.academyAdminLoading?'<div class="gb-page-loading"><span class="gb63-small-loading"></span><span>Loading programmes...</span></div>':programmes.length?'<div class="gb-academy-programme-page-grid">'+programmeCards+'</div>':'<div class="gb-academy-empty-workspace"><h2>No programmes yet</h2><p>Create a programme first, then add its subjects.</p><button class="btn btn-primary" onclick="academyOpenModal(&quot;programme&quot;)">➕ Create programme</button></div>');
   const programmePage=programme?'<div class="gb-academy-breadcrumb"><button class="gb-back-link" onclick="academyBackToProgrammes()">← All programmes</button><span> / '+esc(programme.name)+'</span></div>'+
-    '<section class="gb-academy-programme-summary gb-academy-programme-full-summary"><div><span class="gb-portal-kicker">'+(programme.access_mode==='private'?'PRIVATE PROGRAMME':'PUBLIC PROGRAMME')+'</span><h2>'+esc(programme.name)+'</h2><p>'+esc(programme.description||'A structured learning programme from Gifted Brainz Academy.')+'</p></div><div class="gb-academy-programme-terms">'+(programme.access_mode==='private'?'<strong>₦'+(Number(programme.price_kobo||0)/100).toLocaleString('en-NG')+'</strong><small>'+Number(programme.subscription_days||0)+' days access</small>':'<strong>Free access</strong>')+'</div></section>'+
+    '<section class="gb-academy-programme-summary gb-academy-programme-full-summary"><div><span class="gb-portal-kicker">'+(programme.access_mode==='private'?'PRIVATE PROGRAMME':'PUBLIC PROGRAMME')+'</span><h2>'+esc(programme.name)+'</h2><p>'+esc(programme.description||'A structured learning programme from Gifted Brainz Academy.')+'</p></div><div class="gb-academy-programme-terms">'+(Number(programme.price_kobo||0)>0?'<strong>₦'+(Number(programme.price_kobo||0)/100).toLocaleString('en-NG')+'</strong><small>'+Number(programme.subscription_days||0)+' days access</small>':'<strong>Free access</strong>')+'</div></section>'+
     programmeActions+subscriptionPanel+'<section class="gb-academy-full-subject-list"><div class="gb-academy-page-section-head"><div><span class="gb-portal-kicker">PROGRAMME CONTENT</span><h2>Subjects</h2><p>Select a subject to manage its topics, resources, assignments and enrolments.</p></div><button class="btn btn-primary" onclick="academyOpenModal(&quot;course&quot;)">➕ Add subject</button></div>'+
     (state.academyAdminLoading?'<div class="gb-page-loading"><span class="gb63-small-loading"></span><span>Loading subjects...</span></div>':subjectCards||'<div class="gb-academy-empty-workspace"><h2>No subjects in this programme</h2><p>Add the first subject to begin building the programme.</p></div>')+'</section>'
     :'<div class="gb-academy-empty-workspace"><h2>Programme not found</h2><button class="btn btn-ghost" onclick="academyBackToProgrammes()">← All programmes</button></div>';
@@ -886,16 +889,19 @@ function academyModalHtml(){
   const field=(label,id,value='',type='text',extra='')=>`<div class="field"><label>${label}</label><input id="${id}" type="${type}" value="${escAttr(value??'')}" ${extra}></div>`;
   let title='',body='',saveLabel='Save';
   if(m.type==='programme'){
-    const priv=i.access_mode==='private';title=m.id?'Edit programme':'Create Academy programme';saveLabel='Save programme';
+    const priv=i.access_mode==='private',hasPassword=Boolean(i.access_password_enabled);title=m.id?'Edit programme':'Create Academy programme';saveLabel='Save programme';
     body=`${field('Programme name','gbAcTitle',i.name,'text','maxlength="120" required')}
-      <div class="field"><label>Access type</label><select id="gbAcAccessMode" onchange="document.getElementById('gbAcPrivateTerms').hidden=this.value!=='private'"><option value="public" ${!priv?'selected':''}>Public · Free</option><option value="private" ${priv?'selected':''}>Private · Paid subscription</option></select></div>
-      <div id="gbAcPrivateTerms" ${priv?'':'hidden'}>${field('Price (NGN)','gbAcPrice',Number(i.price_kobo||0)/100,'number','min="1" step="1"')}${field('Subscription duration (days)','gbAcDays',Number(i.subscription_days)||30,'number','min="1" max="3650"')}</div>
+      <div class="field"><label>Programme visibility</label><select id="gbAcAccessMode"><option value="public" ${!priv?'selected':''}>Public · Listed in Academy catalogue</option><option value="private" ${priv?'selected':''}>Private · Shared by link only</option></select></div>
+      <div class="field"><label for="gbAcPrice">Price (NGN, optional)</label><input id="gbAcPrice" type="number" min="0" step="1" value="${Number(i.price_kobo||0)/100}" placeholder="0 for free"><small class="sub">Price is independent of visibility. Leave at 0 for free access. Public programmes can also be paid.</small></div>
+      <div class="field"><label for="gbAcDays">Subscription duration (days, only when a price is set)</label><input id="gbAcDays" type="number" min="0" max="3650" step="1" value="${Number(i.subscription_days)||0}" placeholder="e.g. 30"><small class="sub">Required only when the programme has a price.</small></div>
+      <div class="field gb-academy-span"><label for="gbAcPassword">Private programme password (optional)</label><input id="gbAcPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="${hasPassword?'Leave blank to keep the current password':'Create a password, 8–128 characters'}"><small class="sub">${hasPassword?'A password is already set. Leave this blank to keep it, or tick the option below to remove it.':'A password is optional. Private programmes without one can still be opened through their shared link.'}</small></div>
+      ${hasPassword?'<div class="field gb-academy-span"><label class="gb56-check-label"><input id="gbAcClearPassword" type="checkbox"> Remove the existing programme password</label></div>':''}
       ${field('Display duration label','gbAcDurationLabel',i.duration_label||'')}${field('Programme image URL (HTTPS)','gbAcCover',i.image_url||'')}
       <div class="field gb-academy-span"><label>Short description</label><textarea id="gbAcDescription" rows="3" maxlength="2500">${esc(i.description||'')}</textarea></div>
       <div class="field gb-academy-span"><label>Programme details</label><textarea id="gbAcDetails" rows="5" maxlength="12000">${esc(i.details||'')}</textarea></div>
       ${field('Contact button label','gbAcCtaLabel',i.cta_label||'Enrolment information')}${field('Contact / enrolment link (optional)','gbAcCtaUrl',i.cta_url||'')}
       <div class="field"><label>Publication status</label><select id="gbAcStatus"><option value="draft" ${i.status==='draft'?'selected':''}>Draft</option><option value="published" ${i.status==='published'?'selected':''}>Published</option><option value="archived" ${i.status==='archived'?'selected':''}>Archived</option></select></div>
-      <p class="gb-academy-modal-help">After a paid subscription/payment record exists, price and duration changes are restricted to protect current student access.</p>`;
+      <p class="gb-academy-modal-help">Public programmes appear in the Academy catalogue. Private programmes are hidden there and use their shareable programme link. Price is optional and does not determine whether a programme is private. Any paid price requires a subscription duration.</p>`;
   }else if(m.type==='programme-resources'){
     const links=(d.programmeResources||[]).filter(r=>String(r.programme_id)===String(programme?.id)),subjectId=String(i.subjectCourseId||''),moduleId=String(i.moduleId||'');
     const selected=(type,id)=>links.some(r=>String(r.subject_course_id||'')===subjectId&&String(r.module_id||'')===moduleId&&r.resource_type===type&&String(r.resource_id)===String(id));
@@ -1019,7 +1025,9 @@ async function academySaveModal(){
       const id=m.id||((name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,65)||'programme')+'-'+Math.random().toString(36).slice(2,8));
       const accessMode=$('#gbAcAccessMode')?.value||'public';
       action='admin-academy-programme-save';
-      body={id,name,description:$('#gbAcDescription')?.value||'',details:$('#gbAcDetails')?.value||'',imageUrl:$('#gbAcCover')?.value||'',status:$('#gbAcStatus')?.value||'draft',accessMode,priceNgn:accessMode==='private'?Number($('#gbAcPrice')?.value||0):0,subscriptionDays:accessMode==='private'?Number($('#gbAcDays')?.value||0):0,durationLabel:$('#gbAcDurationLabel')?.value||'',ctaLabel:$('#gbAcCtaLabel')?.value||'',ctaUrl:$('#gbAcCtaUrl')?.value||'',outline:Array.isArray(i.outline)?i.outline:[]};
+      const accessPassword=$('#gbAcPassword')?.value||'';
+      const clearPassword=Boolean($('#gbAcClearPassword')?.checked);
+      body={id,name,description:$('#gbAcDescription')?.value||'',details:$('#gbAcDetails')?.value||'',imageUrl:$('#gbAcCover')?.value||'',status:$('#gbAcStatus')?.value||'draft',accessMode,priceNgn:Number($('#gbAcPrice')?.value||0),subscriptionDays:Number($('#gbAcDays')?.value||0),accessPasswordAction:clearPassword?'clear':accessPassword?'set':'keep',accessPassword,durationLabel:$('#gbAcDurationLabel')?.value||'',ctaLabel:$('#gbAcCtaLabel')?.value||'',ctaUrl:$('#gbAcCtaUrl')?.value||'',outline:Array.isArray(i.outline)?i.outline:[]};
     }
     if(m.type==='programme-resources'){
       const programme=academySelectedProgramme();if(!programme)throw new Error('Choose an Academy programme first.');
@@ -1031,7 +1039,7 @@ async function academySaveModal(){
     }
     if(m.type==='programme-enrolment'){
       const programme=academySelectedProgramme();
-      if(!programme||programme.access_mode!=='private'||!programme.plan_id)throw new Error('This programme does not have an active private subscription plan.');
+      if(!programme||!programme.plan_id||Number(programme.price_kobo||0)<=0)throw new Error('This programme does not have a paid subscription plan.');
       const studentCode=$('#gbAcStudentCode')?.value?.trim()||'';
       if(!studentCode)throw new Error('Enter the student’s Gifted Brainz code.');
       const paymentMethod=$('#gbAcPaymentMethod')?.value||'bank_transfer';

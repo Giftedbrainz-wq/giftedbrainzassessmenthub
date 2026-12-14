@@ -42,7 +42,7 @@ assert.ok(premiumCss.includes('content:"✨"'));
 assert.doesNotMatch(examCss, /⬇️|⬆️/u, 'Assessment passage controls must not use arrow emoji.');
 assert.ok(dailyPremiumCss.includes('content:"✨"'));
 assert.ok(portalCss.includes("content:'✅'"));
-assert.match(html, /global-feedback-v63\.js\?v=65\.9\.2/);
+assert.match(html, /global-feedback-v63\.js\?v=65\.9\.10/);
 assert.match(html, /auth-gateway-v59\.js\?v=65\.9\.5/);
 assert.match(html, /brand-and-feedback-v62\.css\?v=65\.8\.10/);
 assert.ok(html.includes('app.js?v=65.9.10'));

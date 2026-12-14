@@ -18,6 +18,7 @@
     studentProgrammeAccessLoading:false,
     studentProgrammeAccessError:'',
     studentProgrammePasswordSubmitting:false,
+    studentProgrammeAccessGrant:state.studentProgrammeAccessGrant||null,
     studentResultsRows:state.studentResultsRows||[],
     studentResultsPage:Number(state.studentResultsPage)||0,
     studentResultsHasMore:Boolean(state.studentResultsHasMore),
@@ -41,7 +42,6 @@
         '<a class="gb61-sidebar-brand" href="'+location.pathname+'"><img src="assets/icon.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>STUDENT WORKSPACE</small></span></a>'+
         '<div class="gb61-sidebar-profile"><div class="gb61-avatar">G</div><div><strong>Guest learner</strong><small>Programme preview</small></div><span class="gb61-profile-dot" aria-hidden="true"></span></div>'+
         '<nav class="gb61-sidebar-nav" aria-label="Programme navigation"><div class="gb61-nav-group"><span class="gb61-nav-label">LEARNING</span><button type="button" class="gb61-nav-item active" aria-current="page"><span class="gb61-nav-icon" aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('book-open',16):'')+'</span><span>Programme details</span><i aria-hidden="true"></i></button></div></nav>'+
-        '<div class="gb61-sidebar-bottom"><button type="button" class="gb-btn gb-btn-gold" onclick="openAcademyProgrammeSignIn(&quot;'+escAttr(state.studentProgrammeId||'')+'&quot;)">Continue with Google</button></div>'+
       '</aside>';
     }
     var student=state.studentAccountData&&state.studentAccountData.student||state.studentAccount||{};
@@ -109,6 +109,7 @@
     state.studentAcademyLoading=false;
     state.studentAcademyError='';
     state.studentProgrammeId='';
+    state.studentProgrammeAccessGrant=null;
     state.studentSubjectCourseId='';
     state.studentTopicId='';
     state.studentResourceType='';
@@ -467,20 +468,35 @@
     render();
     try{
       await api('student-programme-access',{method:'POST',body:{programmeId:programmeId,password:password},feedback:'none'});
-      state.studentProgrammeAccessLoading=false;
-      state.studentProgrammePasswordSubmitting=false;
-      state.studentProgrammeAccessError='';
-      state.studentProgrammeId=programmeId;
-      await loadStudentAcademyData(true);
-      state.studentPortalPage='programme';
-      render();
-      toast('Programme access confirmed.');
     }catch(error){
       state.studentProgrammeAccessLoading=false;
       state.studentProgrammePasswordSubmitting=false;
       state.studentProgrammeAccessError=error.message||'Programme access could not be confirmed.';
       render();
+      return;
     }
+
+    // The server has verified the password and saved the access grant.
+    // Keep that success separate from the optional Academy data refresh.
+    var signedInStudentId=String((state.studentAccountData&&state.studentAccountData.student&&state.studentAccountData.student.id)||(state.studentAccount&&state.studentAccount.id)||'');
+    state.studentProgrammeAccessGrant={programmeId:programmeId,studentId:signedInStudentId};
+    state.studentProgrammeAccessLoading=false;
+    state.studentProgrammePasswordSubmitting=false;
+    state.studentProgrammeAccessError='';
+    state.studentProgrammeId=programmeId;
+    state.studentPortalPage='programme';
+    render();
+
+    try{
+      await loadStudentAcademyData(true);
+    }catch(refreshError){
+      state.studentAcademyLoading=false;
+      state.studentAcademyData=null;
+      state.studentAcademyError=refreshError.message||'Your programme access is confirmed, but its learning content could not be refreshed.';
+    }
+    state.studentPortalPage='programme';
+    render();
+    toast('Programme access confirmed.');
   }
   async function studentAccountOpenProgramme(programmeId){
     programmeId=String(programmeId||'').trim();
@@ -558,13 +574,16 @@
     studentAccountNavigate('my-academy');
   }
   function studentAccountProgrammePage(){
-    if(state.studentAcademyLoading&&!state.studentAcademyData){
-      return portalShell('<section class="gb-academy-learning-page"><div class="gb-page-loading"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div></section>');
+    var programmeId=String(state.studentProgrammeId||'');
+    var currentStudentId=String((state.studentAccountData&&state.studentAccountData.student&&state.studentAccountData.student.id)||(state.studentAccount&&state.studentAccount.id)||'');
+    var grant=state.studentProgrammeAccessGrant||null;
+    var localAccessConfirmed=Boolean(grant&&String(grant.programmeId||'')===programmeId&&String(grant.studentId||'')===currentStudentId&&currentStudentId);
+    if(state.studentAcademyLoading&&(!state.studentAcademyData||localAccessConfirmed)){
+      return portalShell('<section class="gb-academy-learning-page"><div class="gb-page-loading"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading programme content...</span></div></section>');
     }
-    if(state.studentAcademyError&&!state.studentAcademyData){
+    if(state.studentAcademyError&&!state.studentAcademyData&&!localAccessConfirmed){
       return portalShell('<section class="gb-academy-learning-page">'+dataWarning('Programme information could not be loaded.',state.studentAcademyError,'loadStudentAcademyData(true)')+'</section>');
     }
-    var programmeId=String(state.studentProgrammeId||'');
     var enrolledProgramme=studentAcademyProgrammeById(programmeId);
     var programme=enrolledProgramme||studentAcademyProgrammeCatalogueById(programmeId);
     if(!programme){
@@ -598,7 +617,7 @@
         (previewOutline.length?'<section class="gb-academy-programme-preview-details"><span class="gb-portal-kicker">PROGRAMME OUTLINE</span><ul>'+previewOutline.map(function(item){return '<li>'+esc(item)+'</li>';}).join('')+'</ul></section>':'')+
         subjectPreview+'</section>');
     }
-    var accessGranted=Boolean(enrolledProgramme);
+    var accessGranted=Boolean(enrolledProgramme||localAccessConfirmed);
     if(privateProgramme&&!accessGranted){
       if(state.studentProgrammeAccessLoading){
         return portalShell('<section class="gb-academy-learning-page">'+academyStudentBack('My Academy','studentAccountBackToAcademy()')+'<div class="gb-page-loading"><span class="gb63-small-loading"></span><span>Checking programme access...</span></div></section>');
@@ -640,10 +659,14 @@
     var paymentPanel=paymentRequired
       ?'<div class="gb-academy-learning-empty gb-academy-payment-required"><strong>Payment is required to unlock this programme</strong><p>This programme costs '+priceText+(Number(programme.subscription_days||0)>0?' for '+Number(programme.subscription_days)+' days':'')+'. Private access and payment are separate; your programme access has been recognised.</p><button type="button" class="gb-btn gb-btn-gold" onclick="studentOpenProgrammePaymentOptions(&quot;'+escAttr(programme.id)+'&quot;)">View payment options</button></div>'
       :'';
+    var refreshWarning=localAccessConfirmed&&state.studentAcademyError&&!state.studentAcademyData
+      ?dataWarning('Programme access confirmed.','Your password was accepted, but the learning content could not be refreshed: '+state.studentAcademyError,'loadStudentAcademyData(true)')
+      :'';
     return portalShell('<section class="gb-academy-learning-page">'+
       academyStudentBack('My Academy','studentAccountBackToAcademy()')+
       '<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">PROGRAMME DETAILS</span><h1>'+esc(programme.name)+'</h1><p>'+esc(programme.description||'Explore the subjects and guided learning resources in this programme.')+'</p>'+accessNote+'</header>'+
       ((programme.image_url||programme.details)?'<article class="gb-academy-programme-overview">'+(programme.image_url?'<div class="gb-academy-programme-overview-image"><img src="'+escAttr(programme.image_url)+'" alt="'+escAttr(programme.name)+'"></div>':'')+(programme.details?'<div class="gb-academy-programme-overview-copy"><span class="gb-portal-kicker">PROGRAMME OVERVIEW</span><p>'+esc(programme.details)+'</p></div>':'')+'</article>':'')+
+      (refreshWarning?refreshWarning:'')+
       (paymentPanel?paymentPanel:'')+
       '<section class="gb-academy-learning-section"><div class="gb-academy-learning-section-head"><div><span class="gb-portal-kicker">LEARNING CONTENT</span><h2>Available subjects</h2></div><small>'+subjects.length+' subject(s)</small></div>'+
       (cards?'<div class="gb-academy-learning-list">'+cards+'</div>':(paymentRequired?'':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('book-open',24)+'<strong>No subjects have been published yet</strong><p>The administrator will add subjects to this programme.</p></div>'))+

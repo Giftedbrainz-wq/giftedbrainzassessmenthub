@@ -34,5 +34,16 @@ assert.match(css, /font-variant-emoji:emoji/);
 assert.match(html, /global-feedback-v63\.js\?v=65\.8\.10/);
 assert.match(html, /auth-gateway-v59\.js\?v=65\.8\.10/);
 assert.match(html, /brand-and-feedback-v62\.css\?v=65\.8\.10/);
-assert.equal(pkg.version, '65.8.10');
+assert.match(html, /app\\.js\\?v=65\\.8\\.11/);
+assert.match(html, /student-workspace-v59\\.js\\?v=65\\.8\\.11/);
+assert.match(html, /public-home-v60\\.js\\?v=65\\.8\\.11/);
+assert.equal(pkg.version, '65.8.11');
+const stripEmojiVariation = (source) => source.replace(/[\\u2600-\\u27BF]\\uFE0F/gu, '');
+for (const [label, source] of [['admin app',app],['student workspace',student],['student auth',auth],['public home',publicHome]]) {
+  assert.doesNotMatch(stripEmojiVariation(source), /[▦▤▧⊞◷⌂◎✦✧▥▣◫♙◇▨★☆✎✗↧↻⧉↩→←↦↲›ⓘ＋○◉]/u,
+    label+' must not contain legacy monochrome icon glyphs.');
+}
+assert.match(app, /gb62Icon/);
+assert.match(app, /esc\\(c\\.icon_emoji\\|\\|'📘'\\)/, 'Administered Academy subject emoji should be retained in the student subject card.');
+
 console.log('PASS: global administrator, student, Academy and public-portal icons use native platform emoji.');

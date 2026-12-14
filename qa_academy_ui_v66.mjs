@@ -45,14 +45,16 @@ for (const selector of ['.gb-academy-programme-action-groups','.gb-academy-learn
 }
 assert.ok(styles.includes('--gb-brand-gold:#d5aa45'));
 assert.ok(styles.includes('@media(max-width:680px)'));
-assert.ok(feedback.includes("video:'<rect"));
-assert.ok(feedback.includes("'file-text':'<path"));
+assert.ok(feedback.includes("video:'🎥'"));
+assert.ok(feedback.includes("'file-text':'📄'"));
 assert.ok(feedback.includes('<span>Loading...</span>'));
+assert.ok(feedback.includes('gb62-emoji-icon'), 'Shared icon helper must output native emoji spans.');
+assert.ok(!feedback.includes('var iconPaths={'), 'The monochrome SVG icon map must be removed.');
 assert.ok(styles.includes('.gb63-compact-indicator.is-visible'));
 assert.ok(styles.includes('inset:auto auto auto 50%'));
 assert.ok(html.includes('academy-refinement-v66.css?v=65.8.9'));
-assert.ok(html.includes('student-workspace-v59.js?v=65.8.9'));
-assert.ok(html.includes('app.js?v=65.8.9'));
+assert.ok(html.includes('student-workspace-v59.js?v=65.8.11'));
+assert.ok(html.includes('app.js?v=65.8.11'));
 
 
 assert.ok(topicMigration.includes('ADD COLUMN IF NOT EXISTS module_id uuid'));
@@ -101,17 +103,17 @@ assert.match(topicPage, /studentAccountOpenPool/);
 assert.doesNotMatch(topicPage, /LEARNING RESOURCES|itemCount/,
   'Topic page should show its resource list without an extra heading/count panel.');
 
-assert.ok(app.includes("window.gb62Icon(icon,17)"), 'Administrator topic resources must use outlined SVG icons.');
-assert.ok(app.includes("window.gb62Icon('file-text',18)"), 'Assignments must use the shared outlined icon family.');
-assert.ok(app.includes("window.gb62Icon('user',18)"), 'Student rows must use the shared outlined icon family.');
-assert.ok(app.includes("window.gb62Icon('clipboard',18)"), 'Submission rows must use the shared outlined icon family.');
+assert.ok(app.includes("window.gb62Icon(icon,17)"), 'Administrator topic resources must use native emoji icons.');
+assert.ok(app.includes("window.gb62Icon('file-text',18)"), 'Assignments must use the shared native emoji icon family.');
+assert.ok(app.includes("window.gb62Icon('user',18)"), 'Student rows must use the shared native emoji icon family.');
+assert.ok(app.includes("window.gb62Icon('clipboard',18)"), 'Submission rows must use the shared native emoji icon family.');
 assert.ok(app.includes('gb-portal-home-error'));
 assert.ok(!app.includes('gb63-loader-screen'), 'The homepage error fallback must not use the old oversized loader.');
 assert.ok(!workspace.includes('gb63-loader-screen'), 'The student workspace must not use the old oversized loader.');
 assert.ok(styles.includes('.gb-portal-nav button.active'));
 assert.ok(styles.includes('.app-shell .nav button.active'), 'Administrator sidebar active state must use Gifted Brainz gold.');
 assert.ok(styles.includes('.gb57-tabs button.active'), 'Reporting tabs must use Gifted Brainz gold.');
-assert.ok(styles.includes('.gb63-admin-tab-icon'), 'Outlined administrator tab icons must use the gold accent.');
+assert.ok(styles.includes('.gb63-admin-tab-icon'), 'Administrator tab emoji icons must retain the gold-accent container.');
 assert.ok(styles.includes('.btn.btn-primary'));
 assert.ok(styles.includes('.gb-academy-topic-complete'));
 assert.ok(styles.includes('font:600 16px/1.4'));

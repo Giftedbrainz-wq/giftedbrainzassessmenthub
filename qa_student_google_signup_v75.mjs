@@ -36,7 +36,7 @@ assert.ok(googleFlow.includes('createStudentSession(context, student, now)'));
 assert.ok(googleFlow.includes('return json({ ...session, accountCreated })'));
 assert.doesNotMatch(api, /if \(action === 'student-register'|if \(action === 'student-login'|student-password-reset-request|student-password-reset-confirm/);
 
-assert.match(docs, /one authentication option: **Continue with Google**/);
+assert.ok(docs.includes('one authentication option: **Continue with Google**'));
 assert.match(docs, /automatically creates an active student record/);
 assert.match(docs, /no separate Create Account tab/);
 assert.ok(html.includes('auth-gateway-v59.js?v=65.9.5&google-only=1'));

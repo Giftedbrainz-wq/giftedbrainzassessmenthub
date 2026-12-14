@@ -293,7 +293,7 @@
   .gb-academy-programme-action-buttons .danger{margin-left:0}
 }
 
-/* Focused student Academy hierarchy: programme → subject → topic → resource. */
+/* Focused student Academy hierarchy: programme, subject, topic and resource. */
 .gb-academy-learning-page{
   width:100%;
   max-width:1080px;

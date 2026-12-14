@@ -27,11 +27,15 @@ for (const [label, handler] of [['Question Bank read', bankRead], ['Question Ban
 assert.match(workspace, /function academyOutlineIcon\(name,size\)/);
 assert.match(workspace, /var emojiByName=\{/,
   'Academy interface icons must be native emoji characters rather than SVG substitutes.');
-for (const emoji of ['⬅️','➡️','🔒','🛡️','🌍','📖','📄','✅','📋','🔗','🧩','🎥','📎','📅']) {
+for (const emoji of ['🔒','🛡️','🌍','📖','📄','✅','📋','🔗','🧩','🎥','📎','📅']) {
   assert.ok(workspace.includes(emoji), 'Missing native Academy emoji ' + emoji);
 }
 assert.match(workspace, /esc\(course\.icon_emoji\|\|'📘'\)/,
   'The administrator-selected subject emoji must appear on the student programme subject card.');
+assert.match(workspace, /if\(name==='arrow-right'\)return '<svg class="gb-academy-inline-arrow"/, 'Student subject navigation must use a simple SVG indicator, not an arrow emoji.');
+assert.match(workspace, /esc\(course\.description\|\|'Explore this subject and its learning topics\.'\)/, 'Student subject rows must show their description.');
+assert.match(workspace, /topicCount\+' topics · '\+resourceCount\+' resources'/, 'Student subject rows must show topic and resource counts.');
+assert.ok(read('./academy-refinement-v66.css').includes('grid-template-columns:minmax(0,1fr)'), 'Student Academy subjects must use a full-width single-column list.');
 assert.match(workspace, /String\(row\.module_id\|\|''\)===String\(topic\.id\)/,
   'Topic resources must stay within their exact topic.');
 assert.match(workspace, /filter\(function\(row\)\{return !row\.module_id;\}\)/,
@@ -42,5 +46,5 @@ assert.doesNotMatch(app, /saved as Unicode text/);
 assert.match(html, /academy-refinement-v66\.css\?v=65\.8\.9/);
 assert.match(html, /app\.js\?v=65\.9\.1/);
 assert.match(html, /student-workspace-v59\.js\?v=65\.8\.11/);
-assert.equal(pkg.version, '65.9.1');
+assert.equal(pkg.version, '65.9.2');
 console.log('Academy topic-specific Question Bank and native emoji regression checks passed.');

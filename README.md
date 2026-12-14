@@ -113,3 +113,11 @@ Page-level loading is reserved for true entry and critical transitions, includin
 Run `npm run check` to execute syntax checks and the full local regression suite, including authentication, error handling, API smoke tests, Academy navigation, Academy subject-access enforcement and the English-import UX tests. GitHub Actions runs the same suite for pushes and pull requests targeting `main`.
 
 A live EdgeOne browser test is still required to confirm the published version.
+
+
+## 65.9.2 — Academy access and interface cleanup
+
+- Programme visibility is independent of payment: private programmes may be free or paid, and public programmes may also carry an optional price.
+- Private programmes may be protected by an optional password; password hashes remain server-side.
+- Student programme subject rows use a full-width list and show each subject description plus its topic and resource counts, with a simple SVG navigation indicator.
+- Directional arrow characters have been removed from application labels and navigation copy; Previous and Next actions remain clearly labelled.

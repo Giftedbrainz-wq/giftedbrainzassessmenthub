@@ -170,7 +170,7 @@ assert.match(api, /async function programmeResourceGate/);
 assert.match(api, /'question_pool','question_bank'/);
 assert.match(api, /publishedPublicQuizzes/);
 assert.match(api, /generalPublicQuizIds/);
-assert.match(api, /Your programme subscription is not active/);
+assert.match(api, /Your private programme subscription is not active/);
 assert.match(api, /STUDENT_IDLE_SESSION_MS = 14 \* 24 \* 60 \* 60 \* 1000/);
 const learnerOnlyStart = api.indexOf('const learnerOnlyActions = new Set([');
 const learnerOnlyEnd = api.indexOf(']);', learnerOnlyStart);

@@ -52,7 +52,7 @@ assert.ok(app.includes('aria-label="Open navigation menu"'));
 assert.ok(app.includes('onclick="portalMenuToggle()"'));
 assert.ok(app.includes('class="gb-portal-nav"'));
 assert.ok(app.includes('class="gb-portal-actions"'));
-assert.match(html, /portal-v52\\.css\\?v=65\\.9\\.6/);
+assert.ok(html.includes('portal-v52.css?v=65.9.6'));
 
 assert.match(html, /app\.js\?v=65\.9\.6/,
   'The repaired app must use a new cache key.');

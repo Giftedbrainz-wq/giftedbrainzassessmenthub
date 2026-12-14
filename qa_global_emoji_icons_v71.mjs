@@ -54,7 +54,7 @@ assert.ok(html.includes('premium-interface.css?v=65.8.11'));
 assert.ok(html.includes('exam-workspace-v51.css?v=65.9.2'));
 assert.ok(html.includes('academy-refinement-v66.css?v=65.9.2'));
 assert.ok(html.includes('daily-premium-v51.12.css?v=65.8.11'));
-assert.ok(html.includes('portal-v52.css?v=65.8.11'));
+assert.ok(html.includes('portal-v52.css?v=65.9.6'));
 assert.equal(pkg.version, '65.9.6');
 const arrowEmojiPattern = /[←↑→↓↔↕↖↗↘↙↩↪↫↬↭↮↯↰↱↲↳↴↵↶↷↸↹↺↻↼↽↾↿⇀⇁⇂⇃⇄⇅⇆⇇⇈⇉⇊⇋⇌⇍⇎⇏⇐⇑⇒⇓⇔⇕⇖⇗⇘⇙⇚⇛⇜⇝⇞⇟⇠⇡⇢⇣⇤⇥⇦⇧⇨⇩⇪⇫⇬⇭⇮⇯⇰⇱⇲⇳⇴⇵⇶⇷⇸⇹⇺⇻⇼⇽⇾⇿➔➜➝➞➟➠➡➢➣➤➥➦➧➨➩➪➫➬➭➮➯➱➲➳➴➵➶➷➸➹➺➻➼➽➾⟵⟶⟷⟸⟹⟺⤀⤁⤂⤃⤄⤅⤆⤇⤈⤉⤊⤋⤌⤍⤎⤏⤐⤑⤒⤓⤔⤕⤖⤗⤘⤙⤚⤛⤜⤝⤞⤟⤠⤡⤢⤣⤤⤥⤦⤧⤨⤩⤪⤫⤬⤭⤮⤯⤰⤱⤲⤳⬅⬆⬇⬈⬉⬊⬋⬌⬍⬎⬏⬐⬑⭅⭆⭇⭈⭉⭊⭋⭌⭍⭎⭏⭢⭠⭡⭣⭤⭥⭦⭧⭨⭩⭪⭫⭬⭭⭮⭯⭰⭱⭲⭳⯅⯆⯇⯈]/u;
 for (const [label, source] of [['admin app',app],['student workspace',student],['student auth',auth],['public home',publicHome],['Daily Challenge',daily],['channel prompt',channel],['assessment styles',examCss],['Academy styles',academyCss]]) {

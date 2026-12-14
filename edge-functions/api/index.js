@@ -2260,17 +2260,20 @@ async function handler(context) {
     if (action === 'student-learning-catalogue' && request.method === 'GET') {
       const student=await studentSessionForRequest(context,request);
       if(!student)return bad('Sign in to your Gifted Brainz account before accessing this resource.',401);
-      const [libraries,pools,poolLinks,libraryItems,programmeRows,entitledProgrammeIds,subjectAccess] = await Promise.all([
+      const [libraries,pools,poolLinks,libraryItems,programmeRows,entitledProgrammeIds,privateProgrammeAccessIds,subjectAccess] = await Promise.all([
         sbAll(context,'cbt_libraries','select=id,slug,name,description,access_mode&order=name.asc',200,10000),
         sbAll(context,'question_pools','select=id,slug,name,description,access_mode&order=name.asc',200,10000),
         sbAll(context,'gb_academy_programme_resources','select=programme_id,resource_id,subject_course_id&resource_type=eq.question_pool',800,50000),
         sbAll(context,'cbt_library_items','select=library_id,quiz_id&order=position.asc,created_at.asc',500,50000),
-        sbAll(context,'gb_academy_programmes','select=id,status,access_mode',100,10000),
+        sbAll(context,'gb_academy_programmes','select=id,status,access_mode,price_kobo',100,10000),
         studentEntitledResourceIds(context,student.id,'programme'),
+        studentProgrammeAccessIds(context,student.id),
         studentAcademySubjectAccess(context,student.id)
       ]);
       const activeProgrammeIdSet=new Set((entitledProgrammeIds||[]).map(String));
+      const privateProgrammeAccessSet=new Set((privateProgrammeAccessIds||[]).map(String));
       const programmeRowsById=new Map((programmeRows||[]).map(programme=>[String(programme.id),programme]));
+      (programmeRows||[]).map(programme=>[String(programme.id),programme]));
       const poolLinksById=new Map();
       for(const link of poolLinks||[]){
         const id=String(link.resource_id);
@@ -2278,7 +2281,7 @@ async function handler(context) {
         poolLinksById.get(id).push(link);
       }      const visiblePools=(pools||[]).filter(pool=>{
         const linked=poolLinksById.get(String(pool.id))||[];
-        return !linked.length||programmeAndSubjectResourceAccessAllowed(linked,programmeRows,activeProgrammeIdSet,subjectAccess);
+        return !linked.length||programmeAndSubjectResourceAccessAllowed(linked,programmeRows,activeProgrammeIdSet,subjectAccess,privateProgrammeAccessSet);
       });
       const poolIds=visiblePools.map(pool=>String(pool.id));
       const poolTopics=poolIds.length
@@ -2320,7 +2323,7 @@ async function handler(context) {
       const visibleLibraryQuizIds=new Set(libraryQuizIds.filter(id=>{
         if(!publishedLibraryQuizIds.has(id))return false;
         const linked=linksByQuiz.get(id)||[];
-        return !linked.length||programmeAndSubjectResourceAccessAllowed(linked,programmeRows,activeProgrammeIdSet,subjectAccess);
+        return !linked.length||programmeAndSubjectResourceAccessAllowed(linked,programmeRows,activeProgrammeIdSet,subjectAccess,privateProgrammeAccessSet);
       }));
       const libraryCounts=new Map();
       for(const item of libraryItems||[]){
@@ -2487,7 +2490,7 @@ async function handler(context) {
     if (action === 'portal-public' && request.method === 'GET') {
       const [settings, academyProgrammes] = await Promise.all([
         sb(context, 'app_settings', { query: 'select=key,value&key=eq.portal_config&limit=1' }),
-        sbAll(context, 'gb_academy_programmes', 'select=id,name,description,details,image_url,status,access_mode,price_kobo,currency,subscription_days,duration_label,cta_label,cta_url,outline,plan_id&status=eq.published&order=created_at.asc', 100, 10000)
+        sbAll(context, 'gb_academy_programmes', 'select=id,name,description,details,image_url,status,access_mode,price_kobo,currency,subscription_days,duration_label,cta_label,cta_url,outline,plan_id,access_password_enabled&status=eq.published&order=created_at.asc', 100, 10000)
       ]);
       const allConfig = normalizePortalConfig(settings?.[0]?.value);
       const programmeMap = new Map((academyProgrammes||[]).map(p => [String(p.id), p]));
@@ -2626,7 +2629,7 @@ async function handler(context) {
     // Public Academy course catalogue. Full lesson content is available only to enrolled students.
     if (action === 'academy-public' && request.method === 'GET') {
       const [programmes, courses] = await Promise.all([
-        sbAll(context, 'gb_academy_programmes', 'select=id,name,description,details,image_url,status,access_mode,price_kobo,currency,subscription_days,duration_label,cta_label,cta_url,outline,plan_id&status=eq.published&order=created_at.asc', 100, 10000),
+        sbAll(context, 'gb_academy_programmes', 'select=id,name,description,details,image_url,status,access_mode,price_kobo,currency,subscription_days,duration_label,cta_label,cta_url,outline,plan_id,access_password_enabled&status=eq.published&order=created_at.asc', 100, 10000),
         sbAll(context, 'gb_academy_courses', 'select=id,portal_programme_id,title,description,duration,cover_image_url,icon_emoji,enrollment_mode,status,created_at&status=eq.published&order=created_at.desc', 100, 5000)
       ]);
       const programmeMap = new Map((programmes||[]).map(p=>[String(p.id),p]));
@@ -3457,7 +3460,7 @@ async function handler(context) {
           sbAll(context, 'gb_student_groups', 'select=id,name,description,status&order=name.asc', 100, 10000),
           sbAll(context, 'gb_student_group_members', 'select=group_id,student_id', 500, 50000),
           sbAll(context, 'quizzes', 'select=id,title,slug,status,access_mode&order=created_at.desc', 250, 25000),
-          sbAll(context, 'gb_academy_programmes', 'select=*&order=created_at.asc', 100, 10000),
+          sbAll(context, 'gb_academy_programmes', 'select=id,name,description,details,image_url,status,access_mode,price_kobo,currency,subscription_days,duration_label,cta_label,cta_url,outline,plan_id,access_password_enabled,created_at,updated_at&order=created_at.asc', 100, 10000),
           sbAll(context, 'gb_academy_programme_resources', 'select=*&order=created_at.asc', 800, 40000),
           sbAll(context, 'question_pools', 'select=id,slug,name,description,access_mode&order=name.asc', 200, 10000),
           sbAll(context, 'gb_subscriptions', 'select=id,student_id,plan_id,plan_name,amount_kobo,currency,status,starts_at,ends_at,created_at,updated_at&order=created_at.desc', 200, 30000),
@@ -4147,16 +4150,18 @@ async function handler(context) {
       }
       const assigned = [...(own || []), ...groupAssignmentChunks];
       const assignedQuizIds = [...new Set(assigned.map(a => String(a.quiz_id)))];
-      const [loginRules, paidQuizIds, publishedPublicQuizzes, programmeIds, programmeRows, programmeQuizResources] = await Promise.all([
+      const [loginRules, paidQuizIds, publishedPublicQuizzes, programmeIds, privateProgrammeAccessIds, programmeRows, programmeQuizResources] = await Promise.all([
         sbAll(context, 'gb_assessment_access', 'select=quiz_id,access_mode,starts_at,ends_at,max_attempts&access_mode=eq.login_required', 200, 10000),
         studentEntitledResourceIds(context, student.id, 'assessment'),
         sbAll(context, 'quizzes', 'select=id,slug,title,description,duration,pass_mark,status,access_mode&status=eq.published&access_mode=eq.public&order=created_at.desc', 250, 50000),
         studentEntitledResourceIds(context, student.id, 'programme'),
-        sbAll(context,'gb_academy_programmes','select=id,status,access_mode&status=eq.published',100,10000),
+        studentProgrammeAccessIds(context, student.id),
+        sbAll(context,'gb_academy_programmes','select=id,status,access_mode,price_kobo&status=eq.published',100,10000),
         sbAll(context,'gb_academy_programme_resources','select=programme_id,resource_id&resource_type=eq.assessment',800,50000)
       ]);
       const programmeAccess = new Map((programmeRows||[]).map(p=>[String(p.id),p]));
       const activeProgrammeIdSet = new Set((programmeIds||[]).map(String));
+      const privateProgrammeAccessSet = new Set((privateProgrammeAccessIds||[]).map(String));
       const programmesByQuiz = new Map();
       for (const link of programmeQuizResources||[]) {
         const quizId=String(link.resource_id), programmeId=String(link.programme_id);
@@ -4170,7 +4175,7 @@ async function handler(context) {
         const linkedRows = linkedProgrammeIds.map(id=>programmeAccess.get(String(id))).filter(Boolean);
         const hasPrivateLink = linkedRows.some(programme=>programme.access_mode==='private');
         if(hasPrivateLink)privateProgrammeQuizIds.add(quizId);
-        const allowed = programmeResourceAccessAllowed(linkedProgrammeIds,programmeRows,activeProgrammeIdSet);
+        const allowed = programmeResourceAccessAllowed(linkedProgrammeIds,programmeRows,activeProgrammeIdSet,privateProgrammeAccessSet);
         if(allowed)accessibleProgrammeQuizIds.add(quizId);
         else excludedPrivateProgrammeQuizIds.add(quizId);
       }
@@ -4656,12 +4661,14 @@ async function handler(context) {
       const filter=quizIds.map(enc).join(',');
       const quizzes=await sb(context,'quizzes',{query:'select=id,slug,title,description,duration,status,settings,result_slug,result_released&status=eq.published&id=in.('+filter+')&order=created_at.desc'});
       const currentStudent=await studentSessionForRequest(context,request);
-      const [programmeRows,entitledProgrammeIds]=await Promise.all([
-        sbAll(context,'gb_academy_programmes','select=id,status,access_mode&status=eq.published',100,10000),
-        currentStudent?studentEntitledResourceIds(context,currentStudent.id,'programme'):Promise.resolve([])
+      const [programmeRows,entitledProgrammeIds,privateProgrammeAccessIds]=await Promise.all([
+        sbAll(context,'gb_academy_programmes','select=id,status,access_mode,price_kobo&status=eq.published',100,10000),
+        currentStudent?studentEntitledResourceIds(context,currentStudent.id,'programme'):Promise.resolve([]),
+        currentStudent?studentProgrammeAccessIds(context,currentStudent.id):Promise.resolve([])
       ]);
       const programmeLinks=quizzes.length?await sbAll(context,'gb_academy_programme_resources','select=programme_id,resource_id&resource_type=eq.assessment&resource_id=in.('+quizzes.map(q=>enc(q.id)).join(',')+')',800,50000):[];
       const activeProgrammeIdSet=new Set((entitledProgrammeIds||[]).map(String));
+      const privateProgrammeAccessSet=new Set((privateProgrammeAccessIds||[]).map(String));
       const linksByQuiz=new Map();
       for(const link of programmeLinks||[]){
         const id=String(link.resource_id);
@@ -4670,7 +4677,7 @@ async function handler(context) {
       }
       const visibleQuizzes=quizzes.filter(q=>{
         const linked=linksByQuiz.get(String(q.id))||[];
-        return !linked.length||programmeResourceAccessAllowed(linked,programmeRows,activeProgrammeIdSet);
+        return !linked.length||programmeResourceAccessAllowed(linked,programmeRows,activeProgrammeIdSet,privateProgrammeAccessSet);
       });
       const byId=new Map(visibleQuizzes.map(q=>[String(q.id),q]));
       let engagement=new Map();
@@ -5816,7 +5823,7 @@ async function handler(context) {
     if (action === 'portal-config' && request.method === 'GET') {
       const [rows, academyProgrammes] = await Promise.all([
         sb(context, 'app_settings', { query: 'select=key,value&key=eq.portal_config&limit=1' }),
-        sbAll(context, 'gb_academy_programmes', 'select=id,name,description,details,image_url,status,access_mode,price_kobo,currency,subscription_days,duration_label,cta_label,cta_url,outline,plan_id&order=created_at.asc', 100, 10000)
+        sbAll(context, 'gb_academy_programmes', 'select=id,name,description,details,image_url,status,access_mode,price_kobo,currency,subscription_days,duration_label,cta_label,cta_url,outline,plan_id,access_password_enabled&order=created_at.asc', 100, 10000)
       ]);
       const config = normalizePortalConfig(rows?.[0]?.value);
       const stored = new Map((academyProgrammes||[]).map(p=>[String(p.id),p]));

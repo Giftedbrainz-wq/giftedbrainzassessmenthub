@@ -11,27 +11,15 @@ const state={adminRequested:new URLSearchParams(location.search).has('admin'),po
 pools:[],poolActivationCode:null,poolTopicQuestions:{},poolTopicQuestionsLoading:{},poolQuestionSelection:new Set(),
 studentPool:null,studentPoolStage:'topics',studentPoolSelectedTopics:new Set(),studentPoolMode:'study',studentPoolQuestions:[],studentPoolIndex:0,studentPoolAnswers:{},studentPoolFlags:new Set(),studentPoolFeedbackMap:{},studentPoolAttempt:null,studentPoolTimeLeft:0,studentPoolTimer:null,studentPoolResult:null,studentPoolSubmitting:false,studentPoolStarting:false,studentPoolPracticeCount:'',studentPoolPracticeDuration:'',biltzChallenges:[],biltzLoaded:false,biltzLoading:false,biltzFormVisible:false,biltzEditId:null,biltzParticipantsFor:null,biltzParticipants:[],biltzParticipantsLoading:false,biltzLeaderboard:null,biltzCountdownTimer:null,studentBiltz:null,studentBiltzParticipant:null,studentBiltzPage:false,studentBiltzSlug:'',studentBiltzMessage:'',studentBiltzRegistering:false};
 const GB_STUDENT_SUPPORT_MESSAGE='Something went wrong. Please contact the administrator for assistance.';
-const GB_STUDENT_EMAIL_SETUP_MESSAGE='Email verification is not available right now. You can still create an account with Google. To enable email-and-password registration, please ask the administrator to configure the verification email service.';
 let gbStudentPortalErrorValue='';
 Object.defineProperty(state,'studentPortalError',{
   enumerable:true,
   get(){return gbStudentPortalErrorValue;},
-  set(value){
-    const message=String(value||'');
-    gbStudentPortalErrorValue=!message?'':state.adminRequested?message:
-      message===GB_STUDENT_EMAIL_SETUP_MESSAGE?message:GB_STUDENT_SUPPORT_MESSAGE;
-  }
+  set(value){gbStudentPortalErrorValue=value?(state.adminRequested?String(value):GB_STUDENT_SUPPORT_MESSAGE):'';}
 });
-function gbStudentSafePublicErrorMessage(message){
-  const raw=String(message||'');
-  if(/^Email verification is (?:temporarily unavailable|not securely configured)|^We could not send (?:the )?verification email/i.test(raw)){
-    return GB_STUDENT_EMAIL_SETUP_MESSAGE;
-  }
-  return GB_STUDENT_SUPPORT_MESSAGE;
-}
 function gbStudentSafeError(error){
   if(state.adminRequested)return error;
-  const safe=new Error(gbStudentSafePublicErrorMessage(error?.message));
+  const safe=new Error(GB_STUDENT_SUPPORT_MESSAGE);
   if(error&&typeof error==='object'){
     safe.status=error.status||0;
     if(error.payload!==undefined)safe.payload=error.payload;
@@ -41,7 +29,7 @@ function gbStudentSafeError(error){
 }
 function gbStudentSafeToastText(value){
   const raw=String(value??'');
-  if(state.adminRequested||!raw||raw===GB_STUDENT_EMAIL_SETUP_MESSAGE)return raw;
+  if(state.adminRequested||!raw)return raw;
   const looksLikeError=/^(?:error\b|unable\b|could not\b|couldn't\b|cannot\b|invalid\b|incorrect\b|enter\b|select\b|choose\b|no\b|not\b|failed\b|failure\b|something went wrong\b|request failed\b|network\b|connection\b|a[n]?\b.*\b(?:required|must|cannot|could not|couldn't|failed|invalid|incorrect|unavailable|missing|expired|not found|already exists|not assigned|not available|too many|too large|not ready|not configured)\b|this .*(?:not|unavailable|expired|missing|invalid)\b|your .*(?:not|expired|failed|invalid|incorrect|unavailable|could not|couldn't|must|is required)\b|the .*(?:not|failed|unavailable|invalid|incorrect|could not|couldn't|must|is required|expired|missing|not found)\b)/i.test(raw.trim())||/\b(?:could not|couldn't|cannot|can't|failed|failure|invalid|incorrect|unavailable|expired|missing|not found|not available|not assigned|not configured|not ready|too many|too large|is required|are required|must be|has expired|already exists)\b/i.test(raw);
   return looksLikeError?GB_STUDENT_SUPPORT_MESSAGE:raw;
 }
@@ -1200,65 +1188,24 @@ async function studentAccountRegisterSubmit(){
   state.authBusy=true;state.studentPortalError='';state.studentPortalNotice='';renderStudentAccountPage();
   try{
     const result=await api('student-register',{method:'POST',body:{fullName,email,password}});
-    state.authBusy=false;
-    state.emailVerificationEmail=result.email||email;
-    state.studentPortalError='';
-    state.studentPortalNotice=result.message||'A six-digit verification code has been sent to your email address.';
-    state.studentPortalPage='login';
-    gb59AuthMode='verify';
-    renderStudentAccountPage();
-  }catch(error){
-    state.authBusy=false;
-    state.studentPortalError=error.message||'Account creation failed.';
-    state.studentPortalPage='login';
-    gb59AuthMode='signup';
-    renderStudentAccountPage();
-  }
-}
-async function studentAccountVerifyEmailCode(){
-  if(state.authBusy)return;
-  const email=String(state.emailVerificationEmail||'').trim().toLowerCase();
-  const code=$('#gbStudentVerificationCode')?.value?.trim()||'';
-  if(!email){state.studentPortalError='Start account creation again to request a verification code.';gb59AuthMode='signup';renderStudentAccountPage();return;}
-  if(!/^\d{6}$/.test(code)){state.studentPortalError='Enter the six-digit verification code sent to your email.';state.studentPortalNotice='';renderStudentAccountPage();return;}
-  state.authBusy=true;state.studentPortalError='';state.studentPortalNotice='';renderStudentAccountPage();
-  try{
-    const result=await api('student-verify-email-code',{method:'POST',body:{email,code}});
     studentAuth.token=result.token;
     storage.set('gb_student_token',studentAuth.token);
     state.studentAccount=result.student;
     state.studentAccountData=null;
-    state.emailVerificationEmail='';
     state.authBusy=false;
     state.studentPortalError='';
     state.studentPortalNotice='';
     gb59AuthMode='signin';
+    toast('Your Gifted Brainz account has been created.');
     if(gbHasPendingProtectedRoute()){location.reload();return;}
     state.studentPortalPage='loading';render();
     await loadStudentAccountDashboard();
   }catch(error){
     state.authBusy=false;
-    state.studentPortalError=error.message||'Email verification failed. Check the code and try again.';
+    state.studentPortalError=error.message||'Account creation failed. Please try again.';
     state.studentPortalPage='login';
-    gb59AuthMode='verify';
+    gb59AuthMode='signup';
     renderStudentAccountPage();
-  }
-}
-async function studentAccountResendEmailCode(){
-  if(state.authBusy)return;
-  const email=String(state.emailVerificationEmail||'').trim().toLowerCase();
-  if(!email){state.studentPortalError='Start account creation again to request a verification code.';gb59AuthMode='signup';renderStudentAccountPage();return;}
-  state.authBusy=true;state.studentPortalError='';state.studentPortalNotice='';renderStudentAccountPage();
-  try{
-    const result=await api('student-resend-email-code',{method:'POST',body:{email}});
-    state.authBusy=false;
-    state.studentPortalNotice=result.message||'A new verification code has been sent if your registration is still pending.';
-    state.studentPortalError='';
-    state.studentPortalPage='login';gb59AuthMode='verify';renderStudentAccountPage();
-  }catch(error){
-    state.authBusy=false;
-    state.studentPortalError=error.message||'A new verification code could not be sent.';
-    state.studentPortalPage='login';gb59AuthMode='verify';renderStudentAccountPage();
   }
 }
 async function studentAccountPasswordResetRequest(){

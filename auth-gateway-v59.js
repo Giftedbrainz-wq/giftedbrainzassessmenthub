@@ -4,7 +4,7 @@ var gb59GoogleScriptWaitAttempts=0;
 var gb59GoogleScriptRetryTimer=null;
 function gb59SetAuthMode(mode){
   if(state.authBusy)return;
-  var allowed=['signin','signup','verify','forgot','reset'];
+  var allowed=['signin','signup','forgot','reset'];
   gb59AuthMode=allowed.includes(mode)?mode:'signin';
   if(gb59AuthMode==='reset'&&!state.passwordResetToken&&!new URLSearchParams(location.search).get('reset'))gb59AuthMode='forgot';
   state.studentPortalError='';
@@ -21,18 +21,9 @@ function gb59LoginMarkup(){
       '<button type="button" role="tab" aria-selected="'+(mode==='signin'?'true':'false')+'" class="'+(mode==='signin'?'active':'')+'" onclick="gb59SetAuthMode(\'signin\')">Sign In</button>'+
       '<button type="button" role="tab" aria-selected="'+(mode==='signup'?'true':'false')+'" class="'+(mode==='signup'?'active':'')+'" onclick="gb59SetAuthMode(\'signup\')">Create Account</button></div>'
     : '';
-  var title=mode==='verify'?'Verify your email address':mode==='forgot'?'Forgot your password?':mode==='reset'?'Create a new password':'Student Login';
+  var title=mode==='forgot'?'Forgot your password?':mode==='reset'?'Create a new password':'Student Login';
   var form='';
-  if(mode==='verify'){
-    form='<div class="gb63-auth-pane">'+
-      '<p class="gb63-auth-intro">We sent a six-digit verification code to <strong>'+esc(state.emailVerificationEmail||'your email address')+'</strong>. Enter the code to activate your student account. The code expires after 10 minutes.</p>'+
-      '<label class="gb63-field-label" for="gbStudentVerificationCode">Six-digit verification code</label>'+
-      '<input class="gb63-auth-input gb63-verification-code" id="gbStudentVerificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" onkeydown="if(event.key===\'Enter\')studentAccountVerifyEmailCode()">'+
-      '<button type="button" class="gb63-auth-primary" onclick="studentAccountVerifyEmailCode()" '+(state.authBusy?'disabled':'')+'>'+(state.authBusy?'Verifying…':'Verify email address')+'</button>'+
-      '<button type="button" class="gb63-auth-text" onclick="studentAccountResendEmailCode()" '+(state.authBusy?'disabled':'')+'>Resend verification code</button>'+
-      '<button type="button" class="gb63-auth-text" onclick="gb59SetAuthMode(\'signup\')">Use a different email address</button>'+
-      '</div>';
-  }else if(mode==='signin'){
+  if(mode==='signin'){
     form='<div class="gb63-auth-pane">'+
       '<p class="gb63-auth-intro">Sign in with your Google account or registered email address.</p>'+
       '<div id="gbGoogleButton" class="gb59-google-button gb60-google-button"></div>'+
@@ -60,7 +51,7 @@ function gb59LoginMarkup(){
       '<label class="gb63-field-label" for="gbStudentConfirmPassword">Confirm password</label>'+
       '<input class="gb63-auth-input" id="gbStudentConfirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Enter your password again" onkeydown="if(event.key===\'Enter\')studentAccountRegisterSubmit()">'+
       '<button type="button" class="gb63-auth-primary" onclick="studentAccountRegisterSubmit()" '+(state.authBusy?'disabled':'')+'>'+(state.authBusy?'Creating account…':'Create account')+'</button>'+
-      '<p class="gb63-auth-footnote">We will send a six-digit verification code to your email address before activating your account.</p>'+
+      '<p class="gb63-auth-footnote">Your account is created immediately. You can sign in as soon as registration is complete.</p>'+
       '</div>';
   }else if(mode==='forgot'){
     form='<div class="gb63-auth-pane">'+

@@ -3870,18 +3870,13 @@ async function handler(context) {
         const updated = await sb(context, 'gb_students', { method: 'PATCH', query: `id=eq.${enc(student.id)}&select=id,student_code,full_name,email,phone,status`, body: { full_name: googleName, updated_at: new Date(now).toISOString() }, headers: { prefer: 'return=representation' } });
         student = updated?.[0] || { ...student, full_name: googleName };
       }
-      // A verified Google email can complete an earlier pending email registration.
-      // Remove the pending code so it cannot later be replayed against this account.
-      await sb(context, 'gb_student_email_verifications', {
-        method: 'DELETE',
-        query: `email=eq.${enc(identity.email)}`
-      }).catch(() => {});
       const session = await createStudentSession(context, student, now);
       return json({ ...session, accountCreated });
     }
-    // Email/password accounts stay pending until the six-digit email code is verified.
+    // Email/password registration creates the account and starts the session immediately.
+    // No OTP, verification email, Resend configuration or separate activation step is required.
     if (action === 'student-register' && request.method === 'POST') {
-      const ip=clientIp(request),now=Date.now(),nowIso=new Date(now).toISOString();
+      const ip=clientIp(request),now=Date.now();
       if(!studentSignupAllowed(ip,now))return bad('Account registration is temporarily unavailable. Please try again in 15 minutes.',429);
       const origin=String(request.headers.get('origin')||'');
       if(origin&&origin!==new URL(request.url).origin)return bad('Account registration must come from the Gifted Brainz website.',403);
@@ -3891,158 +3886,37 @@ async function handler(context) {
       if(fullName.length<2)return bad('Enter your full name.');
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return bad('Enter a valid email address.');
       if(password.length<8||password.length>128)return bad('Your password must contain between 8 and 128 characters.');
-      if(!env(context,'RESEND_API_KEY')||!env(context,'RESEND_FROM_EMAIL'))return bad('Email verification is temporarily unavailable. Please contact the administrator.',503);
-      const verificationSecret=String(env(context,'SESSION_SECRET')||'');
-      if(verificationSecret.length<32)return bad('Email verification is not securely configured on the server.',503);
 
-      const existingStudents=await sb(context,'gb_students',{query:'select=id,status&email=eq.'+enc(email)+'&limit=1'});
-      if(existingStudents?.length)return bad('An account with this email already exists. Please sign in or use Forgot password.',409);
-      const pendingRows=await sb(context,'gb_student_email_verifications',{
-        query:'select=email,full_name,password_salt,password_hash,code_hash,expires_at,attempts,send_count,send_window_started_at,last_sent_at,created_at&email=eq.'+enc(email)+'&limit=1'
-      });
-      const pending=pendingRows?.[0]||null;
-      if(pending){
-        const lastSentMs=Date.parse(pending.last_sent_at||'');
-        if(Number.isFinite(lastSentMs)&&now-lastSentMs<60000){
-          return json({ok:true,verificationRequired:true,email,message:'A verification code has already been sent. Check your email or try resending after one minute.'});
-        }
-      }
+      const existing=await sb(context,'gb_students',{query:'select=id,status&email=eq.'+enc(email)+'&limit=1'});
+      if(existing?.length)return bad('An account with this email already exists. Please sign in or use Forgot password.',409);
 
       const derived=await deriveStudentPassword(context,password);
-      const bytes=crypto.getRandomValues(new Uint32Array(1));
-      const code=String(bytes[0]%1000000).padStart(6,'0');
-      const codeHash=await hmacSha512Hex(verificationSecret,email+':'+code);
-      const windowStart=Date.parse(pending?.send_window_started_at||'');
-      const resetWindow=!Number.isFinite(windowStart)||now-windowStart>=15*60*1000;
-      const sendCount=resetWindow?1:Number(pending?.send_count||0)+1;
-      if(sendCount>5)return bad('Too many verification emails have been requested. Please try again after 15 minutes.',429);
-      const verificationRow={
-        email:email,full_name:fullName,password_salt:derived.salt,password_hash:derived.hash,
-        code_hash:codeHash,expires_at:new Date(now+10*60*1000).toISOString(),attempts:0,
-        send_count:sendCount,send_window_started_at:resetWindow?nowIso:pending.send_window_started_at,
-        last_sent_at:nowIso,created_at:pending?.created_at||nowIso
-      };
-      if(pending){
-        await sb(context,'gb_student_email_verifications',{method:'PATCH',query:'email=eq.'+enc(email),body:verificationRow,headers:{prefer:'return=minimal'}});
-      }else{
-        await sb(context,'gb_student_email_verifications',{method:'POST',query:'select=email',body:verificationRow,headers:{prefer:'return=representation'}});
-      }
-
-      const sent=await sendPortalEmail(
-        context,email,'Verify your Gifted Brainz student account',
-        'Hello '+fullName+',\n\nYour Gifted Brainz verification code is: '+code+'\n\nEnter this six-digit code in the Student Portal to activate your account. It expires in 10 minutes. If you did not request this code, you can ignore this email.\n\nGifted Brainz Tutorial',
-        '<p>Hello '+htmlEscape(fullName)+',</p><p>Your Gifted Brainz student-account verification code is:</p><p style="font-size:30px;font-weight:800;letter-spacing:8px;color:#123b68">'+code+'</p><p>Enter this six-digit code in the Student Portal to activate your account. It expires in <strong>10 minutes</strong>.</p><p>If you did not request this code, you can ignore this email.</p><p>Gifted Brainz Tutorial</p>'
-      );
-      if(!sent.sent){
-        if(pending){
-          await sb(context,'gb_student_email_verifications',{method:'PATCH',query:'email=eq.'+enc(email),body:{
-            full_name:pending.full_name,password_salt:pending.password_salt,password_hash:pending.password_hash,
-            code_hash:pending.code_hash,expires_at:pending.expires_at,attempts:pending.attempts,
-            send_count:pending.send_count,send_window_started_at:pending.send_window_started_at,last_sent_at:pending.last_sent_at
-          },headers:{prefer:'return=minimal'}}).catch(()=>{});
-        }else{
-          await sb(context,'gb_student_email_verifications',{method:'DELETE',query:'email=eq.'+enc(email)}).catch(()=>{});
-        }
-        return bad('We could not send the verification email. Check the email service configuration and try again.',503);
-      }
-      return json({ok:true,verificationRequired:true,email,message:'A six-digit verification code has been sent to your email address. It expires in 10 minutes.'},201);
-    }
-
-    if (action === 'student-resend-email-code' && request.method === 'POST') {
-      const origin=String(request.headers.get('origin')||'');
-      if(origin&&origin!==new URL(request.url).origin)return bad('Verification requests must come from the Gifted Brainz website.',403);
-      const email=cleanText(body.email).toLowerCase().slice(0,254),now=Date.now(),nowIso=new Date(now).toISOString();
-      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return bad('Enter a valid email address.');
-      if(!env(context,'RESEND_API_KEY')||!env(context,'RESEND_FROM_EMAIL'))return bad('Email verification is temporarily unavailable.',503);
-      const verificationSecret=String(env(context,'SESSION_SECRET')||'');
-      if(verificationSecret.length<32)return bad('Email verification is not securely configured on the server.',503);
-      const rows=await sb(context,'gb_student_email_verifications',{
-        query:'select=email,full_name,code_hash,expires_at,attempts,send_count,send_window_started_at,last_sent_at&email=eq.'+enc(email)+'&limit=1'
-      });
-      const pending=rows?.[0];
-      if(!pending)return json({ok:true,message:'If a pending registration exists for this email, a verification code has been sent.'});
-      const lastSentMs=Date.parse(pending.last_sent_at||'');
-      if(Number.isFinite(lastSentMs)&&now-lastSentMs<60000)return bad('Please wait one minute before requesting another verification code.',429);
-      const windowStart=Date.parse(pending.send_window_started_at||'');
-      const resetWindow=!Number.isFinite(windowStart)||now-windowStart>=15*60*1000;
-      const sendCount=resetWindow?1:Number(pending.send_count||0)+1;
-      if(sendCount>5)return bad('You have requested too many codes. Please try again after 15 minutes.',429);
-      const bytes=crypto.getRandomValues(new Uint32Array(1));
-      const code=String(bytes[0]%1000000).padStart(6,'0');
-      const codeHash=await hmacSha512Hex(verificationSecret,email+':'+code);
-      await sb(context,'gb_student_email_verifications',{method:'PATCH',query:'email=eq.'+enc(email),body:{
-        code_hash:codeHash,expires_at:new Date(now+10*60*1000).toISOString(),attempts:0,
-        send_count:sendCount,send_window_started_at:resetWindow?nowIso:pending.send_window_started_at,last_sent_at:nowIso
-      },headers:{prefer:'return=minimal'}});
-      const sent=await sendPortalEmail(
-        context,email,'Your new Gifted Brainz verification code',
-        'Hello '+(pending.full_name||'Student')+',\n\nYour new Gifted Brainz verification code is: '+code+'\n\nIt expires in 10 minutes. If you did not request this, you can ignore this email.\n\nGifted Brainz Tutorial',
-        '<p>Hello '+htmlEscape(pending.full_name||'Student')+',</p><p>Your new Gifted Brainz verification code is:</p><p style="font-size:30px;font-weight:800;letter-spacing:8px;color:#123b68">'+code+'</p><p>It expires in <strong>10 minutes</strong>.</p><p>If you did not request this, you can ignore this email.</p><p>Gifted Brainz Tutorial</p>'
-      );
-      if(!sent.sent){
-        await sb(context,'gb_student_email_verifications',{method:'PATCH',query:'email=eq.'+enc(email),body:{
-          code_hash:pending.code_hash,expires_at:pending.expires_at,attempts:pending.attempts,
-          send_count:pending.send_count,send_window_started_at:pending.send_window_started_at,last_sent_at:pending.last_sent_at
-        },headers:{prefer:'return=minimal'}}).catch(()=>{});
-        return bad('We could not send a new verification email. Please try again later.',503);
-      }
-      return json({ok:true,message:'A new six-digit verification code has been sent. It expires in 10 minutes.'});
-    }
-
-    if (action === 'student-verify-email-code' && request.method === 'POST') {
-      const origin=String(request.headers.get('origin')||'');
-      if(origin&&origin!==new URL(request.url).origin)return bad('Verification requests must come from the Gifted Brainz website.',403);
-      const email=cleanText(body.email).toLowerCase().slice(0,254),code=String(body.code||'').trim();
-      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^\d{6}$/.test(code))return bad('Enter the email address and six-digit verification code.');
-      const verificationSecret=String(env(context,'SESSION_SECRET')||'');
-      if(verificationSecret.length<32)return bad('Email verification is not securely configured on the server.',503);
-      const rows=await sb(context,'gb_student_email_verifications',{
-        query:'select=email,full_name,password_salt,password_hash,code_hash,expires_at,attempts&email=eq.'+enc(email)+'&limit=1'
-      });
-      const pending=rows?.[0];
-      if(!pending)return bad('This verification request has expired. Create your account again to receive a new code.',410);
-      if(Date.parse(pending.expires_at||'')<=Date.now()){
-        await sb(context,'gb_student_email_verifications',{method:'DELETE',query:'email=eq.'+enc(email)}).catch(()=>{});
-        return bad('This verification code has expired. Create your account again to receive a new code.',410);
-      }
-      if(Number(pending.attempts||0)>=5){
-        await sb(context,'gb_student_email_verifications',{method:'DELETE',query:'email=eq.'+enc(email)}).catch(()=>{});
-        return bad('Too many incorrect codes. Create your account again to receive a new code.',429);
-      }
-      const expected=await hmacSha512Hex(verificationSecret,email+':'+code);
-      if(!safeHexEqual(expected,pending.code_hash)){
-        const nextAttempts=Number(pending.attempts||0)+1;
-        await sb(context,'gb_student_email_verifications',{method:'PATCH',query:'email=eq.'+enc(email),body:{attempts:nextAttempts},headers:{prefer:'return=minimal'}});
-        if(nextAttempts>=5)await sb(context,'gb_student_email_verifications',{method:'DELETE',query:'email=eq.'+enc(email)}).catch(()=>{});
-        return bad(nextAttempts>=5?'Too many incorrect codes. Create your account again to receive a new code.':'That verification code is incorrect. Check it and try again.',nextAttempts>=5?429:400);
-      }
-      const existing=await sb(context,'gb_students',{query:'select=id,status&email=eq.'+enc(email)+'&limit=1'});
-      if(existing?.length){
-        await sb(context,'gb_student_email_verifications',{method:'DELETE',query:'email=eq.'+enc(email)}).catch(()=>{});
-        return bad('An account with this email already exists. Please sign in instead.',409);
-      }
       const studentData={
         student_code:'GB-'+randomToken(7).toUpperCase(),
-        full_name:pending.full_name,email:email,phone:'',
-        password_salt:pending.password_salt,password_hash:pending.password_hash,status:'active'
+        full_name:fullName,email,phone:'',
+        password_salt:derived.salt,password_hash:derived.hash,status:'active'
       };
       let inserted;
       try{
-        inserted=await sb(context,'gb_students',{method:'POST',query:'select=id,student_code,full_name,email,phone,status',body:studentData,headers:{prefer:'return=representation'}});
+        inserted=await sb(context,'gb_students',{
+          method:'POST',
+          query:'select=id,student_code,full_name,email,phone,status',
+          body:studentData,
+          headers:{prefer:'return=representation'}
+        });
       }catch(error){
-        if(Number(error?.supabaseStatus||error?.status)===409||/23505|duplicate key|unique constraint/i.test(String(error?.responseBody||error?.message||''))){
-          return bad('An account with this email already exists. Please sign in instead.',409);
+        const detail=String(error?.responseBody||error?.message||'');
+        if(Number(error?.supabaseStatus||error?.status)===409||/23505|duplicate key|unique constraint/i.test(detail)){
+          return bad('An account with this email already exists. Please sign in or use Forgot password.',409);
         }
         throw error;
       }
-      const student=inserted?.[0];
-      if(!student)throw new Error('The verified student account could not be created.');
-      await sb(context,'gb_student_email_verifications',{method:'DELETE',query:'email=eq.'+enc(email)});
-      return json(await createStudentSession(context,student,Date.now()),201);
+      const student=inserted?.[0]||null;
+      if(!student)throw new Error('The student account could not be created. Please try again.');
+      const session=await createStudentSession(context,student,now);
+      return json({...session,accountCreated:true},201);
     }
 
-    // Password recovery uses a high-entropy, single-use link. This is separate
-    // from account creation, which never sends a verification code or email.
     if (action === 'student-password-reset-request' && request.method === 'POST') {
       const genericMessage = 'If an active account matches that email address, password reset instructions will be sent shortly.';
       const ip = clientIp(request), now = Date.now();

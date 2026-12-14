@@ -44,7 +44,7 @@ assert.match(api, /programme access is now active/);
 assert.match(api, /renewalScheduled/);
 assert.match(api, /current access remains active until then/);
 assert.match(html, /academy-lms-v54\.css\?v=65\.6\.0/);
-assert.match(html, /student-workspace-v59\.js\?v=65\.9\.8/);
+assert.match(html, /student-workspace-v59\.js\?v=65\.9\.10/);
 const migrationStart = api.indexOf("if (action === 'admin-academy-library-migrate'");
 const migrationEnd = api.indexOf("if (action === 'admin-academy-programme-delete'", migrationStart);
 assert.ok(migrationStart >= 0 && migrationEnd > migrationStart);

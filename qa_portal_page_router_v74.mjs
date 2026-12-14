@@ -42,10 +42,21 @@ assert.equal(renderRoute('unknown-route'), 'home',
   'Unknown portal routes must fall back safely instead of throwing ReferenceError.');
 assert.equal(renderRoute(''), 'home');
 
-assert.match(app, /function portalAssessmentCentre\(\)/);
+assert.match(app, /function portalAssessmentCentre\\(\\)/);
+assert.match(app, /function portalMenuToggle\\(\\)/);
+assert.match(app, /function portalMenuClose\\(\\)/);
+assert.match(app, /class="gb-portal-menu-toggle"/);
+assert.match(app, /id="gbPortalMenuPanel"/);
+assert.match(app, /aria-expanded="false"/);
+assert.match(app, /aria-label="Open navigation menu"/);
+assert.match(app, /onclick="portalMenuToggle\\(\\)"/);
+assert.match(app, /class="gb-portal-nav"/);
+assert.match(app, /class="gb-portal-actions"/);
+assert.match(html, /portal-v52\\.css\\?v=65\\.9\\.6/);
+
 assert.match(html, /app\.js\?v=65\.9\.5/,
   'The repaired app must use a new cache key.');
-assert.equal(pkg.version, '65.9.5');
+assert.equal(pkg.version, '65.9.6');
 assert.match(pkg.scripts.check, /qa_portal_page_router_v74\.mjs/,
   'The portal router regression test must run in the full verification suite.');
 

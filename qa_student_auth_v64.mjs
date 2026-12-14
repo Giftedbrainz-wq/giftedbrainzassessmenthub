@@ -73,7 +73,7 @@ assert.match(api, /programme access is now active/);
 assert.match(api, /renewalScheduled/);
 assert.match(api, /current access remains active until then/);
 assert.match(html, /academy-lms-v54\.css\?v=65\.6\.0/);
-assert.match(html, /student-workspace-v59\.js\?v=65\.8\.9/);
+assert.match(html, /student-workspace-v59\.js\?v=65\.8\.11/);
 const migrationStart = api.indexOf("if (action === 'admin-academy-library-migrate'");
 const migrationEnd = api.indexOf("if (action === 'admin-academy-programme-delete'", migrationStart);
 assert.ok(migrationStart >= 0 && migrationEnd > migrationStart);
@@ -95,7 +95,7 @@ assert.match(libraryMigration, /resourceType:String\(row.resource_type\|\|'\'\)/
 assert.match(libraryMigration, /resourceId:String\(row.resource_id\|\|'\'\)/);
 assert.match(libraryMigration, /subjectCourseId/);
 assert.match(libraryMigration, /source library were preserved/);
-assert.match(html, /app\.js\?v=65\.8\.9/);
+assert.match(html, /app\.js\?v=65\.8\.11/);
 const adminBootstrapStart = api.indexOf("if (action === 'admin-academy' && request.method === 'GET')");
 const adminBootstrapEnd = api.indexOf("if (action === 'admin-academy-library-migrate'", adminBootstrapStart);
 assert.ok(adminBootstrapStart >= 0 && adminBootstrapEnd > adminBootstrapStart);

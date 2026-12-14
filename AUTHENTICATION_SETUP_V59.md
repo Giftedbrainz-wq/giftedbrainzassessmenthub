@@ -1,17 +1,22 @@
-# Gifted Brainz Assessment Hub — Student Authentication (main v65.9.5)
+# Gifted Brainz Assessment Hub — Google-only Student Authentication
 
-## Student account options
+## Student Login
 
-Students can create or access accounts in either of two ways:
+The Student Portal has one authentication option: **Continue with Google**. There is no separate Create Account tab, email/password form, OTP, verification code, confirmation email, or password-reset process.
 
-- **Google:** Students select Google on either the Sign In or Create Account tab. Google verifies the email address. If no Gifted Brainz student account exists for that email, the server creates one automatically and starts a student session. If an account already exists, the student signs in to that account. Existing inactive accounts remain blocked until an administrator reactivates them.
-- **Email and password:** Students enter their full name, email address and password. The server creates the student record, saves the password hash and starts a student session immediately. No OTP, verification code, confirmation email, Resend configuration or separate activation step is required.
+When a person selects Continue with Google:
 
-Both registration methods take the student directly to the student dashboard after successful account creation.
+- Google verifies the identity and email address.
+- If the verified email already belongs to an active Gifted Brainz student, the person is signed in to that existing student record.
+- If no student record exists for the verified email, Gifted Brainz automatically creates an active student record and starts a student session.
+- The first-time student proceeds directly to the student dashboard.
+- Inactive student accounts remain blocked until an administrator reactivates them.
+
+The Google credential is verified server-side, including signature, issuer, audience, nonce, and verified email. Student records are matched by verified email to prevent duplicate accounts for returning students.
 
 ## Required EdgeOne environment variables
 
-Keep all values server-side in the EdgeOne environment. Do not put secrets in browser files or commit them to GitHub.
+Keep values server-side in the EdgeOne environment. Do not put secrets in browser files or commit them to GitHub.
 
 | Variable | Purpose |
 |---|---|
@@ -21,30 +26,13 @@ Keep all values server-side in the EdgeOne environment. Do not put secrets in br
 | `ADMIN_PASSWORD` | Administrator access |
 | `GOOGLE_CLIENT_ID` | Google Identity Services Web OAuth client ID |
 
-`RESEND_API_KEY` and `RESEND_FROM_EMAIL` are used only for password-reset emails and other separately configured notifications. They are not required for student account creation or sign-in.
+Email delivery credentials are not required for student registration or sign-in.
 
-## Email/password registration flow
+## Account and session handling
 
-1. The student submits their full name, email address and password.
-2. The API validates the fields and checks that the email is not already attached to a student account.
-3. The password is hashed server-side through the existing PostgreSQL password-hashing RPC; the raw password is never stored.
-4. The server inserts an active student account.
-5. The server creates a student session and returns the session token.
-6. The browser stores the session and opens the student dashboard immediately.
+Student records use the existing `gb_students` table and sessions use `gb_student_sessions`. Google account creation generates a server-side password hash for database/schema compatibility; students do not create or use a separate Gifted Brainz password. Session tokens are opaque and only their hashes are stored in the database.
 
-If the email already belongs to an account, the student is directed to sign in or use Forgot password. The backend applies rate limits and rejects duplicate email addresses.
-
-## Google registration and sign-in
-
-Google credentials are verified server-side, including signature, issuer, audience, nonce and verified email. A first-time verified Google email creates an active student account with a generated server-side password hash. An existing account is matched by verified email and signed in to the same student record. Inactive accounts remain blocked until reactivated by an administrator.
-
-## Password recovery
-
-Forgot password is separate from registration. It uses a single-use password-reset link sent using the server-side `RESEND_API_KEY` and `RESEND_FROM_EMAIL`. Password-reset links expire after 30 minutes and completing a reset revokes existing sessions.
-
-## Database and security
-
-Student accounts use the existing `gb_students` and `gb_student_sessions` tables. Passwords are hashed server-side through PostgreSQL. Student sessions store only a hash of the opaque session token. The old `gb_student_email_verifications` table may remain in the database for historical compatibility, but the current application does not read or write it.
+The old email-verification table and existing password columns may remain in the database for historical compatibility. The active student authentication flow does not use them.
 
 ## Deployment
 

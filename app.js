@@ -2423,7 +2423,7 @@ function render(){
   if(state.studentPortalPage){applyStudentTheme();renderStudentAccountPage();return}
   if(state.studentPool){applyStudentTheme();renderStudentPool();return}
   if(state.studentQuiz){applyStudentTheme();renderStudent();return}
-  if((state.portalBrowseMode&&!params.has('admin')&&!auth.token)||state.academyPreviewMode){
+  if((state.portalBrowseMode&&!params.has('admin'))||state.academyPreviewMode){
     if(state.portalPage==='home'&&window.gb60RenderPublicHome){window.gb60RenderPublicHome();return;}
     app.innerHTML=portalPage();
     applyStudentTheme();

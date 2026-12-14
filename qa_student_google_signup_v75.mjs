@@ -42,7 +42,7 @@ assert.doesNotMatch(emailSignup, /RESEND_API_KEY|RESEND_FROM_EMAIL|gb_student_em
 assert.doesNotMatch(api, /student-resend-email-code|student-verify-email-code/);
 assert.match(docs, /No OTP, verification code, confirmation email/);
 assert.match(docs, /No OTP, verification code, confirmation email/);
-assert.match(docs, /created immediately/);
+assert.match(docs, /session immediately/);
 assert.match(docs, /RESEND_API_KEY.*password-reset/i);
 assert.ok(html.includes('app.js?v=65.9.5'));
 assert.ok(html.includes('auth-gateway-v59.js?v=65.9.5'));

@@ -565,6 +565,45 @@ function portalCourseDetail(){
   const action=enrolled?`<button class="gb-btn gb-btn-gold" onclick="studentAccountOpenCourse('${escAttr(course.id)}')">Open subject </button>`:(studentAuth.token&&!state.studentAcademyData)?`<button class="gb-btn gb-btn-outline" onclick="openStudentAccount()">Check my enrolment </button>`:course.enrollment_mode==='open'?`<button class="gb-btn gb-btn-gold" onclick="portalCourseStartEnrol('${escAttr(course.id)}')">${studentAuth.token?'Enrol in this course':'Sign in to enrol'} </button>`:`<span class="gb-programme-note">Administrator-assigned enrolment. Contact Gifted Brainz for access.</span>`;
   return portalShell(`<div class="gb-portal-page-head"><button class="gb-back-link" onclick="portalGo('academy')"> Gifted Brainz Academy</button><span class="gb-portal-kicker">ONLINE COURSE</span><h1><span class="gb-subject-inline-emoji">${esc(course.icon_emoji||'📘')}</span>${esc(course.title)}</h1><p>${esc(course.description||'A structured learning course from Gifted Brainz Academy.')}</p></div><article class="gb-programme-detail gb-course-public-detail"><div class="gb-programme-detail-image">${course.cover_image_url?`<img src="${escAttr(course.cover_image_url)}" alt="">`:''}<span class="gb-subject-emoji gb-subject-emoji-large">${esc(course.icon_emoji||'📘')}</span></div><div class="gb-programme-detail-copy"><span class="gb-portal-kicker">COURSE OVERVIEW</span><h2>${esc(course.duration||'Self-paced learning')}</h2><p>${esc(course.description||'Follow structured lessons, complete learning activities and monitor your progress.')}</p><div class="gb-course-stat-row"><span><strong>${Number(course.moduleCount)||0}</strong> Topics</span><span><strong>${Number(course.lessonCount)||0}</strong> Resources</span></div><div class="gb-programme-action">${action}</div></div></article>`);
 }
+function portalAssessmentCentre(){
+  const exams=portalPublicExams();
+  const cards=exams.map(exam=>{
+    const subjects=(exam.subjects||[]).filter(subject=>(subject.quizIds||[]).some(id=>portalQuizById(id)));
+    const accent=escAttr(exam.accent||'#D7A944');
+    return '<article class="gb-portal-card gb-exam-card" style="--card-accent:'+accent+'">'+
+      '<span class="gb-card-logo">'+(exam.logoUrl?'<img src="'+escAttr(exam.logoUrl)+'" alt="">':'<span>📋</span>')+'</span>'+
+      '<span class="gb-card-content"><strong>'+esc(exam.name)+'</strong>'+
+      '<small>'+esc(exam.description||'Examination practice and preparation.')+'</small>'+
+      '<em>'+subjects.length+' subject'+(subjects.length===1?'':'s')+' with published assessments</em></span></article>';
+  }).join('');
+  const loading=state.portalLoading&&!exams.length
+    ?'<div class="gb-portal-loading"><span class="gb63-small-loading" aria-label="Loading"></span><span>Loading...</span></div>'
+    :'';
+  const warning=state.portalLoadError
+    ?'<div class="gb-account-error" role="alert">Assessment categories could not be loaded. <button type="button" class="gb-text-link" onclick="state.portalLoaded=false;state.portalLoadError=&quot;&quot;;loadPortalPublic()">Try again</button></div>'
+    :'';
+  return portalShell(
+    '<section class="gb-portal-page-head"><span class="gb-portal-kicker">GIFTED BRAINZ EXAMINATION PREPARATION</span><h1>Assessment Centre</h1><p>Explore published examination categories and their available practice assessments.</p></section>'+
+    warning+loading+
+    '<section class="gb-portal-catalogue"><div class="gb-portal-section-heading"><div><h2>Examination categories</h2><p>Choose the examination area relevant to your preparation.</p></div><span>'+exams.length+' category'+(exams.length===1?'':'ies')+'</span></div>'+
+    (cards?'<div class="gb-portal-card-grid">'+cards+'</div>':(!state.portalLoading?'<div class="gb-portal-empty"><strong>No examination categories are currently published</strong><p>Published categories will appear here when they are available.</p></div>':''))+
+    '</section>'
+  );
+}
+function portalPage(){
+  const page=String(state.portalPage||'home');
+  switch(page){
+    case 'home': return portalHome();
+    case 'assessments':
+    case 'exam':
+    case 'subject': return portalAssessmentCentre();
+    case 'academy': return portalAcademy();
+    case 'programme': return portalProgrammeDetail();
+    case 'course': return portalCourseDetail();
+    default: return portalHome();
+  }
+}
+
 async function portalCourseStartEnrol(courseId){
   if(!studentAuth.token){state.studentEnrolAfterLogin=courseId;state.portalPage='course';state.portalSelection={courseId};openStudentAccount();return;}
   try{await api('student-academy-enrol',{method:'POST',body:{courseId}});await loadStudentAccountDashboard();studentAccountOpenCourse(courseId);toast('You are enrolled in this course.');}

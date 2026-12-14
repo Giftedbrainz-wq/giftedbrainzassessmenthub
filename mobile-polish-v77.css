@@ -1,0 +1,254 @@
+/* Gifted Brainz Assessment Hub 65.9.9 — mobile-only visual refinement.
+   Desktop layouts remain unchanged. This file is intentionally loaded last. */
+.hub-menu-scrim{display:none}
+.gb61-sidebar-header{display:contents}
+.gb61-mobile-nav-toggle,.gb60-home-menu-toggle{display:none}
+@media(max-width:760px){
+  /* Student Workspace: replace the cramped horizontal tab strip with a real menu. */
+  .gb-portal.gb61-student-shell{display:block;width:100%;max-width:100%;min-width:0;overflow-x:clip}
+  .gb61-sidebar{
+    position:relative!important;top:auto!important;z-index:60;width:100%!important;height:auto!important;min-height:0!important;
+    display:block!important;overflow:visible!important;padding:10px 14px!important;
+    background:#fff!important;border-right:0!important;border-bottom:1px solid #e5ebf2!important;
+    box-shadow:0 2px 10px rgba(18,43,72,.035)!important
+  }
+  .gb61-sidebar-header{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+  .gb61-sidebar-brand{flex:1;min-width:0;min-height:38px;padding:0 2px!important;border:0!important;gap:9px}
+  .gb61-sidebar-brand img{width:34px!important;height:34px!important}
+  .gb61-sidebar-brand span{min-width:0}
+  .gb61-sidebar-brand strong{font-size:10px!important;letter-spacing:.10em!important;white-space:nowrap}
+  .gb61-sidebar-brand small{font-size:7px!important;letter-spacing:.06em!important;white-space:nowrap}
+  .gb61-mobile-nav-toggle{
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;min-width:76px;min-height:39px;
+    padding:0 11px;border:1px solid #dce5ef;border-radius:10px;background:#f7f9fc;color:#123b69;
+    font:800 11px "Plus Jakarta Sans",Arial,sans-serif;cursor:pointer
+  }
+  .gb61-mobile-nav-toggle>span:first-child{display:grid;place-items:center;line-height:1}
+  .gb61-menu-toggle-label{font-size:10px}
+  .gb61-sidebar-profile,.gb61-sidebar-bottom{display:none!important}
+  .gb61-sidebar-nav{
+    display:none!important;position:absolute!important;top:calc(100% + 7px)!important;left:12px!important;right:12px!important;
+    z-index:90!important;max-height:calc(100svh - 150px)!important;overflow-y:auto!important;overflow-x:hidden!important;
+    flex-direction:column!important;align-items:stretch!important;gap:11px!important;padding:13px!important;
+    border:1px solid #e2e9f2!important;border-radius:14px!important;background:#fff!important;
+    box-shadow:0 18px 42px rgba(10,34,67,.18)!important
+  }
+  .gb61-sidebar.gb61-menu-open .gb61-sidebar-nav{display:flex!important}
+  .gb61-nav-group{display:grid!important;grid-template-columns:1fr!important;gap:4px!important;flex:none!important;margin:0!important}
+  .gb61-nav-label{display:block!important;padding:2px 9px 5px!important;font-size:8px!important;letter-spacing:.12em!important}
+  .gb61-nav-item{
+    width:100%!important;min-height:41px!important;gap:10px!important;padding:0 10px!important;
+    font-size:11px!important;white-space:normal!important;border-radius:9px!important
+  }
+  .gb61-nav-item.active:before{top:8px!important;right:auto!important;bottom:8px!important;left:0!important;width:3px!important;height:auto!important}
+  .gb61-nav-icon{width:22px!important;height:22px!important;font-size:12px!important}
+  .gb61-nav-item>i{display:block!important}
+  .gb61-topbar{min-height:58px!important;padding:0 13px!important;gap:8px!important}
+  .gb61-topbar-title{gap:3px!important}
+  .gb61-topbar-title h1{font-size:14px!important;line-height:1.25!important}
+  .gb61-topbar-title p{font-size:8px!important}
+  .gb61-topbar-account{gap:7px!important}
+  .gb61-signout{min-height:32px!important;margin-left:0!important;padding:0 10px!important;font-size:9px!important}
+  .gb-portal-main.gb61-content{width:100%!important;min-width:0!important;padding:15px 12px 34px!important}
+  .gb61-dashboard{gap:13px!important}
+  .gb61-dashboard-welcome{min-height:0!important;padding:16px!important;gap:9px!important;border-radius:13px!important}
+  .gb61-dashboard-welcome h2{font-size:18px!important;line-height:1.2!important;margin:6px 0!important}
+  .gb61-dashboard-welcome p{font-size:10px!important;line-height:1.5!important}
+  .gb61-kicker{font-size:7px!important;letter-spacing:.13em!important}
+  .gb61-welcome-meta{gap:7px 10px!important;margin-top:9px!important;font-size:7px!important}
+  .gb61-profile-link{min-height:34px!important;padding:0 12px!important;font-size:10px!important}
+  .gb61-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+  .gb61-stat-card{min-height:76px!important;gap:8px!important;padding:10px!important;border-radius:11px!important}
+  .gb61-stat-icon{width:30px!important;height:30px!important;flex:0 0 30px!important;font-size:13px!important}
+  .gb61-stat-card>div{min-width:0!important;gap:3px!important}
+  .gb61-stat-card small{font-size:7px!important;line-height:1.35!important;letter-spacing:.04em!important}
+  .gb61-stat-card strong{font-size:18px!important;line-height:1.15!important}
+  .gb61-stat-card>div>span{font-size:8px!important;line-height:1.35!important}
+  .gb61-section-heading h2,.gb61-panel-heading h2{font-size:13px!important}
+  .gb61-section-heading p,.gb61-panel-heading p{font-size:8px!important}
+  .gb61-panel{padding:12px!important}
+  .gb61-quick-grid,.gb59-discovery-grid{grid-template-columns:1fr!important;gap:8px!important}
+  .gb61-quick-card,.gb59-discovery-card{padding:12px!important}
+  .gb61-quick-card strong,.gb59-discovery-card>strong{font-size:11px!important;line-height:1.35!important}
+  .gb61-quick-card p,.gb59-discovery-card p{font-size:9px!important;line-height:1.45!important}
+
+  /* Question Pools and learner resource collections: one full-width card per row. */
+  .gb61-student-shell .gb-student-resource-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:11px!important;width:100%!important}
+  .gb61-student-shell .gb-student-resource-card{
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;
+    width:100%!important;min-width:0!important;max-width:100%!important;min-height:0!important;
+    padding:15px!important;border-radius:13px!important;gap:8px!important
+  }
+  .gb61-student-shell .gb-student-resource-card h2{
+    font-size:15px!important;line-height:1.35!important;overflow-wrap:normal!important;word-break:normal!important;hyphens:auto
+  }
+  .gb61-student-shell .gb-student-resource-card p{font-size:10px!important;line-height:1.5!important;overflow-wrap:normal!important}
+  .gb61-student-shell .gb-student-resource-card .gb-portal-kicker{font-size:7px!important;letter-spacing:.12em!important}
+  .gb61-student-shell .gb-student-resource-access{font-size:8px!important;line-height:1.35!important;align-self:flex-start!important;padding:6px 8px!important}
+  .gb61-student-shell .gb-student-resource-meta{margin-top:3px!important;padding-top:9px!important}
+  .gb61-student-shell .gb-student-resource-meta strong{font-size:20px!important}
+  .gb61-student-shell .gb-student-resource-meta small{font-size:9px!important}
+  .gb61-student-shell .gb-student-resource-card>.gb-btn{width:100%!important;min-height:42px!important;margin-top:2px!important;font-size:10px!important;line-height:1.3!important;white-space:normal!important;padding:10px!important}
+
+  /* Student assessment cards and lesson panels. */
+  .gb61-student-shell .gb-student-assessment-grid{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+  .gb61-student-shell .gb-student-assessment-card{padding:14px!important;min-width:0!important;border-radius:12px!important}
+  .gb61-student-shell .gb-student-assessment-card h3{font-size:13px!important;line-height:1.35!important;overflow-wrap:normal!important;word-break:normal!important}
+  .gb61-student-shell .gb-student-assessment-card p{font-size:10px!important;line-height:1.5!important}
+  .gb61-student-shell .gb-student-assessment-card .gb-btn{min-height:40px!important;font-size:10px!important}
+  .gb61-student-shell .gb-student-page-summary{font-size:9px!important;padding:10px!important}
+  .gb61-student-shell :is(.gb-academy-learning-intro h1,.gb-academy-learning-page h1){font-size:19px!important;line-height:1.25!important}
+  .gb61-student-shell :is(.gb-academy-learning-intro p,.gb-academy-learning-page p){font-size:10px!important;line-height:1.5!important}
+  .gb61-student-shell :is(.gb-academy-learning-section h2,.gb-academy-learning-section-head h2){font-size:14px!important}
+
+  /* Public CBT library: start and results side by side; share spans the row below. */
+  .student-landing .student-card.library-public{width:100%!important;max-width:850px!important;min-width:0!important;padding:16px 13px!important}
+  .student-landing .library-public-list{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;width:100%!important}
+  .student-landing .library-public-item{
+    display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;
+    width:100%!important;min-width:0!important;padding:12px!important;border-radius:12px!important
+  }
+  .student-landing .gb-library-card-body{min-width:0!important;width:100%!important}
+  .student-landing .gb-library-title{font-size:13px!important;line-height:1.35!important;white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;hyphens:auto}
+  .student-landing .library-public-item .gb-library-card-body>p{font-size:9px!important;line-height:1.45!important;margin:5px 0!important}
+  .student-landing .library-public-item .hub-cbt-window{font-size:9px!important;line-height:1.45!important;margin-top:7px!important;padding:8px 9px!important}
+  .student-landing .library-public-item .gb-library-actions{
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important;
+    width:100%!important;max-width:none!important;min-width:0!important
+  }
+  .student-landing .gb-library-actions>:is(a,button,span){display:flex!important;align-items:center!important;justify-content:center!important;
+    width:100%!important;min-width:0!important;min-height:42px!important;padding:8px 6px!important;
+    font-size:9px!important;line-height:1.3!important;white-space:normal!important;text-align:center!important}
+  .student-landing .gb-library-actions .gb-library-share{grid-column:1/-1!important}
+  .student-landing .gb-library-actions .gb-library-results-link{grid-column:auto!important}
+
+  /* Login and assessment landing cards: never extend beyond the phone viewport. */
+  .student-landing{display:flex!important;align-items:flex-start!important;justify-content:center!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;min-height:100svh!important;
+    padding:16px 12px 28px!important;overflow-x:clip!important}
+  .student-landing>.student-card{
+    width:100%!important;max-width:850px!important;min-width:0!important;margin:0 auto!important;
+    padding:21px 15px!important;border-radius:17px!important;box-sizing:border-box!important
+  }
+  .student-landing .student-logo{width:55px!important;height:55px!important;margin-bottom:12px!important}
+  .student-landing .student-card h1{font-size:clamp(21px,6.2vw,26px)!important;line-height:1.18!important;margin:7px 0 9px!important}
+  .student-landing .student-card .student-description{font-size:11px!important;line-height:1.5!important;margin-bottom:13px!important}
+  .student-landing .student-card .gb-assessment-preview{padding:12px!important}
+  .student-landing .student-card .gb-assessment-preview h1{font-size:clamp(19px,5.8vw,24px)!important;line-height:1.22!important}
+  .student-landing .student-card .student-summary{margin:15px 0!important;gap:7px!important}
+  .student-landing .student-card .student-summary>div{padding:9px 7px!important}
+  .student-landing .student-card .student-summary>div span{font-size:8px!important}
+  .student-landing .student-card .student-summary>div b{font-size:16px!important}
+  .student-landing .student-card .btn,.student-landing .student-card .gb-btn{font-size:10px!important;line-height:1.35!important}
+  .student-landing .student-card .student-note{font-size:9px!important;margin-top:11px!important}
+  .student-landing .student-card .toolbar{gap:7px!important}
+  .student-landing .student-card .toolbar .btn{min-height:42px!important}
+  .student-landing .student-card .student-form{margin-top:13px!important;gap:10px!important}
+  .student-landing .student-card .field label{font-size:10px!important}
+  .student-landing .student-card .field input,.student-landing .student-card .field select,.student-landing .student-card .field textarea{font-size:16px!important}
+
+  /* Administrator sign-in and server status panel. */
+  .gb60-admin-login .login-wrap{min-height:calc(100svh - 68px)!important;padding:17px 12px!important}
+  .gb60-admin-login .login-card{width:100%!important;max-width:460px!important;min-width:0!important;padding:22px 16px!important;border-radius:18px!important}
+  .gb60-admin-login .login-card>img{width:54px!important;height:54px!important;margin-bottom:10px!important}
+  .gb60-admin-login .login-card h1{font-size:21px!important;line-height:1.2!important;margin:5px 0 8px!important}
+  .gb60-admin-login .login-card p{font-size:10px!important;line-height:1.5!important;margin-bottom:15px!important}
+  .gb60-admin-login .health-banner{padding:10px!important;gap:7px!important;font-size:10px!important;line-height:1.45!important;margin:12px 0!important}
+  .gb60-admin-login .health-banner .mini{min-height:34px!important;padding:7px 10px!important;font-size:10px!important}
+  .gb60-admin-login .login-card .field label{font-size:10px!important}
+  .gb60-admin-login .login-card .field input{min-height:46px!important;padding:10px 12px!important;font-size:16px!important}
+  .gb60-admin-login .login-card .btn{min-height:46px!important;font-size:11px!important}
+  .gb60-admin-login .login-card .login-note{font-size:9px!important}
+
+  /* Homepage: replace the crowded two-button header with a compact menu. */
+  .gb60-home-nav{position:relative!important;min-height:64px!important;height:auto!important;flex-wrap:nowrap!important;
+    padding:8px 13px!important;gap:9px!important}
+  .gb60-brand{flex:1 1 auto!important;min-width:0!important;gap:8px!important}
+  .gb60-brand img{width:36px!important;height:36px!important}
+  .gb60-brand span{min-width:0!important;overflow:hidden}
+  .gb60-brand strong{display:block!important;max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important;
+    white-space:nowrap!important;font-size:10px!important;letter-spacing:.10em!important}
+  .gb60-brand small{display:block!important;max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important;
+    white-space:nowrap!important;font-size:6.5px!important;letter-spacing:.04em!important}
+  .gb60-home-menu-toggle{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 40px;width:40px;height:40px;
+    padding:0;border:1px solid #dce4ef;border-radius:10px;background:#fff;color:#0b2d5c;cursor:pointer}
+  .gb60-home-menu-toggle>span{display:grid;place-items:center;line-height:1}
+  .gb60-home-actions{display:none!important;position:absolute!important;top:calc(100% + 6px)!important;left:10px!important;right:10px!important;
+    z-index:50!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;
+    padding:11px!important;border:1px solid #e2e9f2!important;border-radius:13px!important;background:#fff!important;
+    box-shadow:0 16px 38px rgba(10,34,67,.18)!important}
+  .gb60-home-actions.is-open{display:flex!important}
+  .gb60-nav-admin,.gb60-nav-student{width:100%!important;min-height:42px!important;padding:0 12px!important;font-size:10px!important}
+  .gb60-hero{min-height:calc(100svh - 64px)!important}
+  .gb60-hero-content{padding:36px 18px 52px!important}
+  .gb60-eyebrow{font-size:8px!important;line-height:1.5!important;letter-spacing:.13em!important;flex-wrap:wrap}
+  .gb60-hero-content h1{font-size:clamp(30px,7.3vw,39px)!important;line-height:1.08!important;letter-spacing:-.045em!important;margin:14px 0 12px!important}
+  .gb60-hero-content>p{font-size:11px!important;line-height:1.6!important;max-width:48ch}
+  .gb60-entry-actions{max-width:430px!important;gap:8px!important;margin-top:18px!important}
+  .gb60-student-entry,.gb60-admin-entry{min-height:59px!important;padding:9px 11px!important;gap:10px!important;border-radius:11px!important}
+  .gb60-entry-icon{width:35px!important;height:35px!important;flex-basis:35px!important;font-size:16px!important}
+  .gb60-entry-actions strong{font-size:11px!important}
+  .gb60-entry-actions small{font-size:8px!important;line-height:1.35!important}
+  .gb60-entry-actions b{display:grid!important;place-items:center!important;width:29px;height:29px;flex:0 0 29px;border-radius:8px;background:rgba(255,255,255,.17);font-size:19px!important;font-weight:500!important}
+  .gb60-student-entry .gb60-entry-actions b,.gb60-student-entry b{background:rgba(255,255,255,.24)}
+  .gb60-slide-dots{right:17px!important;bottom:15px!important}
+  .gb60-home-footer{min-height:48px!important;padding:11px 13px!important;font-size:7px!important}
+
+  /* Admin mobile navigation drawer: visible backdrop, reliable close behaviour. */
+  .app-shell .sidebar{z-index:60!important;width:min(290px,88vw)!important;max-width:88vw!important}
+  .app-shell .sidebar.open{transform:translateX(0)!important}
+  .app-shell .hub-side-close{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;
+    border-radius:8px;background:rgba(255,255,255,.12);color:#fff;font-size:18px}
+  .app-shell .mobile-menu{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;width:auto!important;min-width:75px!important;
+    min-height:38px!important;margin-right:8px!important;padding:0 10px!important;border-radius:9px!important;font-size:10px!important}
+  .app-shell .topbar{min-height:57px!important;height:auto!important;padding:0 12px!important;gap:7px!important}
+  .app-shell .crumb{font-size:11px!important;line-height:1.3!important}
+  .app-shell .user-chip{font-size:9px!important;gap:6px!important}
+  .app-shell .hub-signout{font-size:9px!important;padding:7px 9px!important}
+  .app-shell .hub-menu-scrim{display:block!important;position:fixed!important;inset:0!important;z-index:59!important;
+    width:100vw!important;height:100vh!important;border:0!important;border-radius:0!important;background:rgba(5,20,40,.42)!important;
+    opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:opacity .18s ease,visibility .18s ease!important}
+  .app-shell .sidebar.open + .hub-menu-scrim{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+
+  /* Reduce oversized mobile typography and card density across admin pages. */
+  .app-shell .content{padding:12px!important}
+  .app-shell .page-title{font-size:19px!important;line-height:1.25!important}
+  .app-shell .page-sub,.app-shell .sub{font-size:10px!important;line-height:1.5!important}
+  .app-shell .section-head h2,.app-shell .section-head h3,.app-shell .card h2,.app-shell .card h3{font-size:13px!important;line-height:1.35!important}
+  .app-shell .card,.app-shell .stat{padding:12px!important;border-radius:12px!important}
+  .app-shell .stat .label{font-size:8px!important;letter-spacing:.04em!important}
+  .app-shell .stat .value{font-size:20px!important}
+  .app-shell :is(.btn,.mini,.tag,.field label){font-size:9px!important}
+  .app-shell .field input,.app-shell .field select,.app-shell .field textarea{font-size:16px!important}
+  .app-shell .hero{padding:16px 14px!important;border-radius:14px!important}
+  .app-shell .hero h1{font-size:19px!important;line-height:1.25!important}
+  .app-shell .hero p{font-size:10px!important;line-height:1.5!important}
+  .app-shell .pool-collection-card{padding:12px!important}
+  .app-shell .pool-collection-card .section-head h2{font-size:12px!important}
+  .app-shell .pool-collection-card :is(p,small,.sub){font-size:9px!important}
+  .app-shell .table{font-size:10px!important}
+}
+@media(max-width:430px){
+  .gb61-topbar{padding-inline:10px!important}
+  .gb-portal-main.gb61-content{padding-inline:10px!important}
+  .gb61-sidebar{padding-inline:11px!important}
+  .gb61-dashboard-welcome{padding:13px!important}
+  .gb61-dashboard-welcome h2{font-size:17px!important}
+  .gb61-stat-card{padding:8px!important;gap:6px!important}
+  .gb61-stat-card strong{font-size:17px!important}
+  .student-landing{padding:12px 9px 24px!important}
+  .student-landing>.student-card{padding:18px 13px!important}
+  .gb60-hero-content{padding-inline:15px!important}
+  .gb60-hero-content h1{font-size:clamp(28px,7.2vw,34px)!important}
+  .app-shell .content{padding:10px!important}
+}
+@media(max-width:360px){
+  .gb61-mobile-nav-toggle{min-width:68px;padding-inline:8px}
+  .gb61-menu-toggle-label{font-size:9px}
+  .gb60-brand small{font-size:6px!important}
+  .gb60-hero-content h1{font-size:27px!important}
+  .gb60-entry-actions strong{font-size:10px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .gb61-mobile-nav-toggle,.gb60-home-menu-toggle,.app-shell .hub-menu-scrim{transition:none!important}
+}

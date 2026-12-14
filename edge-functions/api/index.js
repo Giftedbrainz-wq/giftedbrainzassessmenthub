@@ -2273,7 +2273,6 @@ async function handler(context) {
       const activeProgrammeIdSet=new Set((entitledProgrammeIds||[]).map(String));
       const privateProgrammeAccessSet=new Set((privateProgrammeAccessIds||[]).map(String));
       const programmeRowsById=new Map((programmeRows||[]).map(programme=>[String(programme.id),programme]));
-      (programmeRows||[]).map(programme=>[String(programme.id),programme]));
       const poolLinksById=new Map();
       for(const link of poolLinks||[]){
         const id=String(link.resource_id);

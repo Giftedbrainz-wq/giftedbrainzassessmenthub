@@ -50,6 +50,8 @@ assert.ok(feedback.includes("'file-text':'📄'"));
 assert.ok(feedback.includes('<span>Loading...</span>'));
 assert.ok(feedback.includes('gb62-emoji-icon'), 'Shared icon helper must output native emoji spans.');
 assert.ok(!feedback.includes('var iconPaths={'), 'The monochrome SVG icon map must be removed.');
+assert.ok(feedback.includes('gb62-emoji-icon'), 'Shared icon helper must output native emoji spans.');
+assert.ok(!feedback.includes('var iconPaths={'), 'The monochrome SVG icon map must be removed.');
 assert.ok(styles.includes('.gb63-compact-indicator.is-visible'));
 assert.ok(styles.includes('inset:auto auto auto 50%'));
 assert.ok(html.includes('academy-refinement-v66.css?v=65.8.9'));

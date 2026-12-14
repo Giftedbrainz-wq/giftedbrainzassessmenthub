@@ -32,18 +32,22 @@ assert.match(publicHome, /window\.gb62Icon\?window\.gb62Icon\('graduation'/, 'Pu
 assert.match(css, /Apple Color Emoji/);
 assert.match(css, /font-variant-emoji:emoji/);
 assert.match(html, /global-feedback-v63\.js\?v=65\.8\.10/);
-assert.match(html, /auth-gateway-v59\.js\?v=65\.8\.10/);
+assert.match(html, /auth-gateway-v59\.js\?v=65\.8\.11/);
 assert.match(html, /brand-and-feedback-v62\.css\?v=65\.8\.10/);
-assert.match(html, /app\\.js\\?v=65\\.8\\.11/);
-assert.match(html, /student-workspace-v59\\.js\\?v=65\\.8\\.11/);
-assert.match(html, /public-home-v60\\.js\\?v=65\\.8\\.11/);
+assert.ok(html.includes('app.js?v=65.8.11'));
+assert.ok(html.includes('student-workspace-v59.js?v=65.8.11'));
+assert.ok(html.includes('public-home-v60.js?v=65.8.11'));
 assert.equal(pkg.version, '65.8.11');
-const stripEmojiVariation = (source) => source.replace(/[\\u2600-\\u27BF]\\uFE0F/gu, '');
+const stripEmojiVariation = (source) => {
+  const variation = String.fromCharCode(0xFE0F);
+  const pattern = new RegExp('['+String.fromCharCode(0x2600)+'-'+String.fromCharCode(0x27BF)+']'+variation,'gu');
+  return source.replace(pattern,'');
+};
 for (const [label, source] of [['admin app',app],['student workspace',student],['student auth',auth],['public home',publicHome]]) {
   assert.doesNotMatch(stripEmojiVariation(source), /[▦▤▧⊞◷⌂◎✦✧▥▣◫♙◇▨★☆✎✗↧↻⧉↩→←↦↲›ⓘ＋○◉]/u,
     label+' must not contain legacy monochrome icon glyphs.');
 }
-assert.match(app, /gb62Icon/);
-assert.match(app, /esc\\(c\\.icon_emoji\\|\\|'📘'\\)/, 'Administered Academy subject emoji should be retained in the student subject card.');
+assert.ok(app.includes('window.gb62Icon?window.gb62Icon(icon,18)'), 'The administrator menu must use the shared emoji renderer.');
+assert.ok(student.includes("esc(course.icon_emoji||'📘')"), 'Administrator-selected Academy subject emoji must be preserved.');
 
 console.log('PASS: global administrator, student, Academy and public-portal icons use native platform emoji.');

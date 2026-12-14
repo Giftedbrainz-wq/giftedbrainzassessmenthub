@@ -217,7 +217,7 @@ assert.equal(canAccessProgrammeResource(['archived-public'],programmeAccessRows,
 assert.equal(canAccessProgrammeResource(['unknown'],programmeAccessRows,[],[]),false);
 
 const programmeGateSource = api.slice(programmeAccessStart,api.indexOf('async function hmacSha512Hex',programmeAccessStart));
-assert.match(programmeGateSource,/programmeAndSubjectResourceAccessAllowed\(links, programmes, activeProgrammeIds, subjectAccess\)/);
+assert.match(programmeGateSource,/programmeAndSubjectResourceAccessAllowed\(links, programmes, activeProgrammeIds, subjectAccess, privateProgrammeAccessIds\)/);
 assert.match(programmeGateSource,/privateProgrammeLinked/);
 assert.match(programmeGateSource,/privateProgrammeAuthorized/);
 const quizAccessGate = api.slice(api.indexOf('async function checkStudentQuizAccess'),api.indexOf('const loginFailures'));
@@ -234,13 +234,13 @@ assert.match(studentDashboardApi,/publishedPublicQuizzes/);
 assert.match(studentDashboardApi,/privateProgrammeQuizIds/);
 assert.match(studentDashboardApi,/filter\(id=>!privateProgrammeQuizIds\.has\(id\)\)/);
 assert.match(studentDashboardApi,/excludedPrivateProgrammeQuizIds/);
-assert.match(studentDashboardApi,/programmeResourceAccessAllowed\(linkedProgrammeIds,programmeRows,activeProgrammeIdSet\)/);
+assert.match(studentDashboardApi,/programmeResourceAccessAllowed\(linkedProgrammeIds,programmeRows,activeProgrammeIdSet,privateProgrammeAccessSet\)/);
 
 const studentCatalogueApi = api.slice(api.indexOf("if (action === 'student-learning-catalogue' && request.method === 'GET')"),api.indexOf('// Public Daily Challenge endpoints'));
-assert.match(studentCatalogueApi,/programmeAndSubjectResourceAccessAllowed\(linked,programmeRows,activeProgrammeIdSet,subjectAccess\)/);
+assert.match(studentCatalogueApi,/programmeAndSubjectResourceAccessAllowed\(linked,programmeRows,activeProgrammeIdSet,subjectAccess,privateProgrammeAccessSet\)/);
 assert.match(studentCatalogueApi,/libraries:\(libraries\|\|\[\]\)\.map\(library/);
 const publicLibraryApi = api.slice(api.indexOf("if (action === 'public-library' && request.method === 'GET')"),api.indexOf("if (action === 'public-pool' && request.method === 'GET')"));
-assert.match(publicLibraryApi,/programmeResourceAccessAllowed\(linked,programmeRows,activeProgrammeIdSet\)/);
+assert.match(publicLibraryApi,/programmeResourceAccessAllowed\(linked,programmeRows,activeProgrammeIdSet,privateProgrammeAccessSet\)/);
 
 const attemptStartApi = api.slice(api.indexOf("if (action === 'attempt-start' && request.method === 'POST')"),api.indexOf("if (action === 'attempt' && request.method === 'POST')"));
 const attemptSubmitApi = api.slice(api.indexOf("if (action === 'attempt' && request.method === 'POST')"));

@@ -34,8 +34,8 @@ assert.ok(!openProgramme.includes('portalGo('), 'Student Open Programme must not
 assert.ok(app.includes('function academyPreviewProgramme(programmeId)'), 'Admin programme preview must exist.');
 assert.ok(app.includes('const adminPreview=Boolean(state.academyPreviewMode&&auth.token)'), 'Private programme preview must be limited to administrator preview mode.');
 assert.ok(app.includes('window.studentAccountOpenSubject(courseId);return;'), 'Programme subjects must open their dedicated page.');
-assert.ok(api.includes("p.access_mode === 'public' || activeProgrammeIds.includes(String(p.id))"), 'Private programmes must remain restricted to entitled students.');
-assert.ok(api.includes("programme.access_mode==='private'&&!(await studentHasEntitlement(context,student.id,'programme',programme.id))"), 'Private Question Bank access must retain its entitlement check.');
+assert.ok(api.includes("p.access_mode === 'public' || privateProgrammeAccessSet.has(String(p.id))"), 'Private programmes must require a student-specific link or password grant, not a paid subscription.');
+assert.ok(api.includes('studentProgrammeAccessGranted(context,student.id,programme)'), 'Private Question Bank access must distinguish private grants from paid entitlements.');
 
 for (const group of ['PROGRAMME SETTINGS','LEARNING CONTENT','STUDENT ACCESS','Preview as student']) {
   assert.ok(app.includes(group), 'Administrator Academy toolbar must include ' + group + '.');

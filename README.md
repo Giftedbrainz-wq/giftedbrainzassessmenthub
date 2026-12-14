@@ -1,4 +1,16 @@
-# Gifted Brainz Assessment Hub — v65.8.9
+# Gifted Brainz Assessment Hub — v65.9.0
+
+## Release 65.9.0 — shareable Academy programme entry
+
+- Add a **Copy share link** action to each published Academy programme in the administrator workspace.
+- Open shared programme links directly on that programme's detail page, including when opened in a browser with an administrator session.
+- Keep the shared programme context through student sign-in and email registration verification, returning the learner to the programme instead of the general dashboard.
+- Make registration/sign-in entry clear on public and private programme detail pages.
+- Replace emoji-style navigation arrows in the application with plain arrow symbols.
+- Add Academy share-link regression checks to `npm run check`.
+- No new database migration is required for this release.
+
+
 
 **Canonical branch: `main`.** EdgeOne should deploy `main` only. The v58-preview line has been consolidated into main; archived branches are not deployment targets.
 
@@ -45,9 +57,9 @@
 
 The mainline contains the upgraded public homepage, central loading experience, redesigned student workspace, student management, Academy LMS, engagement and operations tools, intelligence centre, global feedback, SVG icon system, examination and question-bank workflows, CBT libraries, question pools, study mode, and existing administrator features.
 
-## Current UI and Academy experience (v65.8.7)
+## Current UI and Academy experience (v65.9.0)
 
-The current `main` release uses a unified small circular spinner with the label **Loading...**, shown only for operations that genuinely need to wait. The Academy student experience is organised into separate programme, subject, topic and resource pages. The administrator programme toolbar groups programme settings, learning content and student access, with a student-facing preview for published programmes. Refined Gifted Brainz gold accents and outlined SVG icons are used alongside the navy-and-white brand palette.
+The current `main` release uses a unified small circular spinner with the label **Loading...**, shown only for operations that genuinely need to wait. The Academy student experience is organised into separate programme, subject, topic and resource pages. The administrator programme toolbar groups programme settings, learning content and student access, with a student-facing preview and a copyable direct share link for each published programme. Refined Gifted Brainz gold accents and outlined SVG icons are used alongside the navy-and-white brand palette.
 
 ## Academy programme model
 

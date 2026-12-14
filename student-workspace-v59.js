@@ -39,9 +39,9 @@
     }
     if(preview){
       return '<aside class="gb61-sidebar gb61-preview-sidebar" aria-label="Student workspace programme preview">'+
-        '<a class="gb61-sidebar-brand" href="'+location.pathname+'"><img src="assets/icon.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>STUDENT WORKSPACE</small></span></a>'+
+        '<div class="gb61-sidebar-header"><a class="gb61-sidebar-brand" href="'+location.pathname+'"><img src="assets/icon.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>STUDENT WORKSPACE</small></span></a><button type="button" class="gb61-mobile-nav-toggle" aria-label="Open student navigation" aria-expanded="false" aria-controls="gb61StudentNav" onclick="studentWorkspaceMenuToggle(this)"><span aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('menu',18):'☰')+'</span><span class="gb61-menu-toggle-label">Menu</span></button></div>'+
         '<div class="gb61-sidebar-profile"><div class="gb61-avatar">G</div><div><strong>Guest learner</strong><small>Programme preview</small></div><span class="gb61-profile-dot" aria-hidden="true"></span></div>'+
-        '<nav class="gb61-sidebar-nav" aria-label="Programme navigation"><div class="gb61-nav-group"><span class="gb61-nav-label">LEARNING</span><button type="button" class="gb61-nav-item active" aria-current="page"><span class="gb61-nav-icon" aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('book-open',16):'')+'</span><span>Programme details</span><i aria-hidden="true"></i></button></div></nav>'+
+        '<nav class="gb61-sidebar-nav" id="gb61StudentNav" aria-label="Programme navigation"><div class="gb61-nav-group"><span class="gb61-nav-label">LEARNING</span><button type="button" class="gb61-nav-item active" aria-current="page"><span class="gb61-nav-icon" aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('book-open',16):'')+'</span><span>Programme details</span><i aria-hidden="true"></i></button></div></nav>'+
       '</aside>';
     }
     var student=state.studentAccountData&&state.studentAccountData.student||state.studentAccount||{};
@@ -61,9 +61,9 @@
       return '<div class="gb61-nav-group"><span class="gb61-nav-label">'+group.label+'</span>'+items+'</div>';
     }).join('');
     return '<aside class="gb61-sidebar" aria-label="Student workspace sidebar">'+
-      '<a class="gb61-sidebar-brand" href="'+location.pathname+'"><img src="assets/icon.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>STUDENT WORKSPACE</small></span></a>'+
+      '<div class="gb61-sidebar-header"><a class="gb61-sidebar-brand" href="'+location.pathname+'"><img src="assets/icon.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>STUDENT WORKSPACE</small></span></a><button type="button" class="gb61-mobile-nav-toggle" aria-label="Open student navigation" aria-expanded="false" aria-controls="gb61StudentNav" onclick="studentWorkspaceMenuToggle(this)"><span aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('menu',18):'☰')+'</span><span class="gb61-menu-toggle-label">Menu</span></button></div>'+
       '<div class="gb61-sidebar-profile"><div class="gb61-avatar">'+esc(initials)+'</div><div><strong>'+esc(name)+'</strong><small>Student account</small></div><span class="gb61-profile-dot" aria-hidden="true"></span></div>'+
-      '<nav class="gb61-sidebar-nav" aria-label="Student workspace navigation">'+nav+'</nav>'+
+      '<nav class="gb61-sidebar-nav" id="gb61StudentNav" aria-label="Student workspace navigation">'+nav+'</nav>'+
       '<div class="gb61-sidebar-bottom"><div class="gb61-sidebar-motto"><span>'+(window.gb62Icon?window.gb62Icon('sparkles',16):'')+'</span><div><strong>Keep learning.</strong><small>Every step moves you forward.</small></div></div></div>'+
     '</aside>';
   }
@@ -142,7 +142,21 @@
     return 'Available';
   }
 
+  function studentAccountMenuClose(sidebar){
+    sidebar=sidebar||document.querySelector('.gb61-sidebar');
+    if(sidebar)sidebar.classList.remove('gb61-menu-open');
+    var button=sidebar&&sidebar.querySelector('.gb61-mobile-nav-toggle');
+    if(button){button.setAttribute('aria-expanded','false');button.setAttribute('aria-label','Open student navigation');}
+  }
+  function studentWorkspaceMenuToggle(button){
+    var sidebar=button&&button.closest('.gb61-sidebar');
+    if(!sidebar)return;
+    var isOpen=sidebar.classList.toggle('gb61-menu-open');
+    button.setAttribute('aria-expanded',String(isOpen));
+    button.setAttribute('aria-label',isOpen?'Close student navigation':'Open student navigation');
+  }
   function studentAccountNavigate(page){
+    studentAccountMenuClose();
     var allowed=['dashboard','assessments','pools','my-academy','results','services','profile'];
     if(allowed.indexOf(page)<0)return;
     if(!studentAuth.token){
@@ -1020,6 +1034,8 @@
   window.studentAccountDashboard=studentAccountDashboard;
   window.studentAccountDashboardError=studentAccountDashboardError;
   window.studentAccountNavigate=studentAccountNavigate;
+  window.studentWorkspaceMenuToggle=studentWorkspaceMenuToggle;
+  window.studentWorkspaceMenuClose=studentAccountMenuClose;
   window.studentOpenLearningCatalogue=studentOpenLearningCatalogue;
   window.loadStudentLearningCatalogue=loadStudentLearningCatalogue;
   window.loadStudentResultsPage=loadStudentResultsPage;

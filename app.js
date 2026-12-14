@@ -3363,7 +3363,13 @@ async function loadStudent(slug,challengeSlug=''){studyAiReset();state.studentPo
     }
     state.studentStage='intro';renderStudent();
   }catch(e){
-    if(e.payload?.studentAccountRequired){state.studentPortalError=e.message;state.studentPortalPage=(studentAuth.token&&e.status===403)?'denied':'login';render();return;}
+    if(e.payload?.studentAccountRequired){
+      state.studentPortalError=(studentAuth.token&&e.status===403)?e.message:'';
+      state.studentPortalNotice=(studentAuth.token&&e.status===403)?'':'Sign in with your Google account to continue to this CBT. You will return to this same assessment automatically after signing in.';
+      state.studentPendingQuizSlug=slug;
+      state.studentPortalPage=(studentAuth.token&&e.status===403)?'denied':'login';
+      render();return;
+    }
     if(state.studentBiltzSlug){app.innerHTML='<div class="student-landing"><div class="student-card"><h1>Challenge unavailable</h1><p>This feature has been retired. Please use an ordinary CBT link.</p></div></div>';return;}
     if(e.payload?.paidQuiz||e.payload?.accessKind==='paid'){renderPaidQuizGate({quizSlug:e.payload.quizSlug||slug,quizName:e.payload.quizName||'Paid CBT'});return;}
     if(e.payload?.quizAccessRequired||e.payload?.accessKind==='quiz'){renderPrivateQuizGate({quizSlug:e.payload.quizSlug||slug,quizName:e.payload.quizName||'Private quiz',});return;}

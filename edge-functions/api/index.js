@@ -720,7 +720,7 @@ function htmlEscape(value) {
   return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
 
-async function checkStudentQuizAccess(context, request, quizId) {
+async function checkStudentQuizAccess(context, request, quizId, options = {}) {
   const programmeGate = await programmeResourceGate(context, request, 'assessment', quizId);
   if (!programmeGate.ok) return {
     ok:false,status:programmeGate.status||403,message:programmeGate.message,
@@ -732,10 +732,21 @@ async function checkStudentQuizAccess(context, request, quizId) {
   ]);
   const access = rows?.[0] || { access_mode: 'public', max_attempts: null };
   const planGated = Boolean(planLinks?.length) || access.access_mode === 'paid';
+  const student = programmeGate.student || await studentSessionForRequest(context, request);
+
+  // Every ordinary CBT link requires a verified Gifted Brainz student session,
+  // including assessments whose commercial access mode is Public. Challenge
+  // participation can explicitly preserve its separate participant flow.
+  if (!student && options.allowAnonymous !== true) return {
+    ok:false,status:401,
+    message:'Sign in with your Google account to continue to this CBT.',
+    studentAccountRequired:true
+  };
+
   const now = Date.now();
   if (access.starts_at && Date.parse(access.starts_at) > now) return { ok: false, status: 409, message: 'This assessment has not opened yet.' };
   if (access.ends_at && Date.parse(access.ends_at) <= now) return { ok: false, status: 409, message: 'The assessment access window has closed.' };
-  const student = programmeGate.student || await studentSessionForRequest(context, request);
+
   // Only an active private-programme subscription overrides a CBT's standalone
   // private/assigned/paid access settings. A public-programme link alone does not.
   if (programmeGate.privateProgrammeAuthorized) {
@@ -4725,10 +4736,10 @@ async function handler(context) {
       if (!rows.length) return bad('Quiz not found or not published.', 404);
       const deviceId=deviceIdForRequest(request);
       const quiz=rows[0];
-      const studentGate=await checkStudentQuizAccess(context,request,quiz.id);
-      if(!studentGate.ok)return json({error:studentGate.message,studentAccountRequired:!!studentGate.studentAccountRequired},studentGate.status);
       const biltzSlug=cleanText(url.searchParams.get('biltz'));
       const biltzAttemptId=cleanText(url.searchParams.get('attemptId'));
+      const studentGate=await checkStudentQuizAccess(context,request,quiz.id,{allowAnonymous:Boolean(biltzSlug)});
+      if(!studentGate.ok)return json({error:studentGate.message,studentAccountRequired:!!studentGate.studentAccountRequired},studentGate.status);
       const biltzAccess=await validateBiltzQuizAccess(context,{quizId:quiz.id,challengeSlug:biltzSlug,deviceId,attemptId:biltzSlug?biltzAttemptId:''});
       if(!biltzAccess.ok)return bad(biltzAccess.message,biltzAccess.status);
       if(!biltzAccess.challenge&&!studentGate.access?.programmeLinked){
@@ -4848,10 +4859,11 @@ async function handler(context) {
       const quizRows = await sb(context, 'quizzes', { query: `select=id,slug,title,access_mode,settings&status=eq.published&id=eq.${enc(quizId)}&limit=1` });
       if (!quizRows.length) return bad('Quiz not found or not published.', 404);
       const deviceId=deviceIdForRequest(request);
-      const biltzAccess=await validateBiltzQuizAccess(context,{quizId,challengeSlug:cleanText(url.searchParams.get('biltz')),deviceId,attemptId:cleanText(url.searchParams.get('attemptId'))});
+      const mediaBiltzSlug=cleanText(url.searchParams.get('biltz'));
+      const biltzAccess=await validateBiltzQuizAccess(context,{quizId,challengeSlug:mediaBiltzSlug,deviceId,attemptId:cleanText(url.searchParams.get('attemptId'))});
       if(!biltzAccess.ok)return bad(biltzAccess.message,biltzAccess.status);
       if(!biltzAccess.challenge){
-        const studentGate = await checkStudentQuizAccess(context, request, quizId);
+        const studentGate = await checkStudentQuizAccess(context, request, quizId,{allowAnonymous:Boolean(mediaBiltzSlug)});
         if (!studentGate.ok) return json({ error: studentGate.message, studentAccountRequired: !!studentGate.studentAccountRequired }, studentGate.status);
         if(cbtSchedulePhase(normalizeSettings(quizRows[0].settings))==='upcoming')return bad('The CBT questions are not available before the scheduled opening time.',409);
         if(quizRows[0].access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return privateQuizDenied(quizRows[0],await getAdministratorWhatsAppNumber(context));
@@ -4942,12 +4954,13 @@ async function handler(context) {
       const quizRows = await sb(context, 'quizzes', { query: `select=id,slug,title,duration,pass_mark,student_fields,settings,status,access_mode&status=eq.published&id=eq.${enc(quizId)}&limit=1` });
       if (!quizRows.length) return bad('Quiz not found or not published.', 404);
       const quiz = quizRows[0];
-      const studentGate = await checkStudentQuizAccess(context, request, quiz.id);
+      const challengeSlug=cleanText(body.challengeSlug);
+      const studentGate = await checkStudentQuizAccess(context, request, quiz.id,{allowAnonymous:Boolean(challengeSlug)});
       if(!studentGate.ok)return json({error:studentGate.message,studentAccountRequired:!!studentGate.studentAccountRequired},studentGate.status);
       const settings = normalizeSettings(quiz.settings);
       const deviceId = deviceIdForRequest(request,body);
       if (!deviceId) return bad('A device identifier is required to track CBT attempts. Please enable browser storage and try again.', 400);
-      const biltzAccess=await validateBiltzQuizAccess(context,{quizId,challengeSlug:cleanText(body.challengeSlug),deviceId,starting:true});
+      const biltzAccess=await validateBiltzQuizAccess(context,{quizId,challengeSlug,deviceId,starting:true});
       if(!biltzAccess.ok)return bad(biltzAccess.message,biltzAccess.status);
       if(!biltzAccess.challenge){
         const phase=cbtSchedulePhase(settings);

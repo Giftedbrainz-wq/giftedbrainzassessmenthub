@@ -135,7 +135,7 @@ assert.match(app, /function quizAnalyticsPanel\(\)\{const r=state\.analyticsDeta
 
 assert.match(html, /student-workspace-v61\.css\?v=65\.0\.0/);
 assert.match(html, /student-workspace-v59\.js\?v=65\.9\.2/);
-assert.equal(packageJson.version, '65.9.2');
+assert.equal(packageJson.version, '65.9.3');
 const compactMarkup = feedback.slice(feedback.indexOf('function makeCompactIndicator'), feedback.indexOf('function setCompactMessage'));
 assert.match(compactMarkup, /gb63-compact-label.*Loading\.\.\./);
 const overlayMarkup = feedback.slice(feedback.indexOf('function makeOverlay(action)'), feedback.indexOf('function makeCompactIndicator'));

@@ -10,13 +10,13 @@
     users:'👥',megaphone:'📣',trend:'📈',clipboard:'📋',book:'📚','book-open':'📖',
     pen:'✍️',sparkles:'✨',trophy:'🏆',message:'💬',library:'🗂️',brain:'🧠',
     settings:'⚙️',clock:'⏰',mail:'✉️',user:'👤',puzzle:'🧩',medal:'🏅',
-    check:'✅','arrow-right':'➡️','arrow-up-right':'↗️',upload:'📤',search:'🔍',
+    check:'✅','arrow-right':'','arrow-up-right':'',upload:'📤',search:'🔍',
     bell:'🔔',file:'📎',shield:'🛡️',calendar:'📅',calculator:'🧮',
     'circle-help':'❓',menu:'🗂️',plus:'➕',trash:'🗑️',alert:'⚠️',link:'🔗',
     star:'⭐',bot:'🤖',target:'🎯',crown:'👑',eye:'👁️',image:'🖼️',flag:'🏁',
     x:'❌','credit-card':'💳','lock-keyhole':'🔒',naira:'💰',diamond:'💎',
     monitor:'🖥️',certificate:'📜',play:'▶️',download:'📥',refresh:'🔄',
-    hourglass:'⏳',copy:'📋','arrow-left':'⬅️','arrow-down':'⬇️',circle:'⚪',
+    hourglass:'⏳',copy:'📋','arrow-left':'','arrow-down':'',circle:'⚪',
     'file-text':'📄',video:'🎥',lightbulb:'💡'
   };
   /* Convert legacy monochrome pictograms to genuine platform-rendered emoji.
@@ -25,10 +25,10 @@
   var legacySymbols={
     '▦':'🗂️','▤':'📋','▧':'🗂️','⊞':'➕','◷':'⏰','⌂':'🏠','◎':'🎯',
     '✦':'✨','✉':'✉️','✓':'✅','▥':'📊','▣':'📋','✗':'❌','★':'⭐',
-    '☆':'⭐','✏':'✏️','✎':'✏️','✧':'✨','➤':'➡️','◫':'🖥️','♙':'👤',
+    '☆':'⭐','✏':'✏️','✎':'✏️','✧':'✨','➤':'','◫':'🖥️','♙':'👤',
     '₦':'💰','◇':'💎','▨':'📄','⏱':'⏱️','▶':'▶️','↧':'📥','↻':'🔄',
-    '⧉':'📋','↩':'⬅️','→':'➡️','←':'⬅️','↗':'↗️','×':'❌','＋':'➕',
-    '○':'⚪','◉':'🎯','ⓘ':'ℹ️','›':'➡️','↦':'➡️','↲':'⬅️'
+    '⧉':'📋','↩':'','→':'','←':'','↗':'','×':'❌','＋':'➕',
+    '○':'⚪','◉':'🎯','ⓘ':'ℹ️','›':'','↦':'','↲':''
   };
   function emojiFor(value){
     var key=String(value||'').trim().replace(/[\uFE0E\uFE0F]/g,'');

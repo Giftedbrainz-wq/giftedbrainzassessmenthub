@@ -25,14 +25,13 @@ for (const [label, handler] of [['Question Bank read', bankRead], ['Question Ban
 }
 
 assert.match(workspace, /function academyOutlineIcon\(name,size\)/);
-assert.match(workspace, /var emojiByName=\{/,
-  'Academy interface icons must be native emoji characters rather than SVG substitutes.');
-for (const emoji of ['🔒','🛡️','🌍','📖','📄','✅','📋','🔗','🧩','🎥','📎','📅']) {
-  assert.ok(workspace.includes(emoji), 'Missing native Academy emoji ' + emoji);
-}
+assert.match(workspace, /return window\.gb62Icon\?window\.gb62Icon\(name,fontSize\):''/,
+  'Academy functional icons must use the shared SVG line-icon renderer.');
+assert.match(workspace, /esc\(course\.icon_emoji\|\|'📘'\)/,
+  'Administrator-selected subject emoji must remain visible on student subject cards.');
 assert.match(workspace, /esc\(course\.icon_emoji\|\|'📘'\)/,
   'The administrator-selected subject emoji must appear on the student programme subject card.');
-assert.match(workspace, /if\(name==='arrow-right'\)return '<svg class="gb-academy-inline-arrow"/, 'Student subject navigation must use a simple SVG indicator, not an arrow emoji.');
+assert.match(workspace, /if\(name==='arrow-right'\)return '<span class="gb-academy-inline-arrow"[^>]*>→<\\/span>/, 'Student subject navigation must use a plain Unicode arrow.');
 assert.match(workspace, /esc\(course\.description\|\|'Explore this subject and its learning topics\.'\)/, 'Student subject rows must show their description.');
 assert.match(workspace, /topicCount\+' topics · '\+resourceCount\+' resources<\/em>/, 'Student subject rows must show topic and resource counts.');
 assert.ok(read('./academy-refinement-v66.css').includes('grid-template-columns:minmax(0,1fr)'), 'Student Academy subjects must use a full-width single-column list.');
@@ -46,5 +45,5 @@ assert.doesNotMatch(app, /saved as Unicode text/);
 assert.match(html, /academy-refinement-v66\.css\?v=65\.9\.2/);
 assert.match(html, /app\.js\?v=65\.9\.10/);
 assert.match(html, /student-workspace-v59\.js\?v=65\.9\.10/);
-assert.equal(pkg.version, '65.9.10');
+assert.equal(pkg.version, '65.9.11');
 console.log('Academy topic-specific Question Bank and native emoji regression checks passed.');

@@ -1,116 +1,73 @@
-/* Gifted Brainz v63 — shared SVG icon family and one central application loader. */
+/* Gifted Brainz v63 — shared native emoji icon family and one central application loader. */
 (function(){
   'use strict';
   if(window.__gb63FeedbackInstalled)return;
   window.__gb63FeedbackInstalled=true;
 
-  var iconPaths={
-    house:'<path d="m3 10 9-7 9 7"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-7h6v7"/>',
-    grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-    chart:'<path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 6-8"/>',
-    'chart-bars':'<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>',
-    globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/>',
-    graduation:'<path d="m2 10 10-6 10 6-10 6-10-6Z"/><path d="M6 12.5V17c3.8 2.7 8.2 2.7 12 0v-4.5"/><path d="M22 10v6"/>',
-    users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-    megaphone:'<path d="m3 11 18-5v12L3 13v-2Z"/><path d="m7 14 2 6h4l-2-5"/><path d="M21 10h2M21 15h2"/>',
-    trend:'<path d="m3 17 6-6 4 4 8-9"/><path d="M15 6h6v6"/>',
-    clipboard:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5h6V2H9zM9 11h6M9 15h6"/>',
-    book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>',
-    'book-open':'<path d="M2 4.5A2.5 2.5 0 0 1 4.5 2H12v19H4.5A2.5 2.5 0 0 0 2 23.5z"/><path d="M22 4.5A2.5 2.5 0 0 0 19.5 2H12v19h7.5a2.5 2.5 0 0 1 2.5 2.5z"/>',
-    pen:'<path d="m12 19 7-7 3 3-7 7H12v-3Z"/><path d="m18 13 3 3"/><path d="M4 20h5"/><path d="M4 16h5"/><path d="M4 12h5"/>',
-    sparkles:'<path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/>',
-    trophy:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4"/>',
-    message:'<path d="M21 11.5a8.5 8.5 0 0 1-9 8.5 9.5 9.5 0 0 1-4-.9L3 21l1.9-4.5A8.5 8.5 0 1 1 21 11.5Z"/>',
-    library:'<path d="M4 4v16M9 3v18M14 5l5-2 3 17-5 2z"/><path d="m16 8 3-.7"/>',
-    brain:'<path d="M12 18V5"/><path d="M8 7a3 3 0 0 1 5.5-1.5A3.5 3.5 0 0 1 19 9a3 3 0 0 1-1 5.8A3.2 3.2 0 0 1 12 18"/><path d="M12 18a3.2 3.2 0 0 1-6-3.2A3 3 0 0 1 5 9a3.5 3.5 0 0 1 5.5-3.5A3 3 0 0 1 12 7"/>',
-    settings:'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8Z"/>',
-    clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
-    user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-    puzzle:'<path d="M9 3h3a2 2 0 1 1 4 0h3v6a2 2 0 1 0 0 4v6h-6a2 2 0 1 0-4 0H3v-6a2 2 0 1 0 0-4V3h6Z"/>',
-    medal:'<circle cx="12" cy="8" r="6"/><path d="m8.2 13-1.2 9 5-3 5 3-1.2-9"/>',
-    check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
-    'arrow-right':'<path d="M5 12h14M13 6l6 6-6 6"/>',
-    'arrow-up-right':'<path d="M7 17 17 7M7 7h10v10"/>',
-    upload:'<path d="M12 16V4m-5 5 5-5 5 5"/><path d="M4 20h16"/>',
-    search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
-    bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
-    file:'<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h8"/>',
-    shield:'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/>',
-    calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
-    calculator:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/>',
-    'circle-help':'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4.2 2c-1.1.8-1.7 1.1-1.7 2.5M12 17h.01"/>',
-    menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
-    plus:'<path d="M12 5v14M5 12h14"/>',
-    trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 11v6M14 11v6"/>',
-    alert:'<path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5M12 17h.01"/>',
-    link:'<path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1"/>',
-    star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/>',
-    bot:'<rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M8 12h.01M16 12h.01M8 16h8"/>',
-    target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
-    crown:'<path d="m2 8 5 4 5-8 5 8 5-4-2 12H4L2 8Z"/>',
-    eye:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>',
-    image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/>',
-    flag:'<path d="M5 21V4M5 4c5-3 9 3 14 0v11c-5 3-9-3-14 0"/>',
-    x:'<path d="m6 6 12 12M18 6 6 18"/>',
-    'credit-card':'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
-    'lock-keyhole':'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/>',
-    naira:'<path d="M7 4v16M17 4v16M7 4l10 16M5 9h14M5 15h14"/>',
-    diamond:'<path d="m12 3 9 9-9 9-9-9 9-9Z"/>',
-    monitor:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
-    certificate:'<circle cx="12" cy="9" r="6"/><path d="m8 14-1 8 5-3 5 3-1-8"/><path d="m9.5 9 1.7 1.7L15 7"/>',
-    play:'<path d="m8 5 12 7-12 7V5Z"/>',
-    download:'<path d="M12 4v12m-5-5 5 5 5-5"/><path d="M4 20h16"/>',
-    refresh:'<path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.5 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.5-3"/>',
-    hourglass:'<path d="M6 2h12M6 22h12M7 2v4a5 5 0 0 0 5 5 5 5 0 0 1 5 5v4M17 2v4a5 5 0 0 1-5 5 5 5 0 0 0-5 5v4"/>',
-    copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
-    'arrow-left':'<path d="M19 12H5m6 6-6-6 6-6"/>',
-    'arrow-down':'<path d="M12 4v16m-6-6 6 6 6-6"/>',
-    circle:'<circle cx="12" cy="12" r="8"/>',
-    'file-text':'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>',
-    video:'<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3z"/>',
-    lightbulb:'<path d="M9 18h6M10 22h4M8.5 14.5A7 7 0 1 1 15.5 14.5c-.8.6-1.3 1.3-1.5 2.5h-4c-.2-1.2-.7-1.9-1.5-2.5Z"/><path d="M12 3v2M4.9 5.9l1.4 1.4M19.1 5.9l-1.4 1.4"/>',
+  /* One shared emoji renderer for administrator, student and public portals. */
+  var emojiByName={
+    house:'🏠',grid:'🗂️',chart:'📊','chart-bars':'📊',globe:'🌍',graduation:'🎓',
+    users:'👥',megaphone:'📣',trend:'📈',clipboard:'📋',book:'📚','book-open':'📖',
+    pen:'✍️',sparkles:'✨',trophy:'🏆',message:'💬',library:'🗂️',brain:'🧠',
+    settings:'⚙️',clock:'⏰',mail:'✉️',user:'👤',puzzle:'🧩',medal:'🏅',
+    check:'✅','arrow-right':'➡️','arrow-up-right':'↗️',upload:'📤',search:'🔍',
+    bell:'🔔',file:'📎',shield:'🛡️',calendar:'📅',calculator:'🧮',
+    'circle-help':'❓',menu:'🗂️',plus:'➕',trash:'🗑️',alert:'⚠️',link:'🔗',
+    star:'⭐',bot:'🤖',target:'🎯',crown:'👑',eye:'👁️',image:'🖼️',flag:'🏁',
+    x:'❌','credit-card':'💳','lock-keyhole':'🔒',naira:'💰',diamond:'💎',
+    monitor:'🖥️',certificate:'📜',play:'▶️',download:'📥',refresh:'🔄',
+    hourglass:'⏳',copy:'📋','arrow-left':'⬅️','arrow-down':'⬇️',circle:'⚪',
+    'file-text':'📄',video:'🎥',lightbulb:'💡'
   };
-  var glyphs={
-    '🏠':'house','📊':'chart','🌐':'globe','🎓':'graduation','👥':'users','📣':'megaphone','📈':'trend',
-    '📝':'clipboard','📚':'book','✍':'pen','✦':'sparkles','🏆':'trophy','💬':'message','🗂️':'library',
-    '🧠':'brain','⚙️':'settings','▦':'grid','▤':'clipboard','▧':'library','⊞':'grid','◷':'clock',
-    '⌂':'house','◎':'user','✉':'mail','🗓':'calendar','👤':'user','✓':'check','▥':'chart','📅':'calendar','🔔':'bell','📄':'file','🔒':'shield',
-    '🧩':'puzzle','▣':'grid','🏅':'medal','✅':'check','🔍':'search','📤':'upload','🧮':'calculator','❓':'circle-help','➕':'plus','🗑':'trash','⚠':'alert','🔐':'lock-keyhole','🔒':'lock-keyhole','🔗':'link','★':'star','☆':'star','🤖':'bot','🎯':'target','👑':'crown','👁':'eye','🖼':'image','🏁':'flag','✗':'x','💳':'credit-card','✏':'pen','✎':'pen','📖':'book-open','📕':'book','📘':'book','🗂':'library','⚙':'settings','✧':'sparkles','➤':'arrow-right','🏡':'house','◫':'monitor','♙':'user','₦':'naira','◇':'diamond','▨':'file','▥':'chart','⏳':'hourglass','⌛':'hourglass','⏱':'clock','▶':'play','↧':'download','↻':'refresh','⧉':'copy','↩':'arrow-left','→':'arrow-right','←':'arrow-left','↗':'arrow-up-right','↻':'refresh','↧':'download','↩':'arrow-left','×':'x','＋':'plus','○':'circle','◉':'circle','💡':'lightbulb','👑':'crown','🥈':'medal','🥉':'medal','ⓘ':'circle-help','›':'arrow-right','↦':'arrow-right','↲':'arrow-left'
+  /* Convert legacy monochrome pictograms to genuine platform-rendered emoji.
+     Existing emoji values are deliberately left untouched so subject choices
+     made by an administrator remain exactly as selected. */
+  var legacySymbols={
+    '▦':'🗂️','▤':'📋','▧':'🗂️','⊞':'➕','◷':'⏰','⌂':'🏠','◎':'🎯',
+    '✦':'✨','✉':'✉️','✓':'✅','▥':'📊','▣':'📋','✗':'❌','★':'⭐',
+    '☆':'⭐','✏':'✏️','✎':'✏️','✧':'✨','➤':'➡️','◫':'🖥️','♙':'👤',
+    '₦':'💰','◇':'💎','▨':'📄','⏱':'⏱️','▶':'▶️','↧':'📥','↻':'🔄',
+    '⧉':'📋','↩':'⬅️','→':'➡️','←':'⬅️','↗':'↗️','×':'❌','＋':'➕',
+    '○':'⚪','◉':'🎯','ⓘ':'ℹ️','›':'➡️','↦':'➡️','↲':'⬅️'
   };
+  function emojiFor(value){
+    var key=String(value||'').trim().replace(/[\uFE0E\uFE0F]/g,'');
+    return emojiByName[key]||legacySymbols[key]||'';
+  }
   function icon(name,size){
-    var key=glyphs[String(name||'')]||String(name||'');
-    var path=iconPaths[key];
-    if(!path)return '';
-    var n=Math.max(12,Math.min(28,Number(size)||18));
-    return '<svg class="gb62-svg-icon" xmlns="http://www.w3.org/2000/svg" width="'+n+'" height="'+n+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+path+'</svg>';
+    var emoji=emojiFor(name);
+    if(!emoji)return '';
+    var n=Math.max(12,Math.min(32,Number(size)||18));
+    return '<span class="gb62-emoji-icon" aria-hidden="true" style="font-size:'+n+'px">'+emoji+'</span>';
   }
   var iconSelectors='.ic,[class*="icon"],[class*="Icon"],[aria-hidden="true"],.gb61-nav-icon,.gb61-stat-icon,.gb61-quick-icon,.gb-choice-icon,.gb-subject-symbol,.gb-student-assessment-icon,.gb-student-resource-icon,.gb-student-group-icon,.gb-card-logo,.gb-account-emblem,.gb60-entry-icon,.gb61-course-placeholder,.gb61-chart-empty>span,.gb61-sidebar-motto>span,.gb61-welcome-decoration>span,.gb-academy-empty-workspace>span,.gb-programme-image>span,.gb-portal-empty>span,.gb63-admin-tab-icon,.gb-academy-row-icon,.gb-student-course-cover,.gb-student-resource-access,.gb-card-arrow,.gb-learning-link-card>span,.gb-academy-lesson-row>span,.gb-medal,.gb-rank-time,.feedback-spinner,.feedback-empty-icon,.gb-hero-stats>div>span,.quiz-engagement>span,.optional-channel-arrow,.extraction-step-num,.gb-quiz-stat-icon';
   var prefixSelectors='button,h1,h2,h3,h4,summary,b,strong,a,.empty,.tag,.gb55-card-title h3,.gb55-student-card h3,.gb-academy-empty-workspace h2,.gb60-entry-actions strong,.gb-student-resource-access,.gb-shared-passage-note,.extract-warning,.passage-preview>b';
   function normalizeIconNode(node){
-    if(!node||node.querySelector('svg'))return;
+    if(!node||node.querySelector('svg')||
+       (node.classList&&(node.classList.contains('gb62-emoji-icon')||node.classList.contains('gb63-emoji-prefix')))||
+       node.querySelector('.gb62-emoji-icon,.gb63-emoji-prefix'))return;
     var key=(node.textContent||'').trim().replace(/[\uFE0E\uFE0F]/g,'');
-    var svg=icon(key,18);
-    if(svg){node.innerHTML=svg;node.classList.add('gb62-icon-ready');}
+    var emoji=emojiFor(key);
+    if(emoji){node.innerHTML=icon(key,18);node.classList.add('gb62-icon-ready');}
   }
   function normalizePrefixNode(node){
-    if(!node||node.querySelector('.gb63-icon-prefix'))return;
+    if(!node||node.querySelector('.gb63-emoji-prefix'))return;
     var first=node.firstChild;
     if(!first||first.nodeType!==3)return;
     var value=first.nodeValue||'',trimmed=value.replace(/^\s+/,'');
-    var candidates=Object.keys(glyphs).sort(function(a,b){return b.length-a.length;});
+    var candidates=Object.keys(legacySymbols).sort(function(a,b){return b.length-a.length;});
     for(var i=0;i<candidates.length;i++){
       var glyph=candidates[i];
       if(trimmed.indexOf(glyph)!==0)continue;
-      var svg=icon(glyph,16);
-      if(!svg)continue;
+      var emoji=legacySymbols[glyph];
+      if(!emoji)continue;
       var wrapper=document.createElement('span');
-      wrapper.className='gb63-icon-prefix';
+      wrapper.className='gb63-emoji-prefix';
       wrapper.setAttribute('aria-hidden','true');
-      wrapper.innerHTML=svg;
+      wrapper.textContent=emoji;
       var leading=value.slice(0,value.indexOf(trimmed));
       node.insertBefore(wrapper,first);
-      first.nodeValue=leading+trimmed.slice(glyph.length).replace(/^[\\uFE0E\\uFE0F]/,'').replace(/^\\s+/,' ');
+      first.nodeValue=leading+trimmed.slice(glyph.length).replace(/^[\uFE0E\uFE0F]/,'').replace(/^\s+/,' ');
       return;
     }
   }
@@ -121,7 +78,6 @@
     root.querySelectorAll(iconSelectors).forEach(normalizeIconNode);
     root.querySelectorAll(prefixSelectors).forEach(normalizePrefixNode);
   }
-
   window.gb62Icon=icon;
   window.gb62NormalizeIcons=normalizeIcons;
 

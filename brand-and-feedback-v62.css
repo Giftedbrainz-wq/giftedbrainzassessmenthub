@@ -214,3 +214,15 @@ html[data-gb-theme="light"] body{background:#f3f7fc}
   .gb62-operation-spinner,.gb62-operation-track i,.gb62-inline-spinner,
   .gb62-boot-brand:before,.gb62-boot-brand:after,.gb62-boot-spinner,.gb62-boot-progress i{animation:none!important}
 }
+
+
+/* Native, full-colour platform emoji for every application icon surface. */
+.gb62-emoji-icon,.gb63-emoji-prefix,[class*="icon"],[class*="Icon"],.ic,.gb61-nav-icon,.gb61-stat-icon,.gb61-quick-icon,.gb-subject-symbol,.gb-student-assessment-icon,.gb-student-resource-icon,.gb-student-group-icon,.gb-card-logo,.gb-account-emblem,.gb60-entry-icon,.gb61-course-placeholder,.gb-academy-course-choice-icon,.gb-academy-subject-page-icon,.gb-academy-programme-page-icon{
+  font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif!important;
+  font-variant-emoji:emoji;
+}
+.gb62-emoji-icon,.gb63-emoji-prefix{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  line-height:1;vertical-align:middle;font-weight:400;
+}
+.gb63-emoji-prefix{font-size:16px;margin-right:2px}

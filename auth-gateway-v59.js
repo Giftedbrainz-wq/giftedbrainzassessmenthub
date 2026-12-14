@@ -87,7 +87,7 @@ function gb59LoginMarkup(){
       '<span class="gb60-login-kicker">STUDENT PORTAL</span>'+
       '<h1>'+title+'</h1>'+
       tabs+errorHtml+noticeHtml+form+
-      '<a class="gb60-back-home" href="'+location.pathname+'">← Back to homepage</a>'+
+      '<a class="gb60-back-home" href="'+location.pathname+'">⬅️ Back to homepage</a>'+
     '</div></section>'+
     '<footer class="gb60-login-footer">Gifted Brainz Assessment Examination Academy</footer>'+
   '</main>';
@@ -276,19 +276,19 @@ function gb59StudentDashboardDiscoveryBlocks() {
   var bySlug = new Map(published.map(function (item) { return [String(item.slug), item]; }));
   var recent = (Array.isArray(records) ? records : []).map(function (item) { return bySlug.get(String(item && item.slug || '')); }).filter(Boolean).slice(0, 4);
   var card = function (quiz, label) {
-    return '<article class="gb59-discovery-card"><div class="gb59-discovery-card-top"><span>▤</span><em>' + esc(label) + '</em></div>' +
+    return '<article class="gb59-discovery-card"><div class="gb59-discovery-card-top"><span>📋</span><em>' + esc(label) + '</em></div>' +
       '<strong>' + esc(quiz.title) + '</strong><p>' + esc(quiz.description || 'Published assessment') + '</p>' +
       '<small>' + (Number(quiz.duration) || 0) + ' minutes · Pass mark ' + (Number(quiz.pass_mark) || 0) + '%</small>' +
-      '<button class="gb-btn gb-btn-navy" onclick="studentAccountOpenAssessment(&quot;' + escAttr(quiz.slug) + '&quot;)">Open assessment →</button></article>';
+      '<button class="gb-btn gb-btn-navy" onclick="studentAccountOpenAssessment(&quot;' + escAttr(quiz.slug) + '&quot;)">Open assessment ➡️</button></article>';
   };
   return '<section class="gb59-dashboard-shortcuts">' +
-    '<button class="gb59-shortcut gb59-shortcut-assessment" onclick="portalGo(&#39;assessments&#39;)"><span>▤</span><div><strong>Assessment Centre</strong><small>Explore JAMB, WAEC, NECO and other published examinations.</small></div><b>→</b></button>' +
-    '<button class="gb59-shortcut gb59-shortcut-academy" onclick="portalGo(&#39;academy&#39;)"><span>⌂</span><div><strong>Gifted Brainz Academy</strong><small>Browse programmes, courses and guided learning.</small></div><b>→</b></button>' +
+    '<button class="gb59-shortcut gb59-shortcut-assessment" onclick="portalGo(&#39;assessments&#39;)"><span>📋</span><div><strong>Assessment Centre</strong><small>Explore JAMB, WAEC, NECO and other published examinations.</small></div><b>➡️</b></button>' +
+    '<button class="gb59-shortcut gb59-shortcut-academy" onclick="portalGo(&#39;academy&#39;)"><span>🏠</span><div><strong>Gifted Brainz Academy</strong><small>Browse programmes, courses and guided learning.</small></div><b>➡️</b></button>' +
     '</section>' +
     '<section class="gb59-discovery-section"><div class="gb59-discovery-heading"><div><span class="gb-portal-kicker">PICK UP WHERE YOU LEFT OFF</span><h2>Recently accessed assessments</h2></div></div>' +
       (recent.length ? '<div class="gb59-discovery-grid">' + recent.map(function (quiz) { return card(quiz, 'RECENTLY OPENED'); }).join('') + '</div>' : '<div class="gb59-discovery-empty">Assessments you open will appear here for quick access.</div>') +
     '</section>' +
-    '<section class="gb59-discovery-section"><div class="gb59-discovery-heading"><div><span class="gb-portal-kicker">FRESH FROM GIFTED BRAINZ</span><h2>Recently published assessments</h2></div><button class="gb-text-link" onclick="portalGo(&#39;assessments&#39;)">Browse all examinations →</button></div>' +
+    '<section class="gb59-discovery-section"><div class="gb59-discovery-heading"><div><span class="gb-portal-kicker">FRESH FROM GIFTED BRAINZ</span><h2>Recently published assessments</h2></div><button class="gb-text-link" onclick="portalGo(&#39;assessments&#39;)">Browse all examinations ➡️</button></div>' +
       (published.length ? '<div class="gb59-discovery-grid">' + published.slice(0, 4).map(function (quiz) { return card(quiz, 'PUBLISHED'); }).join('') + '</div>' : '<div class="gb59-discovery-empty">New assessments will appear here when they are published.</div>') +
     '</section>';
 }

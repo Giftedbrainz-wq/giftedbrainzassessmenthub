@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const shared = read('./global-feedback-v63.js');
+const app = read('./app.js');
+const student = read('./student-workspace-v59.js');
+const auth = read('./auth-gateway-v59.js');
+const publicHome = read('./public-home-v60.js');
+const css = read('./brand-and-feedback-v62.css');
+const html = read('./index.html');
+const pkg = JSON.parse(read('./package.json'));
+
+assert.match(shared, /var emojiByName=\{/);
+assert.match(shared, /var legacySymbols=\{/);
+assert.match(shared, /class="gb62-emoji-icon"/);
+assert.match(shared, /className='gb63-emoji-prefix'/);
+assert.match(shared, /font-size:/);
+assert.doesNotMatch(shared, /return '<svg class="gb62-svg-icon"/, 'The shared icon helper must not emit monochrome SVG icons.');
+assert.doesNotMatch(shared, /var iconPaths=\{/, 'The previous SVG icon path map must be removed.');
+assert.match(shared, /window\.gb62Icon=icon/);
+assert.match(shared, /MutationObserver/, 'Dynamically rendered portal icons must also be normalized.');
+for (const emoji of ['🏠','📊','🌍','🎓','👥','📣','📋','📚','📖','✍️','✨','🏆','🧠','⚙️','🧩','✅','➡️','🔍','🔔','🛡️','📅','🧮','❓','➕','🗑️','⚠️','🔗','⭐','🤖','🎯','👑','💳','🔒','💎','🖥️','📜','📥','🔄','⏳','⬅️','⬇️','📄','🎥','💡']) {
+  assert.ok(shared.includes(emoji), 'Missing native emoji mapping: '+emoji);
+}
+assert.match(app, /window\.gb62Icon\?window\.gb62Icon\(icon,18\)/, 'Administrator navigation must use the shared emoji renderer.');
+assert.match(student, /window\.gb62Icon\?window\.gb62Icon\(item\[1\],16\)/, 'Student navigation must use the shared emoji renderer.');
+assert.match(student, /course\.icon_emoji\|\|'📘'/, 'Student Academy subjects must retain administrator-selected emoji.');
+assert.match(auth, /<span>📋<\/span>/, 'Student account shortcuts must use real emoji.');
+assert.match(auth, /<span>🏠<\/span>/, 'Academy shortcut must use a real emoji.');
+assert.match(publicHome, /window\.gb62Icon\?window\.gb62Icon\('graduation'/, 'Public home icons must use the shared emoji renderer.');
+assert.match(css, /Apple Color Emoji/);
+assert.match(css, /font-variant-emoji:emoji/);
+assert.match(html, /global-feedback-v63\.js\?v=65\.8\.10/);
+assert.match(html, /auth-gateway-v59\.js\?v=65\.8\.10/);
+assert.match(html, /brand-and-feedback-v62\.css\?v=65\.8\.10/);
+assert.equal(pkg.version, '65.8.10');
+console.log('PASS: global administrator, student, Academy and public-portal icons use native platform emoji.');

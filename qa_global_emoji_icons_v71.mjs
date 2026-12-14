@@ -26,7 +26,7 @@ assert.doesNotMatch(shared, /return '<svg class="gb62-svg-icon"/, 'The shared ic
 assert.doesNotMatch(shared, /var iconPaths=\{/, 'The previous SVG icon path map must be removed.');
 assert.match(shared, /window\.gb62Icon=icon/);
 assert.match(shared, /MutationObserver/, 'Dynamically rendered portal icons must also be normalized.');
-for (const emoji of ['🏠','📊','🌍','🎓','👥','📣','📋','📚','📖','✍️','✨','🏆','🧠','⚙️','🧩','✅','➡️','🔍','🔔','🛡️','📅','🧮','❓','➕','🗑️','⚠️','🔗','⭐','🤖','🎯','👑','💳','🔒','💎','🖥️','📜','📥','🔄','⏳','⬅️','⬇️','📄','🎥','💡']) {
+for (const emoji of ['🏠','📊','🌍','🎓','👥','📣','📋','📚','📖','✍️','✨','🏆','🧠','⚙️','🧩','✅','🔍','🔔','🛡️','📅','🧮','❓','➕','🗑️','⚠️','🔗','⭐','🤖','🎯','👑','💳','🔒','💎','🖥️','📜','📥','🔄','⏳','📄','🎥','💡']) {
   assert.ok(shared.includes(emoji), 'Missing native emoji mapping: '+emoji);
 }
 assert.match(app, /window\.gb62Icon\?window\.gb62Icon\(icon,18\)/, 'Administrator navigation must use the shared emoji renderer.');
@@ -38,8 +38,7 @@ assert.match(publicHome, /window\.gb62Icon\?window\.gb62Icon\('graduation'/, 'Pu
 assert.match(css, /Apple Color Emoji/);
 assert.match(css, /font-variant-emoji:emoji/);
 assert.ok(premiumCss.includes('content:"✨"'));
-assert.ok(examCss.includes("content:'⬇️'"));
-assert.ok(examCss.includes("content:'⬆️'"));
+assert.doesNotMatch(examCss, /⬇️|⬆️/u, 'Assessment passage controls must not use arrow emoji.');
 assert.ok(dailyPremiumCss.includes('content:"✨"'));
 assert.ok(portalCss.includes("content:'✅'"));
 assert.match(html, /global-feedback-v63\.js\?v=65\.8\.10/);
@@ -55,12 +54,21 @@ assert.ok(html.includes('exam-workspace-v51.css?v=65.8.11'));
 assert.ok(html.includes('daily-premium-v51.12.css?v=65.8.11'));
 assert.ok(html.includes('portal-v52.css?v=65.8.11'));
 assert.equal(pkg.version, '65.9.1');
+const arrowEmojiPattern = /➡️|⬅️|↗️|↘️|↙️|↖️|↩️|↪️|⤴️|⤵️|⬆️|⬇️|↔️|↕️|⏩|⏪|⏫|⏬/u;
+for (const [label, source] of [['admin app',app],['student workspace',student],['student auth',auth],['public home',publicHome],['Daily Challenge',daily],['channel prompt',channel],['shared icon helper',shared],['assessment styles',examCss]]) {
+  assert.doesNotMatch(source, arrowEmojiPattern, label+' must not contain arrow emoji decorations.');
+}
+assert.match(shared, /\['➤','↩','→','←','↗','›','↦','↲'\]\.indexOf\(key\)>=0/,
+  'The shared icon normaliser must strip legacy arrow glyphs instead of converting them to emoji.');
+assert.match(shared, /first\.nodeValue=leading\+trimmed\.slice\(glyph\.length\)/,
+  'Arrow glyph prefixes must be removed from existing rendered text.');
+
 const stripEmojiVariation = (source) => {
   const variation = String.fromCharCode(0xFE0F);
   const pattern = new RegExp('['+String.fromCharCode(0x2000)+'-'+String.fromCharCode(0x27FF)+']'+variation,'gu');
   return source.replace(pattern,'');
 };
-// Plain arrows are navigation labels; × is used by the calculator/close controls and ▶️ is the assessment play action.
+// × is used by calculator/close controls and ▶️ is the assessment play action; arrow emoji are removed from the UI.
 for (const [label, source] of [['admin app',app],['student workspace',student],['student auth',auth],['public home',publicHome],['Daily Challenge',daily],['channel prompt',channel]]) {
   assert.doesNotMatch(stripEmojiVariation(source), /[▦▤▧⊞◷⌂◎✦✧▥▣◫♙◇▨★☆✎✗↧↻⧉↩↦↲›ⓘ＋○◉]/u,
     label+' must not contain legacy monochrome icon glyphs.');

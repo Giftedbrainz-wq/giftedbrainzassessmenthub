@@ -58,8 +58,11 @@ assert.ok(html.includes('portal-v52.css?v=65.9.6'));
 assert.equal(pkg.version, '65.9.9');
 const arrowEmojiPattern = /[←↑→↓↔↕↖↗↘↙↩↪↫↬↭↮↯↰↱↲↳↴↵↶↷↸↹↺↻↼↽↾↿⇀⇁⇂⇃⇄⇅⇆⇇⇈⇉⇊⇋⇌⇍⇎⇏⇐⇑⇒⇓⇔⇕⇖⇗⇘⇙⇚⇛⇜⇝⇞⇟⇠⇡⇢⇣⇤⇥⇦⇧⇨⇩⇪⇫⇬⇭⇮⇯⇰⇱⇲⇳⇴⇵⇶⇷⇸⇹⇺⇻⇼⇽⇾⇿➔➜➝➞➟➠➡➢➣➤➥➦➧➨➩➪➫➬➭➮➯➱➲➳➴➵➶➷➸➹➺➻➼➽➾⟵⟶⟷⟸⟹⟺⤀⤁⤂⤃⤄⤅⤆⤇⤈⤉⤊⤋⤌⤍⤎⤏⤐⤑⤒⤓⤔⤕⤖⤗⤘⤙⤚⤛⤜⤝⤞⤟⤠⤡⤢⤣⤤⤥⤦⤧⤨⤩⤪⤫⤬⤭⤮⤯⤰⤱⤲⤳⬅⬆⬇⬈⬉⬊⬋⬌⬍⬎⬏⬐⬑⭅⭆⭇⭈⭉⭊⭋⭌⭍⭎⭏⭢⭠⭡⭣⭤⭥⭦⭧⭨⭩⭪⭫⭬⭭⭮⭯⭰⭱⭲⭳⯅⯆⯇⯈]/u;
 for (const [label, source] of [['admin app',app],['student workspace',student],['student auth',auth],['public home',publicHome],['Daily Challenge',daily],['channel prompt',channel],['assessment styles',examCss],['Academy styles',academyCss]]) {
-  assert.doesNotMatch(source, arrowEmojiPattern, label+' must not contain arrow emoji decorations.');
+  assert.doesNotMatch(source.replace(/[←↑→↓]/gu,''), arrowEmojiPattern, label+' must not contain legacy arrow emoji decorations.');
+  assert.ok(!source.includes('➡️')&&!source.includes('⬅️')&&!source.includes('⬆️')&&!source.includes('⬇️'), label+' must use plain Unicode arrows rather than coloured arrow emoji.');
 }
+assert.ok(publicHome.includes('class="gb60-entry-arrow" aria-hidden="true">→</b>'),
+  'Homepage portal cards must retain a plain Unicode arrow.');
 assert.match(shared, /\['➤','↩','→','←','↗','›','↦','↲'\]\.indexOf\(key\)>=0/,
   'The shared icon normaliser must strip legacy arrow glyphs instead of converting them to emoji.');
 assert.match(shared, /first\.nodeValue=leading\+trimmed\.slice\(glyph\.length\)/,

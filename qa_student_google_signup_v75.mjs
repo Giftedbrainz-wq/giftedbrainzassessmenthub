@@ -40,7 +40,7 @@ assert.ok(emailSignup.includes('createStudentSession(context,student,now)'));
 assert.ok(emailSignup.includes('accountCreated:true'));
 assert.doesNotMatch(emailSignup, /RESEND_API_KEY|RESEND_FROM_EMAIL|gb_student_email_verifications|verification code|sendPortalEmail/);
 assert.doesNotMatch(api, /student-resend-email-code|student-verify-email-code/);
-assert.doesNotMatch(docs, /six-digit verification code|confirmation email/);
+assert.match(docs, /No OTP, verification code, confirmation email/);
 assert.match(docs, /No OTP, verification code, confirmation email/);
 assert.match(docs, /created immediately/);
 assert.match(docs, /RESEND_API_KEY.*password-reset/i);

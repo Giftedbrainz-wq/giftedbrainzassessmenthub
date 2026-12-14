@@ -213,14 +213,14 @@ function gb59StudentDashboardDiscoveryBlocks() {
   var bySlug = new Map(published.map(function (item) { return [String(item.slug), item]; }));
   var recent = (Array.isArray(records) ? records : []).map(function (item) { return bySlug.get(String(item && item.slug || '')); }).filter(Boolean).slice(0, 4);
   var card = function (quiz, label) {
-    return '<article class="gb59-discovery-card"><div class="gb59-discovery-card-top"><span>📋</span><em>' + esc(label) + '</em></div>' +
+    return '<article class="gb59-discovery-card"><div class="gb59-discovery-card-top"><span class="gb59-shortcut-icon">📋</span><em>' + esc(label) + '</em></div>' +
       '<strong>' + esc(quiz.title) + '</strong><p>' + esc(quiz.description || 'Published assessment') + '</p>' +
       '<small>' + (Number(quiz.duration) || 0) + ' minutes · Pass mark ' + (Number(quiz.pass_mark) || 0) + '%</small>' +
       '<button class="gb-btn gb-btn-navy" onclick="studentAccountOpenAssessment(&quot;' + escAttr(quiz.slug) + '&quot;)">Open assessment </button></article>';
   };
   return '<section class="gb59-dashboard-shortcuts">' +
-    '<button class="gb59-shortcut gb59-shortcut-assessment" onclick="portalGo(&#39;assessments&#39;)"><span>📋</span><div><strong>Assessment Centre</strong><small>Explore JAMB, WAEC, NECO and other published examinations.</small></div><b></b></button>' +
-    '<button class="gb59-shortcut gb59-shortcut-academy" onclick="portalGo(&#39;academy&#39;)"><span>🏠</span><div><strong>Gifted Brainz Academy</strong><small>Browse programmes, courses and guided learning.</small></div><b></b></button>' +
+    '<button class="gb59-shortcut gb59-shortcut-assessment" onclick="portalGo(&#39;assessments&#39;)"><span class="gb59-shortcut-icon">📋</span><div><strong>Assessment Centre</strong><small>Explore JAMB, WAEC, NECO and other published examinations.</small></div><b></b></button>' +
+    '<button class="gb59-shortcut gb59-shortcut-academy" onclick="portalGo(&#39;academy&#39;)"><span class="gb59-shortcut-icon">🏠</span><div><strong>Gifted Brainz Academy</strong><small>Browse programmes, courses and guided learning.</small></div><b></b></button>' +
     '</section>' +
     '<section class="gb59-discovery-section"><div class="gb59-discovery-heading"><div><span class="gb-portal-kicker">PICK UP WHERE YOU LEFT OFF</span><h2>Recently accessed assessments</h2></div></div>' +
       (recent.length ? '<div class="gb59-discovery-grid">' + recent.map(function (quiz) { return card(quiz, 'RECENTLY OPENED'); }).join('') + '</div>' : '<div class="gb59-discovery-empty">Assessments you open will appear here for quick access.</div>') +

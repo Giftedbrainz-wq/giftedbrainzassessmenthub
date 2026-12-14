@@ -164,22 +164,65 @@ function emailDisplayName(email){
   return words.join(' ').trim()||'Student';
 }
 const candidateSavedEmail=()=>String(storage.get(CANDIDATE_EMAIL_KEY)||'').trim().slice(0,200);
-// Picks the field that carries the student's identity: an email-typed field
-// first (the new default), falling back to a legacy name field for any quiz
-// an administrator has specifically configured with custom student_fields.
-function candidateNameField(fields){return (fields||[]).find(f=>f.type==='email')||(fields||[]).find(f=>/email/i.test(f.key||''))||(fields||[]).find(f=>f.key==='full_name')||(fields||[]).find(f=>/^(name|student_name)$/i.test(f.key||''))||(fields||[]).find(f=>/^(full|student|candidate)\s*name$/i.test(f.label||''))||null;}
-function advanceStudentIntro(){
- const fields=state.studentQuiz?.student_fields?.length?state.studentQuiz.student_fields:DEFAULT_STUDENT_FIELDS;
- const email=candidateSavedEmail(),idField=candidateNameField(fields);
- const isEmailField=idField&&idField.type==='email';
- state.student={...(state.student||{}),...(email&&idField?{[idField.key]:email,...(isEmailField?{full_name:emailDisplayName(email)}:{})}:{})};
- // Only the candidate's identity is reused; administrator-added fields are
- // never auto-filled from unrelated CBTs.
- const additional=fields.some(f=>!idField||f.key!==idField.key);
- state.studentSkippedDetails=Boolean(email&&idField&&!additional);
- state.studentStage=state.studentQuiz?.settings?.subjectChoiceEnabled?'subject-choice':state.studentSkippedDetails?'instructions':'details';renderStudent();
+function candidateEmailField(field){const key=String(field?.key||''),label=String(field?.label||'');return field?.type==='email'||/email/i.test(key)||/email/i.test(label);}
+function candidateFullNameField(field){const key=String(field?.key||'').toLowerCase().replace(/[\s-]+/g,'_'),label=String(field?.label||'');return /^(full_name|fullname|name|student_name|candidate_name)$/.test(key)||/^(full|student|candidate)\s*name$|^name$/i.test(label);}
+function candidateIdentityField(field){return candidateEmailField(field)||candidateFullNameField(field);}
+function candidateNameField(fields){return (fields||[]).find(candidateEmailField)||(fields||[]).find(candidateFullNameField)||null;}
+function candidateGoogleStudent(){
+ const student=state.studentAccountData?.student||state.studentAccount||{};
+ const fullName=String(student.fullName||student.full_name||student.name||'').trim();
+ const email=String(student.email||student.emailAddress||'').trim();
+ return {fullName,email,authenticated:Boolean(fullName||email)};
 }
-function changeCandidateName(){storage.remove(CANDIDATE_EMAIL_KEY);state.student={...(state.student||{})};const f=candidateNameField(state.studentQuiz?.student_fields||[]);if(f)delete state.student[f.key];delete state.student.full_name;state.studentSkippedDetails=false;state.studentStage='details';renderStudent();}
+async function candidateLoadGoogleStudent(){
+ let profile=candidateGoogleStudent();
+ if(profile.authenticated)return profile;
+ if(!studentAuth.token)return null;
+ const account=await api('student-dashboard',{feedback:'none'});
+ if(account?.student){state.studentAccountData=account;state.studentAccount=account.student;}
+ profile=candidateGoogleStudent();
+ return profile.authenticated?profile:null;
+}
+function candidateApplyGoogleIdentity(fields,profile,base){
+ const data={...(base||{})};
+ const fullName=String(profile?.fullName||(profile?.email?emailDisplayName(profile.email):'Student')).trim()||'Student';
+ const email=String(profile?.email||'').trim();
+ (fields||[]).forEach(field=>{if(candidateEmailField(field)&&email)data[field.key]=email;else if(candidateFullNameField(field))data[field.key]=fullName;});
+ if(email)data.email=email;
+ data.full_name=fullName;
+ return data;
+}
+async function advanceStudentIntro(){
+ if(state.studentIdentityLoading)return;
+ const fields=state.studentQuiz?.student_fields?.length?state.studentQuiz.student_fields:DEFAULT_STUDENT_FIELDS;
+ let profile=null;
+ if(studentAuth.token){
+   profile=candidateGoogleStudent();
+   if(!profile.authenticated){
+     state.studentIdentityLoading=true;state.studentStage='loading';renderStudent();
+     try{profile=await candidateLoadGoogleStudent();}
+     catch(error){state.studentIdentityLoading=false;state.studentStage='intro';renderStudent();toast(error.message||'Your Google account details could not be loaded. Please try again.');return;}
+     state.studentIdentityLoading=false;
+   }
+   if(!profile?.authenticated){state.studentStage='intro';renderStudent();toast('Your Google account details could not be verified. Please sign in again before starting this CBT.');return;}
+   state.student=candidateApplyGoogleIdentity(fields,profile,state.student);
+   state.studentGoogleIdentity=true;
+   state.studentSkippedDetails=!fields.some(field=>!candidateIdentityField(field));
+ }else{
+   const email=candidateSavedEmail(),idField=candidateNameField(fields),isEmailField=idField&&candidateEmailField(idField);
+   state.student={...(state.student||{}),...(email&&idField?{[idField.key]:email,...(isEmailField?{full_name:emailDisplayName(email)}:{})}:{})};
+   state.studentSkippedDetails=Boolean(email&&idField&&!fields.some(field=>field.key!==idField.key));
+   state.studentGoogleIdentity=false;
+ }
+ state.studentStage=state.studentQuiz?.settings?.subjectChoiceEnabled?'subject-choice':state.studentSkippedDetails?'instructions':'details';
+ renderStudent();
+}
+function changeCandidateName(){
+ if(studentAuth.token&&candidateGoogleStudent().authenticated)return toast('Your CBT identity comes from your signed-in Google account.');
+ storage.remove(CANDIDATE_EMAIL_KEY);state.student={...(state.student||{})};
+ const f=candidateNameField(state.studentQuiz?.student_fields||[]);if(f)delete state.student[f.key];
+ delete state.student.full_name;state.studentSkippedDetails=false;state.studentStage='details';renderStudent();
+}
 const mathHtml=value=>{
   let source=String(value??'');
   if(!source.trim())return '';
@@ -400,7 +443,7 @@ function portalShell(content){
     ?'<button type="button" class="gb-btn gb-btn-gold" onclick="openAcademyProgrammeSignIn(&quot;'+escAttr(state.studentProgrammeId||'')+'&quot;)">Continue with Google</button>'
     :'<div class="gb61-avatar">'+esc(initials)+'</div><div class="gb61-topbar-user"><strong>'+esc(fullName)+'</strong><small>Student account</small></div><button type="button" class="gb61-signout" onclick="studentAccountLogout()">Sign out</button>';
   const subtitle=studentPreview?'Review the programme details before you enter.':state.studentPortalPage==='dashboard'?'Your learning overview':esc(today);
-  return `<div class="gb-portal gb61-student-shell">${portalHeader()}<div class="gb61-main-column"><header class="gb61-topbar"><div class="gb61-topbar-title"><h1>${title}</h1><p>${subtitle}</p></div><div class="gb61-topbar-account">${topbarAccount}</div></header><main class="gb-portal-main gb61-content">${content}</main></div></div>`;
+  return `<div class="gb-portal gb61-student-shell">${portalHeader()}<div class="gb61-main-column"><header class="gb61-topbar"><div class="gb61-topbar-title"><h1>${title}</h1><p>${subtitle}</p></div><div class="gb61-topbar-account${state.studentPortalPage==='programme'?' gb61-programme-topbar-account':''}">${topbarAccount}</div></header><main class="gb-portal-main gb61-content">${content}</main></div></div>`;
 }
 function portalExamCard(exam){const subjects=(exam.subjects||[]).filter(x=>(x.quizIds||[]).some(id=>portalQuizById(id)));const accent=escAttr(exam.accent||'#D7A944');return `<button class="gb-portal-card gb-exam-card" style="--card-accent:${accent}" onclick="portalGo('exam',{examId:'${escAttr(exam.id)}'})"><span class="gb-card-logo">${exam.logoUrl?`<img src="${escAttr(exam.logoUrl)}" alt="">`:'<span>✨</span>'}</span><span class="gb-card-content"><strong>${esc(exam.name)}</strong><small>${esc(exam.description||'Explore available subjects and assessments.')}</small><em>${subjects.length} subject${subjects.length===1?'':'s'} available</em></span></button>`;}
 function portalProgrammeCard(programme){const price=Number(programme.priceNgn)||0;const line=price>0?'₦'+price.toLocaleString('en-NG')+' · '+(Number(programme.subscriptionDays)||0)+' days':programme.accessMode==='private'?'Private · Free access':'Free public programme';return `<button class="gb-portal-card gb-programme-card" onclick="openStudentProgrammeOverview(&quot;${escAttr(programme.id)}&quot;)"><span class="gb-programme-image">${programme.imageUrl?`<img src="${escAttr(programme.imageUrl)}" alt="">`:'<span class="gb-programme-image-fallback">'+(window.gb62Icon?window.gb62Icon('graduation',26):'')+'</span>'}</span><span class="gb-card-content"><strong>${esc(programme.name)}</strong><small>${esc(programme.description||'Explore this learning programme.')}</small><em>${esc(line)}</em></span></button>`;}
@@ -2594,21 +2637,21 @@ function studentIntro(){const q=state.studentQuiz;const schedulePhase=hubSchedul
  // stat bar always shows four meaningful figures.
  const compactMode=q.settings?.assessmentMode==='study'?'Untimed':`${q.duration}m`;
  const statCells=q.engagementAvailable?[
-   {icon:'❓',value:questionCount,label:questionCount===1?'Question':'Questions'},
-   {icon:'⌛',value:compactMode,label:'Mode'},
-   {icon:'📊',value:Math.max(0,Number(q.viewCount)||0).toLocaleString('en-NG'),label:'Views'},
-   {icon:'✓',value:Math.max(0,Number(q.attemptedCount)||0).toLocaleString('en-NG'),label:'Attempts'}
+   {icon:'circle-help',value:questionCount,label:questionCount===1?'Question':'Questions'},
+   {icon:'hourglass',value:compactMode,label:'Mode'},
+   {icon:'chart',value:Math.max(0,Number(q.viewCount)||0).toLocaleString('en-NG'),label:'Views'},
+   {icon:'check',value:Math.max(0,Number(q.attemptedCount)||0).toLocaleString('en-NG'),label:'Attempts'}
  ]:[
-   {icon:'❓',value:questionCount,label:questionCount===1?'Question':'Questions'},
-   {icon:'⌛',value:compactMode,label:'Mode'},
-   {icon:'🎯',value:`${q.pass_mark}%`,label:'Pass mark'},
-   {icon:'📚',value:sectionsCount,label:sectionsCount===1?'Section':'Sections'}
+   {icon:'circle-help',value:questionCount,label:questionCount===1?'Question':'Questions'},
+   {icon:'hourglass',value:compactMode,label:'Mode'},
+   {icon:'target',value:`${q.pass_mark}%`,label:'Pass mark'},
+   {icon:'book',value:sectionsCount,label:sectionsCount===1?'Section':'Sections'}
  ];
  // A full-bleed banner (the student's cover photo, or a branded pattern when
  // none is set) with the subject as a bold headline, above a white sheet
  // carrying the specific quiz identity, stats and actions — a hero layout
  // rather than a single stacked card.
- return `<div class="student-landing"><div class="gb-hero-card"><div class="gb-hero-banner">${bannerLayers}<div class="gb-hero-scrim"></div><div class="gb-hero-top">${studentThemeToggle()}</div></div><div class="gb-hero-sheet"><h2 class="gb-hero-title" title="${escAttr(q.title)}">${esc(q.title)}</h2>${q.description?`<p class="gb-hero-desc">${esc(q.description)}</p>`:''}<div class="gb-hero-stats">${statCells.map(c=>`<div><span aria-hidden="true">${c.icon}</span><b>${esc(String(c.value))}</b><small>${esc(c.label)}</small></div>`).join('')}</div>${candidateSavedEmail()?`<div class="gb-name-identity"><div><span>SIGNED IN AS</span><strong>${esc(emailDisplayName(candidateSavedEmail()))}</strong><small>${esc(candidateSavedEmail())}</small></div><button type="button" class="mini" onclick="changeCandidateName()">Not you? Switch account</button></div>`:''}${prior}${scheduleBanner}${new URLSearchParams(location.search).get('review')==='1'&&!saved?.result?.resultToken?'<div class="notice">No result was saved for this assessment on this browser. Complete the CBT to generate a result.</div>':''}<div class="student-actions">${schedulePhase==='open'?`<button class="btn btn-primary big start-assessment-btn" onclick="advanceStudentIntro()">▶️ Start Assessment</button>`:`<button class="btn btn-primary big start-assessment-btn" disabled>${schedulePhase==='upcoming'?'⏳ Waiting for scheduled opening':'Assessment closed'}</button>`}</div>${studentWorkspaceReturnButton()}<a class="optional-channel-card" href="${WHATSAPP_CHANNEL}" target="_blank" rel="noopener" aria-label="Follow our WhatsApp Channel"><span class="optional-channel-icon" aria-hidden="true"><span>🗂️</span></span><span class="optional-channel-copy"><strong>Follow our WhatsApp Channel</strong><small>Tap here – get announcements, updates &amp; learning alerts instantly ✅</small></span></a><div class="student-note"><span aria-hidden="true">ℹ️</span> Please make sure you have enough time to complete the assessment. Your answers will be saved as you progress.</div></div></div></div>`;
+ return `<div class="student-landing"><div class="gb-hero-card"><div class="gb-hero-banner">${bannerLayers}<div class="gb-hero-scrim"></div><div class="gb-hero-top">${studentThemeToggle()}</div></div><div class="gb-hero-sheet"><h2 class="gb-hero-title" title="${escAttr(q.title)}">${esc(q.title)}</h2>${q.description?`<p class="gb-hero-desc">${esc(q.description)}</p>`:''}<div class="gb-hero-stats">${statCells.map(c=>`<div><span aria-hidden="true">${window.gb62Icon?window.gb62Icon(c.icon,18):''}</span><b>${esc(String(c.value))}</b><small>${esc(c.label)}</small></div>`).join('')}</div>${!studentAuth.token&&candidateSavedEmail()?`<div class="gb-name-identity"><div><span>SIGNED IN AS</span><strong>${esc(emailDisplayName(candidateSavedEmail()))}</strong><small>${esc(candidateSavedEmail())}</small></div><button type="button" class="mini" onclick="changeCandidateName()">Not you? Switch account</button></div>`:''}${prior}${scheduleBanner}${new URLSearchParams(location.search).get('review')==='1'&&!saved?.result?.resultToken?'<div class="notice">No result was saved for this assessment on this browser. Complete the CBT to generate a result.</div>':''}<div class="student-actions">${schedulePhase==='open'?`<button class="btn btn-primary big start-assessment-btn" onclick="advanceStudentIntro()">▶️ Start Assessment</button>`:`<button class="btn btn-primary big start-assessment-btn" disabled>${schedulePhase==='upcoming'?'⏳ Waiting for scheduled opening':'Assessment closed'}</button>`}</div>${studentWorkspaceReturnButton()}<a class="optional-channel-card" href="${WHATSAPP_CHANNEL}" target="_blank" rel="noopener" aria-label="Follow our WhatsApp Channel"><span class="optional-channel-icon" aria-hidden="true"><span>🗂️</span></span><span class="optional-channel-copy"><strong>Follow our WhatsApp Channel</strong><small>Tap here – get announcements, updates &amp; learning alerts instantly ✅</small></span></a><div class="student-note"><span aria-hidden="true">ℹ️</span> Please make sure you have enough time to complete the assessment. Your answers will be saved as you progress.</div></div></div></div>`;
 }
 function gbAvailableSections(){return (state.studentQuiz?.sections||[]).filter(s=>Number(s.question_count||0)>0);}
 function gbSelectedSubjectIds(){const available=gbAvailableSections();const required=state.studentQuiz?.settings?.compulsorySectionIds||[];const selected=Array.isArray(state.studentSelectedSectionIds)?state.studentSelectedSectionIds:[];return [...new Set([...required,...selected])].filter(id=>available.some(s=>String(s.id)===String(id)));}
@@ -2622,23 +2665,28 @@ function gbToggleSubject(sectionId,checked){const settings=state.studentQuiz?.se
 function gbConfirmSubjects(){const settings=state.studentQuiz?.settings||{},selected=gbSelectedSubjectIds();if(!selected.length)return toast('Choose at least one subject.');if(selected.length>settings.maxSubjects)return toast(`Select no more than ${settings.maxSubjects} subjects.`);if((settings.compulsorySectionIds||[]).some(id=>!selected.includes(id)))return toast('Compulsory subjects must be included.');state.studentSelectedSectionIds=selected;state.studentStage=state.studentSkippedDetails?'instructions':'details';renderStudent();}
 function studentDetails(){
  const fields=state.studentQuiz.student_fields?.length?state.studentQuiz.student_fields:DEFAULT_STUDENT_FIELDS;
- const idField=candidateNameField(fields),isEmailField=idField&&idField.type==='email',saved=candidateSavedEmail();
- const rows=fields.map(f=>{
-   if(saved&&isEmailField&&idField?.key===f.key)return `<div class="candidate-remembered-name"><span>✓ Signed in as: <strong>${esc(emailDisplayName(saved))}</strong> <small>(${esc(saved)})</small></span><button type="button" class="btn btn-light" onclick="changeCandidateName()">Switch account</button></div>`;
-   return `<div class="field"><label for="sf_${escAttr(f.key)}">${esc(f.label)} ${f.required?'<span class="required">*</span>':''}</label><input id="sf_${escAttr(f.key)}" type="${escAttr(f.type||'text')}" value="${escAttr(state.student?.[f.key]||'')}" placeholder="${f.type==='email'?'you@example.com':'Enter '+escAttr(f.label).toLowerCase()}" ${f.required?'required':''}></div>`;
+ const profile=candidateGoogleStudent(),usingGoogle=Boolean(studentAuth.token&&profile.authenticated);
+ const idField=candidateNameField(fields),isEmailField=idField&&candidateEmailField(idField),saved=candidateSavedEmail();
+ const visibleFields=fields.filter(field=>!(usingGoogle&&candidateIdentityField(field)));
+ const rows=visibleFields.map(f=>{
+   if(!usingGoogle&&saved&&isEmailField&&idField?.key===f.key)return \`<div class="candidate-remembered-name"><span>✓ Signed in as: <strong>\${esc(emailDisplayName(saved))}</strong> <small>(\${esc(saved)})</small></span><button type="button" class="btn btn-light" onclick="changeCandidateName()">Switch account</button></div>\`;
+   return \`<div class="field"><label for="sf_\${escAttr(f.key)}">\${esc(f.label)} \${f.required?'<span class="required">*</span>':''}</label><input id="sf_\${escAttr(f.key)}" type="\${escAttr(f.type||'text')}" value="\${escAttr(state.student?.[f.key]||'')}" placeholder="\${f.type==='email'?'you@example.com':'Enter '+escAttr(f.label).toLowerCase()}" \${f.required?'required':''}></div>\`;
  }).join('');
- return `<div class="student-landing"><div class="student-card student-card-themed left"><div class="student-card-topbar">${studentThemeToggle()}</div><div class="step">STEP 1 OF 2</div><h1>${isEmailField?'Sign in to continue':'Student details'}</h1><p class="sub">${isEmailField?'Sign in with your email — the name on your email is what will show on results and the leaderboard. Additional fields are requested only when needed by this test.':'Additional fields are requested only when needed by this test.'}</p><div class="student-form">${rows}</div>${!saved&&isEmailField?'<label class="candidate-save-choice"><input id="rememberCandidateName" type="checkbox" checked> Keep me signed in for future Gifted Brainz assessments on this browser</label>':''}<div class="toolbar end"><button class="btn btn-ghost" onclick="state.studentStage=state.studentQuiz?.settings?.subjectChoiceEnabled?'subject-choice':'intro';renderStudent()">Back</button><button class="btn btn-primary" onclick="continueStudentDetails()">Continue</button></div></div></div>`;
+ const heading=usingGoogle?'Additional details':isEmailField?'Sign in to continue':'Student details';
+ const intro=usingGoogle?'Your name and email are taken from your signed-in Google account. Only the other details required for this CBT are requested here.':isEmailField?'Enter your email address. The name associated with it will be used on results and the leaderboard. Additional fields are requested only when needed by this test.':'Additional fields are requested only when needed by this test.';
+ return \`<div class="student-landing"><div class="student-card student-card-themed left"><div class="student-card-topbar">\${studentThemeToggle()}</div><div class="step">STEP 1 OF 2</div><h1>\${heading}</h1><p class="sub">\${intro}</p><div class="student-form">\${rows||'<p class="sub">Your Google account details are ready to use for this assessment.</p>'}</div>\${!usingGoogle&&!saved&&isEmailField?'<label class="candidate-save-choice"><input id="rememberCandidateName" type="checkbox" checked> Keep me signed in for future Gifted Brainz assessments on this browser</label>':''}<div class="toolbar end"><button class="btn btn-ghost" onclick="state.studentStage=state.studentQuiz?.settings?.subjectChoiceEnabled?'subject-choice':'intro';renderStudent()">Back</button><button class="btn btn-primary" onclick="continueStudentDetails()">Continue</button></div></div></div>\`;
 }
 function continueStudentDetails(){
  const fields=state.studentQuiz.student_fields?.length?state.studentQuiz.student_fields:DEFAULT_STUDENT_FIELDS;
- const saved=candidateSavedEmail(),idField=candidateNameField(fields),isEmailField=idField&&idField.type==='email',data={};
- for(const f of fields){const el=$(`#sf_${f.key}`);data[f.key]=el?.value?.trim()||((saved&&f.key===idField?.key)?saved:'');if(f.required&&!data[f.key])return toast(`${f.label} is required.`);}
- if(isEmailField&&!isLikelyEmail(data[idField.key]))return toast('Enter a valid email address.');
- if(isEmailField)data.full_name=emailDisplayName(data[idField.key]);
- if(isEmailField&&data[idField.key]&&(saved||$('#rememberCandidateName')?.checked)){storage.set(CANDIDATE_EMAIL_KEY,data[idField.key]);}
+ const profile=candidateGoogleStudent(),usingGoogle=Boolean(studentAuth.token&&profile.authenticated);
+ const saved=candidateSavedEmail(),idField=candidateNameField(fields),data={};
+ if(usingGoogle)Object.assign(data,candidateApplyGoogleIdentity(fields,profile,{}));
+ for(const f of fields){if(usingGoogle&&candidateIdentityField(f))continue;const el=$(\`#sf_\${f.key}\`);data[f.key]=el?.value?.trim()||((!usingGoogle&&saved&&f.key===idField?.key)?saved:'');if(f.required&&!data[f.key])return toast(\`\${f.label} is required.\`);}
+ if(!usingGoogle&&candidateEmailField(idField||{})&&!isLikelyEmail(data[idField.key]))return toast('Enter a valid email address.');
+ if(!usingGoogle&&candidateEmailField(idField||{}))data.full_name=emailDisplayName(data[idField.key]);
+ if(!usingGoogle&&candidateEmailField(idField||{})&&data[idField.key]&&(saved||$('#rememberCandidateName')?.checked)){storage.set(CANDIDATE_EMAIL_KEY,data[idField.key]);}
  state.student=data;state.studentSkippedDetails=false;state.studentStage='instructions';renderStudent();
 }
-
 function studentInstructions(){const q=state.studentQuiz;return `<div class="student-landing"><div class="student-card student-card-themed left"><div class="student-card-topbar">${studentThemeToggle()}</div><div class="step">STEP 2 OF 2</div><h1>Instructions</h1><div class="instructions-box">${esc(q.instructions||'Read each question carefully and select the best answer. You may move between sections during the CBT. Your answers are saved as you progress.')}</div><div class="rules"><div><b>Mode:</b> ${q.settings?.assessmentMode==='study'?'Study Mode (untimed)':`Practice Mode · ${q.duration} minutes`}</div><div><b>Questions:</b> ${q.settings?.subjectChoiceEnabled?gbAvailableSections().filter(sec=>gbSelectedSubjectIds().includes(sec.id)).reduce((n,s)=>n+(Number(s.question_count)||0),0):(Number(q.question_count||q.questions.length)||0)}</div><div><b>Subjects:</b> ${q.settings?.subjectChoiceEnabled?gbAvailableSections().filter(s=>gbSelectedSubjectIds().includes(s.id)).map(s=>esc(s.title)).join(', '):'All sections'}</div><div><b>Navigation:</b> You can move between sections and return to unanswered questions.</div><div><b>Submission:</b> ${q.settings?.assessmentMode==='study'?'Submit when you finish. Feedback appears after each answer.':'The CBT submits automatically when the timer reaches zero.'}</div>${q.settings?.assessmentMode==='study'?'':`<div><b>Exam security:</b> Switching away from the exam screen ${TAB_SWITCH_LIMIT} times will automatically submit your CBT.</div>`}</div><div class="toolbar end"><button class="btn btn-ghost" onclick="state.studentStage=state.studentSkippedDetails?(q.settings?.subjectChoiceEnabled?'subject-choice':'intro'):'details';renderStudent()">Back</button><button class="btn btn-primary" onclick="beginStudentTest()">Begin CBT</button></div></div></div>`}
 function studentQuestions(){
   const qs=state.studentQuiz.questions||[];

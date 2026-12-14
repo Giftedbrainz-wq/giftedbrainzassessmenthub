@@ -75,7 +75,7 @@
     var bySlug=new Map(published.map(function(item){return [String(item.slug),item];}));
     var recent=(Array.isArray(records)?records:[]).map(function(item){return bySlug.get(String(item&&item.slug||''));}).filter(Boolean).slice(0,4);
     function card(quiz,label){
-      return '<article class="gb59-discovery-card"><div class="gb59-discovery-card-top"><span>📋</span><em>'+esc(label)+'</em></div>'+
+      return '<article class="gb59-discovery-card"><div class="gb59-discovery-card-top"><span class="gb59-discovery-icon">📋</span><em>'+esc(label)+'</em></div>'+
         '<strong>'+esc(quiz.title)+'</strong><p>'+esc(quiz.description||'Published assessment')+'</p>'+
         '<small>'+(Number(quiz.duration)||0)+' minutes · Pass mark '+(Number(quiz.pass_mark)||0)+'%</small>'+
         '<button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountOpenAssessment(&quot;'+escAttr(quiz.slug)+'&quot;)">Open assessment </button></article>';
@@ -401,7 +401,7 @@
     var closedCount=assessments.filter(function(q){return openAssessmentPhase(q)==='Closed';}).length;
     var cards=assessments.map(function(q){
       var phase=openAssessmentPhase(q);
-      return '<article class="gb-student-assessment-card"><div class="gb-student-assessment-top"><span class="gb-student-assessment-icon">📋</span><span class="gb-student-status '+(phase==='Available'?'active':phase==='Closed'?'closed':'scheduled')+'">'+phase+'</span></div><h3>'+esc(q.title)+'</h3><p>'+esc(q.description||'Online assessment')+'</p><div class="gb-student-assessment-meta"><span>⏰ '+(Number(q.duration)||0)+' minutes</span><span>Pass mark '+(Number(q.pass_mark)||0)+'%</span></div>'+(q.access&&q.access.starts_at?'<small class="gb-student-assessment-window">Opens: '+esc(formatDateTime(q.access.starts_at))+'</small>':'')+(q.access&&q.access.ends_at?'<small class="gb-student-assessment-window">Closes: '+esc(formatDateTime(q.access.ends_at))+'</small>':'')+'<button type="button" class="gb-btn gb-btn-navy" '+(phase!=='Available'?'disabled':'')+' onclick="studentAccountOpenAssessment(\''+escAttr(q.slug)+'\')">'+(phase==='Available'?'Open assessment ':phase==='Scheduled'?'Not open yet':'Assessment closed')+'</button></article>';
+      return '<article class="gb-student-assessment-card"><div class="gb-student-assessment-top"><span class="gb-student-assessment-icon">📋</span><span class="gb-student-status '+(phase==='Available'?'active':phase==='Closed'?'closed':'scheduled')+'">'+phase+'</span></div><h3>'+esc(q.title)+'</h3><p>'+esc(q.description||'Online assessment')+'</p><div class="gb-student-assessment-meta"><span>'+(window.gb62Icon?window.gb62Icon('clock',14):'')+' '+(Number(q.duration)||0)+' minutes</span><span>Pass mark '+(Number(q.pass_mark)||0)+'%</span></div>'+(q.access&&q.access.starts_at?'<small class="gb-student-assessment-window">Opens: '+esc(formatDateTime(q.access.starts_at))+'</small>':'')+(q.access&&q.access.ends_at?'<small class="gb-student-assessment-window">Closes: '+esc(formatDateTime(q.access.ends_at))+'</small>':'')+'<button type="button" class="gb-btn gb-btn-navy" '+(phase!=='Available'?'disabled':'')+' onclick="studentAccountOpenAssessment(\''+escAttr(q.slug)+'\')">'+(phase==='Available'?'Open assessment ':phase==='Scheduled'?'Not open yet':'Assessment closed')+'</button></article>';
     }).join('');
     return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('ASSESSMENT CENTRE','Assigned assessments','These examinations have been made available to your learner account. Open an available test when you are ready.')+
       '<div class="gb-student-page-summary"><span>'+assessments.length+' assigned assessments · '+availableCount+' open · '+scheduledCount+' scheduled · '+closedCount+' closed</span><small>Each assessment is shown according to your access window.</small></div>'+
@@ -431,26 +431,12 @@
   }
 
   function academyOutlineIcon(name,size){
-    var emojiByName={
-      'lock-keyhole':'🔒',
-      'shield':'🛡️',
-      'globe':'🌍',
-      'book-open':'📖',
-      'file-text':'📄',
-      'check':'✅',
-      'clipboard':'📋',
-      'arrow-up-right':'🔗',
-      'puzzle':'🧩',
-      'video':'🎥',
-      'file':'📎',
-      'calendar':'📅'
-    };
     var fontSize=Math.max(12,Math.min(28,Number(size)||18));
-    if(name==='arrow-right')return '<svg class="gb-academy-inline-arrow" aria-hidden="true" viewBox="0 0 24 24" width="'+fontSize+'" height="'+fontSize+'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></svg>';
-    var emoji=emojiByName[name]||'✨';
-    return '<span class="gb-academy-emoji-icon" aria-hidden="true" style="font-size:'+fontSize+'px">'+emoji+'</span>';
+    if(name==='arrow-right')return '<span class="gb-academy-inline-arrow" aria-hidden="true" style="font-size:'+fontSize+'px">→</span>';
+    if(name==='arrow-up-right')return '<span class="gb-academy-inline-arrow" aria-hidden="true" style="font-size:'+fontSize+'px">↗</span>';
+    return window.gb62Icon?window.gb62Icon(name,fontSize):'';
   }
-  function academyStudentBack(label,handler){
+    function academyStudentBack(label,handler){
     return '<button type="button" class="gb-academy-learning-back" onclick="'+handler+'"><span>'+esc(label)+'</span></button>';
   }
   function studentAcademyProgrammeById(id){

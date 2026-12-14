@@ -253,3 +253,7 @@
 @media(prefers-reduced-motion:reduce){
   .gb61-mobile-nav-toggle,.gb60-home-menu-toggle,.app-shell .hub-menu-scrim{transition:none!important}
 }
+
+@media (max-width: 760px) {
+  .gb61-programme-topbar-account { display: none !important; }
+}

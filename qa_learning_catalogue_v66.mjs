@@ -30,30 +30,49 @@ const programmeResourceAccessAllowed = new Function(
   accessSource + '; return programmeResourceAccessAllowed;'
 )();
 
-const privateProgramme = { id: 'utme-premium', status: 'published', access_mode: 'private' };
-const publicProgramme = { id: 'open-programme', status: 'published', access_mode: 'public' };
-const programmeRows = [privateProgramme, publicProgramme];
+const privateFreeProgramme = { id: 'private-free', status: 'published', access_mode: 'private', price_kobo: 0 };
+const privatePaidProgramme = { id: 'private-paid', status: 'published', access_mode: 'private', price_kobo: 250000 };
+const publicProgramme = { id: 'open-programme', status: 'published', access_mode: 'public', price_kobo: 0 };
+const paidPublicProgramme = { id: 'paid-public', status: 'published', access_mode: 'public', price_kobo: 75000 };
+const programmeRows = [privateFreeProgramme, privatePaidProgramme, publicProgramme, paidPublicProgramme];
 
 assert.equal(programmeResourceAccessAllowed(
-  ['utme-premium'], programmeRows, new Set()
-), false, 'An unentitled learner must not see a private-programme resource.');
+  ['private-free'], programmeRows, new Set(), new Set()
+), false, 'A private free programme still requires its student-specific access grant.');
 assert.equal(programmeResourceAccessAllowed(
-  ['utme-premium'], programmeRows, new Set(['utme-premium'])
-), true, 'A Set containing the active private entitlement must grant access.');
+  ['private-free'], programmeRows, new Set(), new Set(['private-free'])
+), true, 'A private free programme must open with its verified private access grant and no payment.');
 assert.equal(programmeResourceAccessAllowed(
-  ['utme-premium'], programmeRows, ['utme-premium']
+  ['private-paid'], programmeRows, new Set(), new Set(['private-paid'])
+), false, 'A private paid programme requires both private access and an active paid entitlement.');
+assert.equal(programmeResourceAccessAllowed(
+  ['private-paid'], programmeRows, new Set(['private-paid']), new Set(['private-paid'])
+), true, 'A private paid programme opens when both access checks pass.');
+assert.equal(programmeResourceAccessAllowed(
+  ['private-paid'], programmeRows, ['private-paid'], ['private-paid']
 ), true, 'Array-based entitlement callers must continue to work.');
 assert.equal(programmeResourceAccessAllowed(
-  ['open-programme'], programmeRows, new Set()
-), true, 'A public-programme resource must remain available without a subscription.');
+  ['open-programme'], programmeRows, new Set(), new Set()
+), true, 'A public free programme remains available without a subscription.');
 assert.equal(programmeResourceAccessAllowed(
-  ['utme-premium', 'open-programme'], programmeRows, new Set(['open-programme'])
+  ['paid-public'], programmeRows, new Set(), new Set()
+), false, 'A public programme with a price still requires payment.');
+assert.equal(programmeResourceAccessAllowed(
+  ['paid-public'], programmeRows, new Set(['paid-public']), new Set()
+), true, 'A public paid programme opens after its paid entitlement is active.');
+assert.equal(programmeResourceAccessAllowed(
+  ['private-free', 'open-programme'], programmeRows, new Set(), new Set()
 ), false, 'A public link must not bypass a linked private programme.');
 assert.equal(programmeResourceAccessAllowed(
-  ['utme-premium', 'open-programme'], programmeRows, new Set(['utme-premium'])
-), true, 'An active private subscription must grant access.');
+  ['private-free', 'open-programme'], programmeRows, new Set(), new Set(['private-free'])
+), true, 'The private grant makes the private-linked resource available.');
 assert.equal(programmeResourceAccessAllowed(
-  [], programmeRows, new Set()
+  [], programmeRows, new Set(), new Set()
 ), false, 'Unlinked resources must continue to be handled by the caller.');
+
+assert.match(handler, /privateProgrammeAccessIds/,
+  'The student learning catalogue must load explicit private-programme grants.');
+assert.match(handler, /programmeAndSubjectResourceAccessAllowed\(linked,programmeRows,activeProgrammeIdSet,subjectAccess,privateProgrammeAccessSet\)/,
+  'Pool and library visibility must use both private access and paid entitlements.');
 
 console.log('Question Pool catalogue and programme-access regression checks passed.');

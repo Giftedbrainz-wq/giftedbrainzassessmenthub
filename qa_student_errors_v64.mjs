@@ -196,22 +196,25 @@ const programmeAccessEnd = api.indexOf('async function programmeResourceGate(', 
 assert.ok(programmeAccessStart >= 0 && programmeAccessEnd > programmeAccessStart);
 const programmeAccessSource = api.slice(programmeAccessStart, programmeAccessEnd);
 const canAccessProgrammeResource = new Function(
-  'linkedProgrammeIds', 'programmeRows', 'activeProgrammeIds',
-  programmeAccessSource + '\nreturn programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, activeProgrammeIds);'
+  'linkedProgrammeIds', 'programmeRows', 'paidProgrammeIds', 'privateProgrammeAccessIds',
+  programmeAccessSource + '\nreturn programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, paidProgrammeIds, privateProgrammeAccessIds);'
 );
 const programmeAccessRows = [
   {id:'public-one',status:'published',access_mode:'public'},
   {id:'private-one',status:'published',access_mode:'private'},
   {id:'private-two',status:'published',access_mode:'private'},
+  {id:'paid-private',status:'published',access_mode:'private',price_kobo:2500},
   {id:'archived-public',status:'archived',access_mode:'public'}
 ];
-assert.equal(canAccessProgrammeResource(['public-one'],programmeAccessRows,[]),true);
-assert.equal(canAccessProgrammeResource(['private-one'],programmeAccessRows,[]),false);
-assert.equal(canAccessProgrammeResource(['public-one','private-one'],programmeAccessRows,[]),false);
-assert.equal(canAccessProgrammeResource(['public-one','private-one'],programmeAccessRows,['private-one']),true);
-assert.equal(canAccessProgrammeResource(['private-one','private-two'],programmeAccessRows,['private-two']),true);
-assert.equal(canAccessProgrammeResource(['archived-public'],programmeAccessRows,[]),false);
-assert.equal(canAccessProgrammeResource(['unknown'],programmeAccessRows,[]),false);
+assert.equal(canAccessProgrammeResource(['public-one'],programmeAccessRows,[],[]),true);
+assert.equal(canAccessProgrammeResource(['private-one'],programmeAccessRows,[],[]),false);
+assert.equal(canAccessProgrammeResource(['public-one','private-one'],programmeAccessRows,[],[]),false);
+assert.equal(canAccessProgrammeResource(['public-one','private-one'],programmeAccessRows,[],['private-one']),true);
+assert.equal(canAccessProgrammeResource(['private-one','private-two'],programmeAccessRows,[],['private-two']),true);
+assert.equal(canAccessProgrammeResource(['paid-private'],programmeAccessRows,[],['paid-private']),false);
+assert.equal(canAccessProgrammeResource(['paid-private'],programmeAccessRows,['paid-private'],['paid-private']),true);
+assert.equal(canAccessProgrammeResource(['archived-public'],programmeAccessRows,[],[]),false);
+assert.equal(canAccessProgrammeResource(['unknown'],programmeAccessRows,[],[]),false);
 
 const programmeGateSource = api.slice(programmeAccessStart,api.indexOf('async function hmacSha512Hex',programmeAccessStart));
 assert.match(programmeGateSource,/programmeAndSubjectResourceAccessAllowed\(links, programmes, activeProgrammeIds, subjectAccess\)/);

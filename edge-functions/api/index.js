@@ -513,9 +513,6 @@ async function studentGroupsFor(context, studentId) {
 async function studentEntitledResourceIds(context, studentId, resourceType) {
   if (!studentId || !['assessment','course','programme','question_pool','question_bank'].includes(resourceType)) return [];
   const now = Date.now();
-  // A learner may have many historical/overlapping plan records. Fetch active
-  // subscriptions and their entitlements in bounded pages rather than silently
-  // dropping records at PostgREST's default max_rows limit.
   const subscriptions = await sbAll(context, 'gb_subscriptions', `select=id,plan_id,starts_at,ends_at&student_id=eq.${enc(studentId)}&status=eq.active&plan_id=not.is.null&order=created_at.desc,id.asc`, 200, 10000);
   const planIds = [...new Set((subscriptions || []).filter(row => {
     const starts = row.starts_at ? Date.parse(row.starts_at) : 0;
@@ -532,6 +529,24 @@ async function studentEntitledResourceIds(context, studentId, resourceType) {
   }
   return [...resourceIds];
 }
+async function studentProgrammeAccessIds(context, studentId) {
+  if (!studentId) return [];
+  const rows = await sbAll(context, 'gb_academy_programme_access',
+    `select=programme_id&student_id=eq.${enc(studentId)}&order=programme_id.asc`, 300, 20000);
+  return [...new Set((rows || []).map(row => String(row.programme_id || '')).filter(Boolean))];
+}
+async function studentProgrammeAccessGranted(context, studentId, programme) {
+  if (!studentId || !programme?.id) return false;
+  const id = String(programme.id);
+  const requiresPayment = Number(programme.price_kobo || 0) > 0;
+  const requiresPrivateAccess = programme.access_mode === 'private';
+  const [paidIds, privateIds] = await Promise.all([
+    requiresPayment ? studentEntitledResourceIds(context, studentId, 'programme') : Promise.resolve([]),
+    requiresPrivateAccess ? studentProgrammeAccessIds(context, studentId) : Promise.resolve([])
+  ]);
+  return (!requiresPayment || paidIds.includes(id)) &&
+    (!requiresPrivateAccess || privateIds.includes(id));
+}
 async function studentHasEntitlement(context, studentId, resourceType, resourceId) {
   if (!studentId || !resourceId) return false;
   const ids = await studentEntitledResourceIds(context, studentId, resourceType);
@@ -542,25 +557,24 @@ async function studentHasEntitlement(context, studentId, resourceType, resourceI
 // it also has a public-programme link. At least one linked private programme must
 // have an active subscription. Public programme access applies only when there
 // are no published private-programme links for that resource.
-function programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, activeProgrammeIds) {
-  // Callers may provide either arrays or Sets. The student catalogue already
-  // builds a Set for fast entitlement checks; Array.from keeps this shared
-  // access gate compatible with both collection types.
+function programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, paidProgrammeIds, privateProgrammeAccessIds = []) {
   const linkedIds = new Set(Array.from(linkedProgrammeIds || [], String));
-  const activeIds = new Set(Array.from(activeProgrammeIds || [], String));
+  const paidIds = new Set(Array.from(paidProgrammeIds || [], String));
+  const privateIds = new Set(Array.from(privateProgrammeAccessIds || [], String));
   const linked = (programmeRows || []).filter(programme =>
     programme && programme.status === 'published' && linkedIds.has(String(programme.id))
   );
-  if (!linked.length) return false;
-  const privateLinks = linked.filter(programme => programme.access_mode === 'private');
-  if (privateLinks.length) {
-    return privateLinks.some(programme => activeIds.has(String(programme.id)));
-  }
-  return linked.some(programme => programme.access_mode === 'public');
+  return linked.some(programme => {
+    const id = String(programme.id);
+    const requiresPayment = Number(programme.price_kobo || 0) > 0;
+    const requiresPrivateAccess = programme.access_mode === 'private';
+    return (!requiresPayment || paidIds.has(id)) &&
+      (!requiresPrivateAccess || privateIds.has(id));
+  });
 }
 
 
-function programmeAndSubjectResourceAccessAllowed(resourceLinks, programmeRows, activeProgrammeIds, subjectAccess) {
+function programmeAndSubjectResourceAccessAllowed(resourceLinks, programmeRows, paidProgrammeIds, subjectAccess, privateProgrammeAccessIds = []) {
   const links = Array.isArray(resourceLinks) ? resourceLinks : [];
   if (!links.length) return true;
   if (subjectAccess?.restricted && !links.some(link =>
@@ -569,8 +583,9 @@ function programmeAndSubjectResourceAccessAllowed(resourceLinks, programmeRows, 
   const linkedProgrammeIds = [...new Set(
     links.map(link => String(link?.programme_id || '')).filter(Boolean)
   )];
-  return programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, activeProgrammeIds);
+  return programmeResourceAccessAllowed(linkedProgrammeIds, programmeRows, paidProgrammeIds, privateProgrammeAccessIds);
 }
+
 
 async function programmeResourceGate(context, request, resourceType, resourceId) {
   const links = await sb(context, 'gb_academy_programme_resources', {
@@ -580,7 +595,7 @@ async function programmeResourceGate(context, request, resourceType, resourceId)
   if (!programmeIds.length) return { linked: false, privateProgrammeLinked:false, privateProgrammeAuthorized:false, ok: true, student: null };
 
   const programmes = await sb(context, 'gb_academy_programmes', {
-    query: `select=id,status,access_mode&status=eq.published&id=in.(${programmeIds.map(enc).join(',')})`
+    query: `select=id,status,access_mode,price_kobo&status=eq.published&id=in.(${programmeIds.map(enc).join(',')})`
   });
   if (!programmes?.length) return {
     linked: true, ok: false, status: 403,
@@ -594,16 +609,21 @@ async function programmeResourceGate(context, request, resourceType, resourceId)
       message:'Sign in to your Gifted Brainz student account to access this subject-linked Academy resource.'
     };
   }
-  const activeProgrammeIds = student
-    ? await studentEntitledResourceIds(context, student.id, 'programme')
-    : [];
+  const [activeProgrammeIds, privateProgrammeAccessIds] = student
+    ? await Promise.all([
+        studentEntitledResourceIds(context, student.id, 'programme'),
+        studentProgrammeAccessIds(context, student.id)
+      ])
+    : [[], []];
   const subjectAccess = student
     ? await studentAcademySubjectAccess(context, student.id)
     : { restricted:false, courseIds:new Set() };
   const privateProgrammeLinked = (programmes || []).some(programme=>programme.access_mode==='private');
-  const privateProgrammeAuthorized = privateProgrammeLinked && (programmes || []).some(
-    programme=>programme.access_mode==='private' && activeProgrammeIds.includes(String(programme.id))
-  );
+  const privateProgrammeAuthorized = privateProgrammeLinked && (programmes || []).some(programme => {
+    const id=String(programme.id);
+    return programme.access_mode==='private' && privateProgrammeAccessIds.includes(id) &&
+      (Number(programme.price_kobo||0)<=0 || activeProgrammeIds.includes(id));
+  });
   const hasAllowedSubjectLink = !subjectAccess.restricted || (links || []).some(link =>
     studentAcademySubjectAllowed(subjectAccess, link.subject_course_id)
   );
@@ -614,7 +634,7 @@ async function programmeResourceGate(context, request, resourceType, resourceId)
       message:'Your administrator has not assigned this resource to an Academy subject you can access.'
     };
   }
-  if (programmeAndSubjectResourceAccessAllowed(links, programmes, activeProgrammeIds, subjectAccess)) {
+  if (programmeAndSubjectResourceAccessAllowed(links, programmes, activeProgrammeIds, subjectAccess, privateProgrammeAccessIds)) {
     return {
       linked:true,ok:true,student,programmes,
       privateProgrammeLinked,privateProgrammeAuthorized
@@ -2099,7 +2119,7 @@ async function handler(context) {
     // Learner-only APIs require a valid persisted student session. The UI gate is
     // backed by this server-side check so direct API calls cannot bypass sign-in.
     const learnerOnlyActions = new Set([
-      'public-quiz','public-library','public-pool','student-learning-catalogue','student-programme-question-bank','student-programme-question-bank-answer','student-programme-subscription-request','attempt-start','attempt',
+      'public-quiz','public-library','public-pool','student-learning-catalogue','student-programme-question-bank','student-programme-question-bank-answer','student-programme-access','student-programme-subscription-request','attempt-start','attempt',
       'attempt-ai-review','attempt-study-ai','attempt-study-feedback',
       'result-access','leaderboard',
       'pool-session-start','pool-study-ai','pool-study-answer','pool-study-position','pool-study-reset','pool-practice-submit',
@@ -2110,6 +2130,37 @@ async function handler(context) {
     if (learnerOnlyActions.has(action)) {
       const signedInStudent = await studentSessionForRequest(context, request);
       if (!signedInStudent) return bad('Sign in to your Gifted Brainz account before accessing this resource.', 401);
+    }
+
+    if (action === 'student-programme-access' && request.method === 'POST') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return bad('Sign in to your Gifted Brainz student account to open this programme.', 401);
+      const programmeId = cleanText(body.programmeId).slice(0,100);
+      const password = String(body.password || '');
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,99}$/.test(programmeId)) return bad('Choose a valid Academy programme.');
+      const rows = await sb(context, 'gb_academy_programmes', {
+        query: `select=id,name,status,access_mode,access_password_enabled,access_password_salt,access_password_hash&status=eq.published&id=eq.${enc(programmeId)}&limit=1`
+      });
+      const programme = rows?.[0];
+      if (!programme || programme.access_mode !== 'private') return bad('This private Academy programme is not available.', 404);
+      if (programme.access_password_enabled) {
+        if (!password || !(await verifyStudentPassword(context, password, programme.access_password_salt, programme.access_password_hash))) {
+          return bad('The programme password is incorrect. Check it and try again.', 403);
+        }
+      }
+      const now = new Date().toISOString();
+      const saved = await sb(context, 'gb_academy_programme_access', {
+        method:'POST',
+        query:'on_conflict=programme_id,student_id&select=programme_id,student_id,access_method,created_at',
+        body:{
+          programme_id:programmeId,student_id:student.id,
+          access_method:programme.access_password_enabled?'password':'shared_link',
+          created_at:now,updated_at:now
+        },
+        headers:{prefer:'resolution=merge-duplicates,return=representation'}
+      });
+      if (!saved?.length) return bad('Programme access could not be saved. Please try again.', 500);
+      return json({ok:true,programmeId,accessMethod:saved[0].access_method,message:'Programme access confirmed.'});
     }
 
     if (action === 'student-programme-subscription-request' && request.method === 'POST') {
@@ -2123,8 +2174,7 @@ async function handler(context) {
       });
       const programme = programmeRows?.[0];
       if (!programme) return bad('This Academy programme is not currently available.', 404);
-      if (programme.access_mode !== 'private') return bad('This programme is public and does not require a paid subscription.', 409);
-      if (!programme.plan_id || Number(programme.price_kobo) <= 0 || Number(programme.subscription_days) < 1) {
+      if (Number(programme.price_kobo) <= 0 || !programme.plan_id || Number(programme.subscription_days) < 1) {
         return bad('This programme is not yet configured for paid access. Contact the administrator.', 409);
       }
       const planRows = await sb(context, 'gb_plans', {
@@ -3609,17 +3659,41 @@ async function handler(context) {
         const outline = Array.isArray(body.outline) ? body.outline.slice(0,30).map(v => cleanText(v).slice(0,180)).filter(Boolean) : [];
         if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,99}$/.test(id) || !name) return bad('Enter a valid programme ID and name.');
         if (!Number.isFinite(priceNgn) || priceNgn < 0 || priceNgn > 100000000 || !Number.isInteger(subscriptionDays) || subscriptionDays < 0 || subscriptionDays > 3650) return bad('Enter a valid programme price and subscription duration.');
-        if (accessMode === 'private' && (priceNgn <= 0 || subscriptionDays < 1)) return bad('A private programme needs a price above zero and a subscription period.');
-        if (accessMode === 'public' && priceNgn !== 0) return bad('Public programmes must be free. Set the programme to Private to charge a subscription.');
+        if (priceNgn > 0 && subscriptionDays < 1) return bad('Enter a subscription duration of at least one day when a programme has a price.');
+        const passwordAction = accessMode === 'private' && ['set','clear'].includes(body.accessPasswordAction) ? body.accessPasswordAction : 'keep';
+        const accessPassword = String(body.accessPassword || '');
+        if (passwordAction === 'set' && (accessPassword.length < 8 || accessPassword.length > 128)) return bad('A programme password must contain between 8 and 128 characters.');
         if (imageUrl && !/^https:\/\//i.test(imageUrl) && !/^data:image\/(?:png|jpeg|webp);base64,/i.test(imageUrl)) return bad('Programme image must be an HTTPS image or an uploaded image.');
         if (ctaUrl) { try { const u = new URL(ctaUrl); if (!['https:','mailto:'].includes(u.protocol) || u.username || u.password) throw new Error(); } catch { return bad('Enter a valid HTTPS or email programme contact link.'); } }
         const saved = await sbRpc(context, 'gb_admin_save_academy_programme', {
           p_programme_id:id, p_name:name, p_description:description, p_details:details,
           p_image_url:imageUrl, p_status:status, p_access_mode:accessMode,
-          p_price_kobo:Math.round(priceNgn*100), p_subscription_days:subscriptionDays,
+          p_price_kobo:Math.round(priceNgn*100), p_subscription_days:priceNgn>0?subscriptionDays:0,
           p_duration_label:durationLabel, p_cta_label:ctaLabel, p_cta_url:ctaUrl,
           p_outline:outline
         });
+        let passwordEnabled = Boolean(saved?.programme?.access_password_enabled);
+        if (accessMode === 'public' || passwordAction === 'clear') {
+          await sb(context, 'gb_academy_programmes', {
+            method:'PATCH',query:`id=eq.${enc(id)}`,
+            body:{access_password_salt:null,access_password_hash:null,access_password_enabled:false,updated_at:new Date().toISOString()},
+            headers:{prefer:'return=minimal'}
+          });
+          if (accessMode === 'public') {
+            await sb(context, 'gb_academy_programme_access', {method:'DELETE',query:`programme_id=eq.${enc(id)}`});
+          }
+          passwordEnabled = false;
+        } else if (passwordAction === 'set') {
+          const derived = await deriveStudentPassword(context, accessPassword);
+          await sb(context, 'gb_academy_programmes', {
+            method:'PATCH',query:`id=eq.${enc(id)}`,
+            body:{access_password_salt:derived.salt,access_password_hash:derived.hash,access_password_enabled:true,updated_at:new Date().toISOString()},
+            headers:{prefer:'return=minimal'}
+          });
+          await sb(context, 'gb_academy_programme_access', {method:'DELETE',query:`programme_id=eq.${enc(id)}`});
+          passwordEnabled = true;
+        }
+        if (saved?.programme) saved.programme = {...saved.programme,access_password_enabled:passwordEnabled};
         return json({ok:true,...saved});
       }
       if (action === 'admin-academy-programme-resources-save' && request.method === 'POST') {

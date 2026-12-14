@@ -12,7 +12,8 @@ const loginStart = auth.indexOf('function gb59LoginMarkup(){');
 const nonceStart = auth.indexOf('function gb59CreateGoogleNonce()', loginStart);
 assert.ok(loginStart >= 0 && nonceStart > loginStart);
 const login = auth.slice(loginStart, nonceStart);
-assert.ok(login.includes('<h1>Student Login</h1>'));
+assert.ok(login.includes("cbtRoute?'Sign in to continue':'Student Login'"));
+assert.ok(login.includes('Sign in with your Google account to access this CBT'));
 assert.ok(login.includes('id="gbGoogleButton"'));
 assert.ok(login.includes('id="gbGoogleStatus"'));
 assert.ok(login.includes('gb60-login-card gb63-login-card'),

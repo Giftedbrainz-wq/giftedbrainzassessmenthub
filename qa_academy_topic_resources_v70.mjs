@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const api = read('./edge-functions/api/index.js');
+const workspace = read('./student-workspace-v59.js');
+const app = read('./app.js');
+const html = read('./index.html');
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+
+const bankReadStart = api.indexOf("if (action === 'student-programme-question-bank' && request.method === 'GET')");
+const bankAnswerStart = api.indexOf("if (action === 'student-programme-question-bank-answer' && request.method === 'POST')");
+const academyStart = api.indexOf("if (action === 'student-academy' && request.method === 'GET')");
+assert.ok(bankReadStart >= 0 && bankAnswerStart > bankReadStart && academyStart > bankAnswerStart);
+const bankRead = api.slice(bankReadStart, bankAnswerStart);
+const bankAnswer = api.slice(bankAnswerStart, academyStart);
+
+for (const [label, handler] of [['Question Bank read', bankRead], ['Question Bank answer', bankAnswer]]) {
+  assert.match(handler, /select=id,course_id,title,status/,
+    label + ' must load the selected topic title from the chosen subject.');
+  assert.match(handler, /topicTerm=cleanText\(topicRows\[0\]\.title\)/,
+    label + ' must derive the question topic filter from the selected Academy topic.');
+  assert.match(handler, /topic=ilike\.\*\$\{enc\(topicTerm\)\}\*/,
+    label + ' must restrict questions to the selected topic.');
+}
+
+assert.match(workspace, /function academyOutlineIcon\(name,size\)/);
+assert.match(workspace, /var emojiByName=\{/,
+  'Academy interface icons must be native emoji characters rather than SVG substitutes.');
+for (const emoji of ['⬅️','➡️','🔒','🛡️','🌍','📖','📄','✅','📋','🔗','🧩','🎥','📎','📅']) {
+  assert.ok(workspace.includes(emoji), 'Missing native Academy emoji ' + emoji);
+}
+assert.match(workspace, /esc\(course\.icon_emoji\|\|'📘'\)/,
+  'The administrator-selected subject emoji must appear on the student programme subject card.');
+assert.match(workspace, /String\(row\.module_id\|\|''\)===String\(topic\.id\)/,
+  'Topic resources must stay within their exact topic.');
+assert.match(workspace, /filter\(function\(row\)\{return !row\.module_id;\}\)/,
+  'Subject-wide resources must remain in the supplementary resources section.');
+assert.match(app, /Choose or paste a colourful emoji\. It will appear beside this subject in the student Academy\./);
+assert.doesNotMatch(app, /saved as Unicode text/);
+
+assert.match(html, /academy-refinement-v66\.css\?v=65\.8\.9/);
+assert.match(html, /app\.js\?v=65\.8\.9/);
+assert.match(html, /student-workspace-v59\.js\?v=65\.8\.9/);
+assert.equal(pkg.version, '65.8.9');
+console.log('Academy topic-specific Question Bank and native emoji regression checks passed.');

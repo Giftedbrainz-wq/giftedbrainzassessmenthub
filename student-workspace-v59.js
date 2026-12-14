@@ -404,7 +404,25 @@
   }
 
   function academyOutlineIcon(name,size){
-    return window.gb62Icon?window.gb62Icon(name,size||18):'';
+    var emojiByName={
+      'arrow-left':'⬅️',
+      'arrow-right':'➡️',
+      'lock-keyhole':'🔒',
+      'shield':'🛡️',
+      'globe':'🌍',
+      'book-open':'📖',
+      'file-text':'📄',
+      'check':'✅',
+      'clipboard':'📋',
+      'arrow-up-right':'🔗',
+      'puzzle':'🧩',
+      'video':'🎥',
+      'file':'📎',
+      'calendar':'📅'
+    };
+    var emoji=emojiByName[name]||'✨';
+    var fontSize=Math.max(12,Math.min(28,Number(size)||18));
+    return '<span class="gb-academy-emoji-icon" aria-hidden="true" style="font-size:'+fontSize+'px">'+emoji+'</span>';
   }
   function academyStudentBack(label,handler){
     return '<button type="button" class="gb-academy-learning-back" onclick="'+handler+'">'+academyOutlineIcon('arrow-left',15)+'<span>'+esc(label)+'</span></button>';
@@ -501,7 +519,7 @@
       :programme.access_mode==='private'?'<span class="gb-academy-learning-access">'+academyOutlineIcon('lock-keyhole',14)+' Private programme</span>':'<span class="gb-academy-learning-access">'+academyOutlineIcon('globe',14)+' Public programme</span>';
     var cards=subjects.map(function(course){
       return '<button type="button" class="gb-academy-learning-card gb-academy-subject-card" onclick="studentAccountOpenSubject(&quot;'+escAttr(course.id)+'&quot;)">'+
-        '<span class="gb-academy-learning-card-icon">'+academyOutlineIcon('book-open',21)+'</span>'+
+        '<span class="gb-academy-learning-card-icon"><span class="gb-academy-emoji-icon" aria-hidden="true">'+esc(course.icon_emoji||'📘')+'</span></span>'+
         '<span class="gb-academy-learning-card-copy"><strong>'+esc(course.title)+'</strong></span>'+
         '<span class="gb-academy-learning-card-arrow">'+academyOutlineIcon('arrow-right',17)+'</span></button>';
     }).join('');

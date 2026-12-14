@@ -1,6 +1,13 @@
-# Gifted Brainz Assessment Hub — v65.8.7
+# Gifted Brainz Assessment Hub — v65.8.9
 
 **Canonical branch: `main`.** EdgeOne should deploy `main` only. The v58-preview line has been consolidated into main; archived branches are not deployment targets.
+
+## Release 65.8.9 — topic-specific Question Bank and native Academy emoji
+
+- Filter topic-assigned Question Bank questions by the selected Academy topic in both question retrieval and answer validation.
+- Render the administrator-selected subject emoji on the student programme subject card.
+- Use native colourful emoji characters across Academy student navigation and resource actions.
+- Update bundle cache versions and regression tests.
 
 ## Release 65.8.7 — Academy subject access enforcement and verification
 

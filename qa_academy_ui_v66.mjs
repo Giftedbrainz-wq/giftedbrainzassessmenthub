@@ -50,9 +50,9 @@ assert.ok(feedback.includes("'file-text':'<path"));
 assert.ok(feedback.includes('<span>Loading...</span>'));
 assert.ok(styles.includes('.gb63-compact-indicator.is-visible'));
 assert.ok(styles.includes('inset:auto auto auto 50%'));
-assert.ok(html.includes('academy-refinement-v66.css?v=65.8.3'));
-assert.ok(html.includes('student-workspace-v59.js?v=65.8.8'));
-assert.ok(html.includes('app.js?v=65.8.8'));
+assert.ok(html.includes('academy-refinement-v66.css?v=65.8.9'));
+assert.ok(html.includes('student-workspace-v59.js?v=65.8.9'));
+assert.ok(html.includes('app.js?v=65.8.9'));
 
 
 assert.ok(topicMigration.includes('ADD COLUMN IF NOT EXISTS module_id uuid'));

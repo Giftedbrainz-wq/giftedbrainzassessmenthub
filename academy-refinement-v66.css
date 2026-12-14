@@ -758,3 +758,22 @@
 @media(max-width:680px){
   .app-shell .nav button.active{box-shadow:inset 3px 0 0 var(--gb-brand-gold)!important}
 }
+
+
+/* Native platform emoji for Academy subjects, topics and resource actions. */
+.gb-academy-emoji-icon{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+  line-height:1;
+  font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
+  font-variant-emoji:emoji;
+  font-weight:400;
+}
+.gb-academy-learning-card-icon .gb-academy-emoji-icon,
+.gb-academy-resource-icon .gb-academy-emoji-icon{font-size:22px}
+.gb-academy-learning-card-arrow .gb-academy-emoji-icon,
+.gb-academy-resource-arrow .gb-academy-emoji-icon,
+.gb-academy-resource-status .gb-academy-emoji-icon{font-size:16px}
+.gb-academy-learning-back .gb-academy-emoji-icon{font-size:15px}

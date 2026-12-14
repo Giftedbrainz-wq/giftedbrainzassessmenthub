@@ -2622,9 +2622,12 @@ async function handler(context) {
       if(!course||course.status!=='published')return bad('This Academy subject is not available.',404);
       const subjectAccess=await studentAcademySubjectAccess(context,student.id);
       if(!studentAcademySubjectAllowed(subjectAccess,course.id))return bad('Your administrator has limited your Academy access to selected subjects. This subject is not assigned to your account.',403);
+      let topicTerm='';
       if(moduleId){
-        const topicRows=await sb(context,'gb_academy_modules',{query:`select=id,course_id,status&id=eq.${enc(moduleId)}&course_id=eq.${enc(courseId)}&status=eq.published&limit=1`});
+        const topicRows=await sb(context,'gb_academy_modules',{query:`select=id,course_id,title,status&id=eq.${enc(moduleId)}&course_id=eq.${enc(courseId)}&status=eq.published&limit=1`});
         if(!topicRows?.length)return bad('The selected topic is not available in this subject.',404);
+        topicTerm=cleanText(topicRows[0].title).slice(0,140);
+        if(!topicTerm)return bad('The selected topic does not have a searchable title.',409);
       }
       const programmes=await sb(context,'gb_academy_programmes',{query:`select=id,name,status,access_mode&status=eq.published&id=eq.${enc(course.portal_programme_id)}&limit=1`});
       const programme=programmes?.[0];
@@ -2636,7 +2639,8 @@ async function handler(context) {
       const requestedLimit=validInteger(url.searchParams.get('limit'),50,1,100);
       const offset=validInteger(url.searchParams.get('offset'),0,0,50000);
       const subjectTerm=String(course.title||'').toLowerCase().includes('math')?'Math':course.title;
-      const questions=await sb(context,'questions',{query:`select=id,subject,topic,type,text,options,marks&quiz_id=is.null&pool_id=is.null&needs_review=eq.false&subject=ilike.*${enc(subjectTerm)}*&order=created_at.desc&limit=${requestedLimit}&offset=${offset}`});
+      const topicFilter=topicTerm?`&topic=ilike.*${enc(topicTerm)}*`:'';
+      const questions=await sb(context,'questions',{query:`select=id,subject,topic,type,text,options,marks&quiz_id=is.null&pool_id=is.null&needs_review=eq.false&subject=ilike.*${enc(subjectTerm)}*${topicFilter}&order=created_at.desc&limit=${requestedLimit}&offset=${offset}`});
       return json({
         course:{id:course.id,title:course.title},
         programme:{id:programme.id,name:programme.name},
@@ -2659,9 +2663,12 @@ async function handler(context) {
       if(!course||course.status!=='published')return bad('This Academy subject is not available.',404);
       const subjectAccess=await studentAcademySubjectAccess(context,student.id);
       if(!studentAcademySubjectAllowed(subjectAccess,course.id))return bad('Your administrator has limited your Academy access to selected subjects. This subject is not assigned to your account.',403);
+      let topicTerm='';
       if(moduleId){
-        const topicRows=await sb(context,'gb_academy_modules',{query:`select=id,course_id,status&id=eq.${enc(moduleId)}&course_id=eq.${enc(courseId)}&status=eq.published&limit=1`});
+        const topicRows=await sb(context,'gb_academy_modules',{query:`select=id,course_id,title,status&id=eq.${enc(moduleId)}&course_id=eq.${enc(courseId)}&status=eq.published&limit=1`});
         if(!topicRows?.length)return bad('The selected topic is not available in this subject.',404);
+        topicTerm=cleanText(topicRows[0].title).slice(0,140);
+        if(!topicTerm)return bad('The selected topic does not have a searchable title.',409);
       }
       const programmes=await sb(context,'gb_academy_programmes',{query:`select=id,name,status,access_mode&status=eq.published&id=eq.${enc(course.portal_programme_id)}&limit=1`});
       const programme=programmes?.[0];
@@ -2670,7 +2677,8 @@ async function handler(context) {
       const resources=await sb(context,'gb_academy_programme_resources',{query:`select=subject_course_id,module_id,resource_type,resource_id&programme_id=eq.${enc(programme.id)}&resource_type=eq.question_bank&resource_id=eq.all`});
       if(!(resources||[]).some(r=>(!r.subject_course_id||String(r.subject_course_id)===String(course.id))&&(moduleId?String(r.module_id||'')===moduleId:!r.module_id)))return bad('A Question Bank has not been assigned to this subject or topic.',403);
       const subjectTerm=String(course.title||'').toLowerCase().includes('math')?'Math':course.title;
-      const rows=await sb(context,'questions',{query:`select=id,subject,topic,text,options,answer,explanation,marks&quiz_id=is.null&pool_id=is.null&needs_review=eq.false&subject=ilike.*${enc(subjectTerm)}*&id=eq.${enc(questionId)}&limit=1`});
+      const topicFilter=topicTerm?`&topic=ilike.*${enc(topicTerm)}*`:'';
+      const rows=await sb(context,'questions',{query:`select=id,subject,topic,text,options,answer,explanation,marks&quiz_id=is.null&pool_id=is.null&needs_review=eq.false&subject=ilike.*${enc(subjectTerm)}*${topicFilter}&id=eq.${enc(questionId)}&limit=1`});
       const question=rows?.[0];
       if(!question||!Array.isArray(question.options)||selected>=question.options.length)return bad('This question is not available in the assigned Question Bank.',404);
       const correctAnswer=Number(question.answer);

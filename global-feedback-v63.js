@@ -43,6 +43,7 @@
   var iconSelectors='.ic,[class*="icon"],[class*="Icon"],[aria-hidden="true"],.gb61-nav-icon,.gb61-stat-icon,.gb61-quick-icon,.gb-choice-icon,.gb-subject-symbol,.gb-student-assessment-icon,.gb-student-resource-icon,.gb-student-group-icon,.gb-card-logo,.gb-account-emblem,.gb60-entry-icon,.gb61-course-placeholder,.gb61-chart-empty>span,.gb61-sidebar-motto>span,.gb61-welcome-decoration>span,.gb-academy-empty-workspace>span,.gb-programme-image>span,.gb-portal-empty>span,.gb63-admin-tab-icon,.gb-academy-row-icon,.gb-student-course-cover,.gb-student-resource-access,.gb-card-arrow,.gb-learning-link-card>span,.gb-academy-lesson-row>span,.gb-medal,.gb-rank-time,.feedback-spinner,.feedback-empty-icon,.gb-hero-stats>div>span,.quiz-engagement>span,.optional-channel-arrow,.extraction-step-num,.gb-quiz-stat-icon';
   var prefixSelectors='button,h1,h2,h3,h4,summary,b,strong,a,.empty,.tag,.gb55-card-title h3,.gb55-student-card h3,.gb-academy-empty-workspace h2,.gb60-entry-actions strong,.gb-student-resource-access,.gb-shared-passage-note,.extract-warning,.passage-preview>b';
   function normalizeIconNode(node){
+    if(node&&node.classList&&node.classList.contains('gb60-entry-arrow'))return;
     if(!node||node.querySelector('svg')||
        (node.classList&&(node.classList.contains('gb62-emoji-icon')||node.classList.contains('gb63-emoji-prefix')))||
        node.querySelector('.gb62-emoji-icon,.gb63-emoji-prefix'))return;
@@ -52,6 +53,7 @@
     if(emoji){node.innerHTML=icon(key,18);node.classList.add('gb62-icon-ready');}
   }
   function normalizePrefixNode(node){
+    if(node&&node.classList&&node.classList.contains('gb60-entry-arrow'))return;
     if(!node||node.querySelector('.gb63-emoji-prefix'))return;
     var first=node.firstChild;
     if(!first||first.nodeType!==3)return;

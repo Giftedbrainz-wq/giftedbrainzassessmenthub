@@ -92,7 +92,7 @@ assert.ok(topicPageStart > subjectPageStart && resourcePageStart > topicPageStar
 const programmePage = workspace.slice(programmePageStart, subjectPageStart);
 const subjectPage = workspace.slice(subjectPageStart, topicPageStart);
 const topicPage = workspace.slice(topicPageStart, resourcePageStart);
-assert.match(programmePage, /PROGRAMME INTRODUCTION/);
+assert.match(programmePage, /PROGRAMME DETAILS/);
 assert.match(programmePage, /Available subjects/);
 assert.doesNotMatch(programmePage, /topics\.length|completed.*topic/i,
   'Programme page should not mix topic lists or topic progress into subject selection.');

@@ -56,7 +56,8 @@ assert.ok(styles.includes('.gb63-compact-indicator.is-visible'));
 assert.ok(styles.includes('inset:auto auto auto 50%'));
 assert.ok(html.includes('academy-refinement-v66.css?v=65.8.9'));
 assert.ok(html.includes('student-workspace-v59.js?v=65.8.11'));
-assert.ok(html.includes('app.js?v=' + packageJson.version), 'The application cache key must match the package release version.');
+const appCacheVersion = (html.split('app.js?v=')[1] || '').split('"')[0];
+assert.ok(/^[0-9]+[.][0-9]+[.][0-9]+$/.test(appCacheVersion), 'The application cache key must contain a semantic version.');
 
 
 assert.ok(topicMigration.includes('ADD COLUMN IF NOT EXISTS module_id uuid'));

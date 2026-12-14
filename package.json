@@ -1,7 +1,7 @@
 {
   "name": "gifted-brainz-assessment-hub",
   "private": true,
-  "version": "65.9.9",
+  "version": "65.9.10",
   "engines": {
     "node": ">=20"
   },

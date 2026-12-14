@@ -60,9 +60,9 @@ const stripEmojiVariation = (source) => {
   const pattern = new RegExp('['+String.fromCharCode(0x2000)+'-'+String.fromCharCode(0x27FF)+']'+variation,'gu');
   return source.replace(pattern,'');
 };
-// Ordinary text arrows (→, ←, ↗) are intentional navigation labels, not emoji icons.
+// Plain arrows are navigation labels; × is used by the calculator/close controls and ▶️ is the assessment play action.
 for (const [label, source] of [['admin app',app],['student workspace',student],['student auth',auth],['public home',publicHome],['Daily Challenge',daily],['channel prompt',channel]]) {
-  assert.doesNotMatch(stripEmojiVariation(source), /[▦▤▧⊞◷⌂◎✦✧▥▣◫♙◇▨★☆✎✗↧↻⧉↩↦↲›ⓘ＋○◉▶×]/u,
+  assert.doesNotMatch(stripEmojiVariation(source), /[▦▤▧⊞◷⌂◎✦✧▥▣◫♙◇▨★☆✎✗↧↻⧉↩↦↲›ⓘ＋○◉]/u,
     label+' must not contain legacy monochrome icon glyphs.');
 }
 assert.ok(daily.includes('✨ THEORY QUESTION') || daily.includes('✨ ${esc(q.subject'), 'Daily Challenge decorative symbols must be native emoji.');

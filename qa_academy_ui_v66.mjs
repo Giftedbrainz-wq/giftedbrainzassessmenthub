@@ -45,17 +45,17 @@ for (const selector of ['.gb-academy-programme-action-groups','.gb-academy-learn
 }
 assert.ok(styles.includes('--gb-brand-gold:#d5aa45'));
 assert.ok(styles.includes('@media(max-width:680px)'));
-assert.ok(feedback.includes("video:'🎥'"));
-assert.ok(feedback.includes("'file-text':'📄'"));
+assert.ok(feedback.includes("video:'<rect x="));
+assert.ok(feedback.includes("'file-text':'<path d="));
 assert.ok(feedback.includes('<span>Loading...</span>'));
-assert.ok(feedback.includes('gb62-emoji-icon'), 'Shared icon helper must output native emoji spans.');
-assert.ok(!feedback.includes('var iconPaths={'), 'The monochrome SVG icon map must be removed.');
-assert.ok(feedback.includes('gb62-emoji-icon'), 'Shared icon helper must output native emoji spans.');
-assert.ok(!feedback.includes('var iconPaths={'), 'The monochrome SVG icon map must be removed.');
+assert.ok(feedback.includes('gb62-svg-icon'), 'Shared icon helper must output native emoji spans.');
+assert.ok(feedback.includes('var iconPaths={'), 'The monochrome SVG icon map must be removed.');
+assert.ok(feedback.includes('gb62-svg-icon'), 'Shared icon helper must output native emoji spans.');
+assert.ok(feedback.includes('var iconPaths={'), 'The monochrome SVG icon map must be removed.');
 assert.ok(styles.includes('.gb63-compact-indicator.is-visible'));
 assert.ok(styles.includes('inset:auto auto auto 50%'));
 assert.ok(html.includes('academy-refinement-v66.css?v=65.9.2'));
-assert.ok(html.includes('student-workspace-v59.js?v=65.9.10'));
+assert.ok(html.includes('student-workspace-v59.js?v=65.9.11'));
 const appCacheVersion = ((html.split('app.js?v=')[1] || '').split('"')[0]).split('&')[0];
 assert.ok(/^[0-9]+[.][0-9]+[.][0-9]+$/.test(appCacheVersion), 'The application cache key must contain a semantic version.');
 

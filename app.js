@@ -7,7 +7,7 @@ const studentAuth={token:storage.get('gb_student_token')};
 const app=$('#app');
 const theme={mode:'light'};
 const studentTheme={mode:'light'};
-const state={adminRequested:new URLSearchParams(location.search).has('admin'),portalPreview:new URLSearchParams(location.search).has('portal'),portalPage:'home',portalBrowseMode:false,academyPreviewMode:false,portalSelection:{},portalConfig:null,portalQuizzes:[],academyPublicCourses:[],portalLoaded:false,portalLoading:false,googleClientId:'',googleAuthConfigLoaded:false,googleAuthConfigLoading:false,googleAuthConfigError:'',googleNonce:'',googleInitializedNonce:'',googleInitializedMode:'',authBusy:false,portalModal:null,studentPortalPage:'',studentAccount:null,studentAccountData:null,studentAcademyData:null,studentAcademyLoading:false,studentAcademyError:'',studentShareHydrating:false,studentCourseId:'',studentLessonId:'',academyAdminData:null,academyAdminLoaded:false,academyAdminLoading:false,academyAdminError:'',academyAdminTab:'modules',academySelectedCourseId:'',academyModal:null,operationsData:null,operationsLoaded:false,operationsLoading:false,operationsError:'',operationsTab:'overview',operationsSelectedThreadId:'',operationsEditingAnnouncementId:'',operationsEditingPlanId:'',intelligenceData:null,intelligenceLoaded:false,intelligenceLoading:false,intelligenceError:'',intelligenceTab:'overview',intelligenceFrom:'',intelligenceTo:'',intelligenceGroupId:'',intelligenceQuizId:'',intelligenceStudentId:'',intelligenceTopicData:null,intelligenceTopicLoading:false,intelligenceTopicError:'',studentEngagementData:null,studentEngagementLoading:false,studentOperationsThreadId:'',students:[],studentGroups:[],studentAccessRules:[],studentAssignments:[],studentAdminLoaded:false,studentAdminTab:'students',studentAdminModal:null,libraryActivationCode:null,resourceActivationCodes:{},resourceActivationNewCode:null,adminWhatsAppNumber:'',page:'dashboard',quizzes:[],questions:[],attempts:[],leaderboards:{},libraries:[],feedback:[],feedbackLoading:false,bootstrapWarnings:[],activeQuiz:null,modal:null,aiDraft:[],student:null,studentQuiz:null,studentStage:'intro',studentAnswers:{},studentFlags:new Set(),studentIndex:0,studentSection:null,studentSectionIndexes:{},studentAttemptId:null,studentAttemptToken:null,studentAttemptNumber:0,studentMaxAttempts:1,whatsappOpened:false,studentImageCache:{},studentImagePending:new Set(),studentImageFailed:new Set(),tabSwitchPending:false,timeLeft:0,timer:null,startedAt:null,violations:0,submitting:false,submitError:null,submitRetryCount:0,lastSubmitAuto:false,autoSubmitQueued:false,studentFeedbackSending:false,studentFeedbackSubmitted:false,studentLeaderboardOpen:false,studentLeaderboardRows:[],studentLeaderboardLoading:false,selectedQuestionIds:new Set(),builderSelectedIds:new Set(),deviceId:null,authError:'',health:null,healthLoading:false,healthChecked:false,authRecovery:false,
+const state={adminRequested:new URLSearchParams(location.search).has('admin'),portalPreview:new URLSearchParams(location.search).has('portal'),portalPage:'home',portalBrowseMode:false,academyPreviewMode:false,portalSelection:{},portalConfig:null,portalQuizzes:[],academyPublicCourses:[],portalLoaded:false,portalLoading:false,googleClientId:'',googleAuthConfigLoaded:false,googleAuthConfigLoading:false,googleAuthConfigError:'',googleNonce:'',googleInitializedNonce:'',googleInitializedMode:'',authBusy:false,portalModal:null,studentPortalPage:'',studentAccount:null,studentAccountData:null,studentAcademyData:null,studentAcademyLoading:false,studentAcademyError:'',studentShareHydrating:false,studentProgrammePreview:false,studentProgrammeShortCode:'',studentPendingProgrammeCode:'',sharedProgrammeRouteKey:'',studentCourseId:'',studentLessonId:'',academyAdminData:null,academyAdminLoaded:false,academyAdminLoading:false,academyAdminError:'',academyAdminTab:'modules',academySelectedCourseId:'',academyModal:null,operationsData:null,operationsLoaded:false,operationsLoading:false,operationsError:'',operationsTab:'overview',operationsSelectedThreadId:'',operationsEditingAnnouncementId:'',operationsEditingPlanId:'',intelligenceData:null,intelligenceLoaded:false,intelligenceLoading:false,intelligenceError:'',intelligenceTab:'overview',intelligenceFrom:'',intelligenceTo:'',intelligenceGroupId:'',intelligenceQuizId:'',intelligenceStudentId:'',intelligenceTopicData:null,intelligenceTopicLoading:false,intelligenceTopicError:'',studentEngagementData:null,studentEngagementLoading:false,studentOperationsThreadId:'',students:[],studentGroups:[],studentAccessRules:[],studentAssignments:[],studentAdminLoaded:false,studentAdminTab:'students',studentAdminModal:null,libraryActivationCode:null,resourceActivationCodes:{},resourceActivationNewCode:null,adminWhatsAppNumber:'',page:'dashboard',quizzes:[],questions:[],attempts:[],leaderboards:{},libraries:[],feedback:[],feedbackLoading:false,bootstrapWarnings:[],activeQuiz:null,modal:null,aiDraft:[],student:null,studentQuiz:null,studentStage:'intro',studentAnswers:{},studentFlags:new Set(),studentIndex:0,studentSection:null,studentSectionIndexes:{},studentAttemptId:null,studentAttemptToken:null,studentAttemptNumber:0,studentMaxAttempts:1,whatsappOpened:false,studentImageCache:{},studentImagePending:new Set(),studentImageFailed:new Set(),tabSwitchPending:false,timeLeft:0,timer:null,startedAt:null,violations:0,submitting:false,submitError:null,submitRetryCount:0,lastSubmitAuto:false,autoSubmitQueued:false,studentFeedbackSending:false,studentFeedbackSubmitted:false,studentLeaderboardOpen:false,studentLeaderboardRows:[],studentLeaderboardLoading:false,selectedQuestionIds:new Set(),builderSelectedIds:new Set(),deviceId:null,authError:'',health:null,healthLoading:false,healthChecked:false,authRecovery:false,
 pools:[],poolActivationCode:null,poolTopicQuestions:{},poolTopicQuestionsLoading:{},poolQuestionSelection:new Set(),
 studentPool:null,studentPoolStage:'topics',studentPoolSelectedTopics:new Set(),studentPoolMode:'study',studentPoolQuestions:[],studentPoolIndex:0,studentPoolAnswers:{},studentPoolFlags:new Set(),studentPoolFeedbackMap:{},studentPoolAttempt:null,studentPoolTimeLeft:0,studentPoolTimer:null,studentPoolResult:null,studentPoolSubmitting:false,studentPoolStarting:false,studentPoolPracticeCount:'',studentPoolPracticeDuration:'',biltzChallenges:[],biltzLoaded:false,biltzLoading:false,biltzFormVisible:false,biltzEditId:null,biltzParticipantsFor:null,biltzParticipants:[],biltzParticipantsLoading:false,biltzLeaderboard:null,biltzCountdownTimer:null,studentBiltz:null,studentBiltzParticipant:null,studentBiltzPage:false,studentBiltzSlug:'',studentBiltzMessage:'',studentBiltzRegistering:false};
 const GB_STUDENT_SUPPORT_MESSAGE='Something went wrong. Please contact the administrator for assistance.';
@@ -375,18 +375,23 @@ function portalHeader(){const b=portalBrand();return `<header class="gb-portal-h
 function portalFooter(){const b=portalBrand();return `<footer class="gb-portal-footer"><span>© ${new Date().getFullYear()} ${esc(b.name)}.</span><span>${esc(b.tagline)}</span></footer>`;}
 function portalShell(content){
   const workspacePages=['dashboard','dashboard-error','assessments','pools','my-academy','programme','subject','topic','resource','results','services','profile','course'];
-  const studentWorkspace=Boolean(studentAuth.token&&workspacePages.includes(state.studentPortalPage));
+  const studentPreview=Boolean(!studentAuth.token&&state.studentProgrammePreview&&state.studentPortalPage==='programme');
+  const studentWorkspace=Boolean((studentAuth.token||studentPreview)&&workspacePages.includes(state.studentPortalPage));
   if(!studentWorkspace)return `<div class="gb-portal">${portalHeader()}<main class="gb-portal-main">${content}</main>${portalFooter()}</div>`;
   const student=state.studentAccountData?.student||state.studentAccount||{};
   const fullName=String(student.fullName||'Student').trim()||'Student';
   const initials=fullName.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part.charAt(0).toUpperCase()).join('')||'S';
-  const pageTitles={dashboard:'Dashboard','dashboard-error':'Dashboard',assessments:'Assessments',pools:'Question Pools','my-academy':'My Academy',programme:'Academy Programme',subject:'Programme Subject',topic:'Learning Topic',resource:'Learning Resource',results:'Results',services:'Student Support',profile:'My Profile',course:'Subject Workspace'};
+  const pageTitles={dashboard:'Dashboard','dashboard-error':'Dashboard',assessments:'Assessments',pools:'Question Pools','my-academy':'My Academy',programme:'Programme Details',subject:'Programme Subject',topic:'Learning Topic',resource:'Learning Resource',results:'Results',services:'Student Support',profile:'My Profile',course:'Subject Workspace'};
   const title=pageTitles[state.studentPortalPage]||'Student Workspace';
   const today=new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
-  return `<div class="gb-portal gb61-student-shell">${portalHeader()}<div class="gb61-main-column"><header class="gb61-topbar"><div class="gb61-topbar-title"><h1>${title}</h1><p>${state.studentPortalPage==='dashboard'?'Your learning overview':esc(today)}</p></div><div class="gb61-topbar-account"><div class="gb61-avatar">${esc(initials)}</div><div class="gb61-topbar-user"><strong>${esc(fullName)}</strong><small>Student account</small></div><button type="button" class="gb61-signout" onclick="studentAccountLogout()">Sign out</button></div></header><main class="gb-portal-main gb61-content">${content}</main></div></div>`;
+  const topbarAccount=studentPreview
+    ?'<button type="button" class="gb-btn gb-btn-gold" onclick="openAcademyProgrammeSignIn(&quot;'+escAttr(state.studentProgrammeId||'')+'&quot;)">Continue with Google</button>'
+    :'<div class="gb61-avatar">'+esc(initials)+'</div><div class="gb61-topbar-user"><strong>'+esc(fullName)+'</strong><small>Student account</small></div><button type="button" class="gb61-signout" onclick="studentAccountLogout()">Sign out</button>';
+  const subtitle=studentPreview?'Review the programme details before you enter.':state.studentPortalPage==='dashboard'?'Your learning overview':esc(today);
+  return `<div class="gb-portal gb61-student-shell">${portalHeader()}<div class="gb61-main-column"><header class="gb61-topbar"><div class="gb61-topbar-title"><h1>${title}</h1><p>${subtitle}</p></div><div class="gb61-topbar-account">${topbarAccount}</div></header><main class="gb-portal-main gb61-content">${content}</main></div></div>`;
 }
 function portalExamCard(exam){const subjects=(exam.subjects||[]).filter(x=>(x.quizIds||[]).some(id=>portalQuizById(id)));const accent=escAttr(exam.accent||'#D7A944');return `<button class="gb-portal-card gb-exam-card" style="--card-accent:${accent}" onclick="portalGo('exam',{examId:'${escAttr(exam.id)}'})"><span class="gb-card-logo">${exam.logoUrl?`<img src="${escAttr(exam.logoUrl)}" alt="">`:'<span>✨</span>'}</span><span class="gb-card-content"><strong>${esc(exam.name)}</strong><small>${esc(exam.description||'Explore available subjects and assessments.')}</small><em>${subjects.length} subject${subjects.length===1?'':'s'} available</em></span></button>`;}
-function portalProgrammeCard(programme){const price=Number(programme.priceNgn)||0;const line=price>0?'₦'+price.toLocaleString('en-NG')+' · '+(Number(programme.subscriptionDays)||0)+' days':programme.accessMode==='private'?'Private · Free access':'Free public programme';return `<button class="gb-portal-card gb-programme-card" onclick="portalGo('programme',{programmeId:'${escAttr(programme.id)}'})"><span class="gb-programme-image">${programme.imageUrl?`<img src="${escAttr(programme.imageUrl)}" alt="">`:'<span class="gb-programme-image-fallback">'+(window.gb62Icon?window.gb62Icon('graduation',26):'')+'</span>'}</span><span class="gb-card-content"><strong>${esc(programme.name)}</strong><small>${esc(programme.description||'Explore this learning programme.')}</small><em>${esc(line)}</em></span></button>`;}
+function portalProgrammeCard(programme){const price=Number(programme.priceNgn)||0;const line=price>0?'₦'+price.toLocaleString('en-NG')+' · '+(Number(programme.subscriptionDays)||0)+' days':programme.accessMode==='private'?'Private · Free access':'Free public programme';return `<button class="gb-portal-card gb-programme-card" onclick="openStudentProgrammeOverview(&quot;${escAttr(programme.id)}&quot;)"><span class="gb-programme-image">${programme.imageUrl?`<img src="${escAttr(programme.imageUrl)}" alt="">`:'<span class="gb-programme-image-fallback">'+(window.gb62Icon?window.gb62Icon('graduation',26):'')+'</span>'}</span><span class="gb-card-content"><strong>${esc(programme.name)}</strong><small>${esc(programme.description||'Explore this learning programme.')}</small><em>${esc(line)}</em></span></button>`;}
 function portalHome(){
   if(window.gb60RenderPublicHome){window.gb60RenderPublicHome();return '';}
   // The public homepage bundle is loaded before app.js. If its renderer is
@@ -410,13 +415,36 @@ function portalAcademy(){
     '<section class="gb-portal-catalogue"><div class="gb-portal-section-heading"><div><h2>Available programmes</h2><p>Choose a programme to view its details and subjects.</p></div><span>'+programmes.length+' programme(s)</span></div>'+
     (cards?'<div class="gb-portal-card-grid">'+cards+'</div>':(!state.portalLoading?'<div class="gb-portal-empty"><strong>No published programmes are available yet</strong><p>New programmes will appear here when published.</p></div>':''))+'</section>');
 }
+function academyProgrammeShortCode(programmeId){
+  const id=String(programmeId||'').trim();
+  if(!id)return '';
+  let hash=14695981039346656037n;
+  const prime=1099511628211n,mask=18446744073709551615n;
+  for(let i=0;i<id.length;i++){
+    hash^=BigInt(id.charCodeAt(i));
+    hash=(hash*prime)&mask;
+  }
+  const alphabet='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  let code='';
+  for(let i=0;i<10;i++){
+    code=alphabet[Number(hash%62n)]+code;
+    hash=hash/62n;
+  }
+  return code;
+}
+function academyProgrammeByShortCode(code){
+  const value=String(code||'').trim();
+  if(!value||!Array.isArray(state.academyProgrammes))return null;
+  const matches=state.academyProgrammes.filter(p=>academyProgrammeShortCode(p.id)===value);
+  return matches.length===1?matches[0]:null;
+}
 function academyProgrammeShareUrl(programmeId){
   const id=String(programmeId||'').trim();
   if(!id)throw new Error('Choose a programme before creating its share link.');
   const url=new URL(location.href);
   url.search='';
   url.hash='';
-  url.searchParams.set('programme',id);
+  url.searchParams.set('p',academyProgrammeShortCode(id));
   return url.toString();
 }
 async function academyCopyProgrammeLink(programmeId){
@@ -450,7 +478,40 @@ function academyPreviewProgramme(programmeId){
 }
 function openAcademyProgrammeSignIn(programmeId){
   state.studentPendingProgrammeId=String(programmeId||'');
+  state.studentProgrammePreview=false;
   openStudentAccount();
+}
+async function openStudentProgrammeOverview(programmeId){
+  const id=String(programmeId||'').trim();
+  if(!id)return;
+  state.studentProgrammeId=id;
+  state.studentPendingProgrammeId=id;
+  state.studentPendingProgrammeCode='';
+  state.studentProgrammePreview=!studentAuth.token;
+  state.studentPortalError='';
+  state.portalBrowseMode=false;
+  state.academyPreviewMode=false;
+  state.studentPortalPage='loading';
+  renderStudentAccountPage();
+  if(studentAuth.token){
+    if(state.studentAccountData&&state.studentAcademyData&&typeof window.studentAccountOpenProgramme==='function'){
+      await window.studentAccountOpenProgramme(id);
+    }else{
+      await loadStudentAccountDashboard();
+    }
+    return;
+  }
+  try{
+    if(!state.academyProgrammesLoaded)await loadPortalPublic();
+    const programme=(state.academyProgrammes||[]).find(p=>String(p.id)===id);
+    if(!programme)throw new Error('This programme is no longer available. Please contact the administrator.');
+    state.studentPortalPage='programme';
+    render();
+  }catch(error){
+    state.studentPortalError=error.message||'The programme details could not be loaded.';
+    state.studentPortalPage='programme';
+    render();
+  }
 }
 async function requestAcademyProgrammeSubscription(programmeId){
   if(!studentAuth.token){openStudentAccount();return;}
@@ -1133,6 +1194,7 @@ async function academyRevokeStudent(studentId){if(!await appConfirm('Revoke this
 // ------------------------- Student accounts and dashboard (v53) -------------------------
 function openStudentAccount(){
   portalMenuClose();
+  state.studentProgrammePreview=false;
   window.__gb63EntryMode='student';
   state.portalBrowseMode=false;
   state.studentPortalNotice='';
@@ -1163,17 +1225,28 @@ async function loadStudentAccountDashboard(){
     try{const academyCatalogue=await api('academy-public',{feedback:'none'});state.academyProgrammes=academyCatalogue.programmes||[];state.academyProgrammesLoaded=true;state.academyProgrammesError='';state.academyPublicCourses=academyCatalogue.courses||[];}catch(academyError){state.academyProgrammes=state.academyProgrammes||[];state.academyProgrammesLoaded=false;state.academyProgrammesError=academyError.message||'The Academy catalogue could not be loaded.';state.academyPublicCourses=[];}
     try{state.studentAcademyData=await api('student-academy',{feedback:'none'});state.studentAcademyError='';}catch(academyError){state.studentAcademyData={courses:[],programmes:[],programmeSubscriptions:[]};state.studentAcademyError=academyError.message||'Academy information is temporarily unavailable.';}
     try{state.studentEngagementData=await api('student-engagement',{feedback:'none'});}catch(engagementError){state.studentEngagementData={announcements:[],certificates:[],subscriptions:[],threads:[]};}
-    const pendingProgrammeId=String(state.studentPendingProgrammeId||new URLSearchParams(location.search).get('programme')||'').trim();
+    const params=new URLSearchParams(location.search);
+    let pendingProgrammeId=String(state.studentPendingProgrammeId||params.get('programme')||'').trim();
+    const pendingProgrammeCode=String(state.studentPendingProgrammeCode||params.get('p')||'').trim();
+    if(!pendingProgrammeId&&pendingProgrammeCode){
+      const match=academyProgrammeByShortCode(pendingProgrammeCode);
+      pendingProgrammeId=String(match?.id||'');
+    }
     if(pendingProgrammeId){
       state.studentPendingProgrammeId='';
-      state.studentPortalPage='';
-      state.portalBrowseMode=true;
+      state.studentPendingProgrammeCode='';
+      state.studentProgrammePreview=false;
+      state.portalBrowseMode=false;
       state.academyPreviewMode=false;
-      state.portalPage='programme';
-      state.portalSelection={programmeId:pendingProgrammeId};
-      render();
-      if(!state.portalLoaded&&!state.portalLoading)loadPortalPublic();
+      state.studentProgrammeId=pendingProgrammeId;
+      if(typeof window.studentAccountOpenProgramme==='function'){
+        await window.studentAccountOpenProgramme(pendingProgrammeId);
+      }else{
+        state.studentPortalPage='programme';
+        render();
+      }
     }else{
+      state.studentProgrammePreview=false;
       state.studentPortalPage='dashboard';render();
       if(state.studentEnrolAfterLogin){const pending=state.studentEnrolAfterLogin;state.studentEnrolAfterLogin='';setTimeout(()=>portalCourseStartEnrol(pending),0);}
     }
@@ -1182,6 +1255,7 @@ async function loadStudentAccountDashboard(){
   }
 }
 async function studentAccountLogout(){
+  state.studentProgrammePreview=false;
   window.__gb63EntryMode='public';
   try{window.google?.accounts?.id?.disableAutoSelect?.();}catch{}
   try{await api('student-logout',{method:'POST',body:{}});}catch{}
@@ -2386,19 +2460,41 @@ function render(){
   const params=new URLSearchParams(location.search);
   const hasProtectedRoute=typeof gbHasPendingProtectedRoute==='function'&&gbHasPendingProtectedRoute();
   const sharedProgrammeId=String(params.get('programme')||'').trim();
-  if(sharedProgrammeId&&!params.has('admin')&&!params.has('student')&&!hasProtectedRoute&&!state.portalBrowseMode){
+  const sharedProgrammeCode=String(params.get('p')||'').trim();
+  const sharedProgrammeKey=sharedProgrammeId||sharedProgrammeCode;
+  if(sharedProgrammeKey&&!params.has('admin')&&!params.has('student')&&!hasProtectedRoute&&state.sharedProgrammeRouteKey!==sharedProgrammeKey){
+    state.sharedProgrammeRouteKey=sharedProgrammeKey;
+    state.portalBrowseMode=false;
     state.academyPreviewMode=false;
-    state.portalBrowseMode=true;
-    state.portalPage='programme';
-    state.portalSelection={programmeId:sharedProgrammeId};
-    if(studentAuth.token&&!state.studentPortalPage&&!state.studentAccountData&&!state.studentShareHydrating){
-      state.studentShareHydrating=true;
+    if(studentAuth.token){
+      state.studentProgrammePreview=false;
       state.studentPendingProgrammeId=sharedProgrammeId;
+      state.studentPendingProgrammeCode=sharedProgrammeCode;
       state.studentPortalPage='loading';
       renderStudentAccountPage();
-      loadStudentAccountDashboard().finally(()=>{state.studentShareHydrating=false;});
-      return;
+      loadStudentAccountDashboard();
+    }else{
+      state.studentProgrammePreview=true;
+      state.studentProgrammeId=sharedProgrammeId;
+      state.studentProgrammeShortCode=sharedProgrammeCode;
+      state.studentPortalPage='loading';
+      renderStudentAccountPage();
+      loadPortalPublic().then(()=>{
+        const programme=sharedProgrammeId
+          ?(state.academyProgrammes||[]).find(p=>String(p.id)===sharedProgrammeId)
+          :academyProgrammeByShortCode(sharedProgrammeCode);
+        if(!programme){
+          state.studentPortalError='This programme link is invalid or the programme is no longer published.';
+          state.studentProgrammeId='';
+        }else{
+          state.studentProgrammeId=String(programme.id);
+          state.studentPortalError='';
+        }
+        state.studentPortalPage='programme';
+        render();
+      });
     }
+    return;
   }
   if(params.has('portal')){
     state.portalPreview=false;
@@ -2411,7 +2507,7 @@ function render(){
     loadStudentAccountDashboard();
     return;
   }
-  const publicRoot=!params.has('admin')&&!params.has('student')&&!params.has('programme')&&!hasProtectedRoute&&!state.portalBrowseMode;
+  const publicRoot=!params.has('admin')&&!params.has('student')&&!params.has('programme')&&!params.has('p')&&!hasProtectedRoute&&!state.portalBrowseMode;
   if(publicRoot&&!state.studentQuiz&&!state.studentPool){
     state.portalPreview=false;
     if(window.gb60RenderPublicHome){window.gb60RenderPublicHome();return;}

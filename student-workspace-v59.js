@@ -30,10 +30,19 @@
 
   function workspaceHeader(){
     var workspacePages=['dashboard','dashboard-error','assessments','pools','my-academy','programme','subject','topic','resource','results','services','profile','course'];
-    var active=Boolean(studentAuth.token&&workspacePages.indexOf(state.studentPortalPage)>=0);
+    var preview=Boolean(!studentAuth.token&&state.studentProgrammePreview&&state.studentPortalPage==='programme');
+    var active=Boolean((studentAuth.token||preview)&&workspacePages.indexOf(state.studentPortalPage)>=0);
     if(!active){
       var brand=portalBrand();
       return '<header class="gb-portal-header"><button type="button" class="gb-portal-brand" onclick="portalGo(\'home\')"><img src="assets/icon.png" alt="Gifted Brainz logo"><span><strong>'+esc(brand.name)+'</strong><small>'+esc(brand.subtitle)+'</small></span></button><nav class="gb-portal-nav" aria-label="Main navigation"><button type="button" class="'+(state.portalPage==='home'?'active':'')+'" onclick="portalGo(\'home\')">Home</button><button type="button" class="'+(['assessments','exam','subject'].indexOf(state.portalPage)>=0?'active':'')+'" onclick="portalGo(\'assessments\')">Assessment Centre</button><button type="button" class="'+(['academy','programme','course'].indexOf(state.portalPage)>=0?'active':'')+'" onclick="portalGo(\'academy\')">Academy</button><button type="button" onclick="studentOpenLearningCatalogue(\'pools\')">Question Pools</button></nav><div class="gb-portal-actions"><button type="button" class="gb-portal-student" onclick="openStudentAccount()">'+(studentAuth.token?'My dashboard':'Student sign in')+'</button><button type="button" class="gb-portal-admin" onclick="openAdminLogin()">Administrator </button></div></header>';
+    }
+    if(preview){
+      return '<aside class="gb61-sidebar gb61-preview-sidebar" aria-label="Student workspace programme preview">'+
+        '<a class="gb61-sidebar-brand" href="'+location.pathname+'"><img src="assets/icon.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>STUDENT WORKSPACE</small></span></a>'+
+        '<div class="gb61-sidebar-profile"><div class="gb61-avatar">G</div><div><strong>Guest learner</strong><small>Programme preview</small></div><span class="gb61-profile-dot" aria-hidden="true"></span></div>'+
+        '<nav class="gb61-sidebar-nav" aria-label="Programme navigation"><div class="gb61-nav-group"><span class="gb61-nav-label">LEARNING</span><button type="button" class="gb61-nav-item active" aria-current="page"><span class="gb61-nav-icon" aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('book-open',16):'')+'</span><span>Programme details</span><i aria-hidden="true"></i></button></div></nav>'+
+        '<div class="gb61-sidebar-bottom"><button type="button" class="gb-btn gb-btn-gold" onclick="openAcademyProgrammeSignIn(&quot;'+escAttr(state.studentProgrammeId||'')+'&quot;)">Continue with Google</button></div>'+
+      '</aside>';
     }
     var student=state.studentAccountData&&state.studentAccountData.student||state.studentAccount||{};
     var name=String(student.fullName||'Student').trim()||'Student';
@@ -567,6 +576,28 @@
         '<div class="gb-academy-learning-empty">'+academyOutlineIcon('lock-keyhole',24)+'<strong>Programme information is not available</strong><p>Open the programme from its shared link or contact the administrator.</p></div></section>');
     }
     var privateProgramme=programme.access_mode==='private';
+    if(!studentAuth.token){
+      var previewPrice=Number(programme.price_kobo||0);
+      var previewPriceText=previewPrice>0?'₦'+(previewPrice/100).toLocaleString('en-NG'):'Free access';
+      var previewImage=programme.image_url
+        ?'<img src="'+escAttr(programme.image_url)+'" alt="'+escAttr(programme.name)+'">'
+        :'<span class="gb-academy-programme-preview-fallback">'+academyOutlineIcon('book-open',34)+'</span>';
+      var previewOutline=Array.isArray(programme.outline)?programme.outline.filter(Boolean):[];
+      var publicSubjects=Number(programme.price_kobo||0)>0?[]:(state.academyPublicCourses||[]).filter(function(course){return String(course.portal_programme_id||'')===String(programme.id);});
+      var subjectPreview=publicSubjects.length
+        ?'<section class="gb-academy-learning-section"><div class="gb-academy-learning-section-head"><div><span class="gb-portal-kicker">LEARNING CONTENT</span><h2>Available subjects</h2></div><small>'+publicSubjects.length+' subject(s)</small></div><div class="gb-academy-learning-list">'+publicSubjects.map(function(course){return '<article class="gb-academy-learning-card"><span class="gb-academy-learning-card-icon">'+academyOutlineIcon('book-open',20)+'</span><span class="gb-academy-learning-card-copy"><strong>'+esc(course.title)+'</strong><small>'+esc(course.description||'Programme subject')+'</small></span></article>';}).join('')+'</div></section>'
+        :'<section class="gb-academy-learning-empty"><strong>Programme subjects</strong><p>Sign in with Google to confirm your programme access and view the subjects available to you.</p></section>';
+      return portalShell('<section class="gb-academy-learning-page">'+
+        '<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">PROGRAMME DETAILS</span><h1>'+esc(programme.name)+'</h1><p>'+esc(programme.description||'Review this programme before entering the learning workspace.')+'</p></header>'+
+        '<article class="gb-academy-programme-preview"><div class="gb-academy-programme-preview-image">'+previewImage+'</div><div class="gb-academy-programme-preview-copy"><span class="gb-portal-kicker">PROGRAMME ACCESS</span><h2>'+esc(previewPriceText)+'</h2><p>'+(privateProgramme?'This programme is private and shared with selected students.':'This is a public Gifted Brainz Academy programme.')+'</p>'+
+        (Number(programme.subscription_days||0)>0?'<small>'+Number(programme.subscription_days)+' days of access</small>':'')+
+        (programme.duration_label?'<small>'+esc(programme.duration_label)+'</small>':'')+
+        '<button type="button" class="gb-btn gb-btn-gold" onclick="openAcademyProgrammeSignIn(&quot;'+escAttr(programme.id)+'&quot;)">Continue with Google</button>'+
+        '<p class="gb-academy-programme-preview-note">New students are added automatically after Google sign-in. Existing students return to their current account.</p></div></article>'+
+        (programme.details?'<section class="gb-academy-programme-preview-details"><span class="gb-portal-kicker">PROGRAMME OVERVIEW</span><p>'+esc(programme.details)+'</p></section>':'')+
+        (previewOutline.length?'<section class="gb-academy-programme-preview-details"><span class="gb-portal-kicker">PROGRAMME OUTLINE</span><ul>'+previewOutline.map(function(item){return '<li>'+esc(item)+'</li>';}).join('')+'</ul></section>':'')+
+        subjectPreview+'</section>');
+    }
     var accessGranted=Boolean(enrolledProgramme);
     if(privateProgramme&&!accessGranted){
       if(state.studentProgrammeAccessLoading){
@@ -611,7 +642,8 @@
       :'';
     return portalShell('<section class="gb-academy-learning-page">'+
       academyStudentBack('My Academy','studentAccountBackToAcademy()')+
-      '<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">PROGRAMME INTRODUCTION</span><h1>'+esc(programme.name)+'</h1><p>'+esc(programme.description||'Explore the subjects and guided learning resources in this programme.')+'</p>'+accessNote+'</header>'+
+      '<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">PROGRAMME DETAILS</span><h1>'+esc(programme.name)+'</h1><p>'+esc(programme.description||'Explore the subjects and guided learning resources in this programme.')+'</p>'+accessNote+'</header>'+
+      ((programme.image_url||programme.details)?'<article class="gb-academy-programme-overview">'+(programme.image_url?'<div class="gb-academy-programme-overview-image"><img src="'+escAttr(programme.image_url)+'" alt="'+escAttr(programme.name)+'"></div>':'')+(programme.details?'<div class="gb-academy-programme-overview-copy"><span class="gb-portal-kicker">PROGRAMME OVERVIEW</span><p>'+esc(programme.details)+'</p></div>':'')+'</article>':'')+
       (paymentPanel?paymentPanel:'')+
       '<section class="gb-academy-learning-section"><div class="gb-academy-learning-section-head"><div><span class="gb-portal-kicker">LEARNING CONTENT</span><h2>Available subjects</h2></div><small>'+subjects.length+' subject(s)</small></div>'+
       (cards?'<div class="gb-academy-learning-list">'+cards+'</div>':(paymentRequired?'':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('book-open',24)+'<strong>No subjects have been published yet</strong><p>The administrator will add subjects to this programme.</p></div>'))+

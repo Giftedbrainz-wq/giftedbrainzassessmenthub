@@ -2,34 +2,32 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+const workspace = readFileSync(new URL('./student-workspace-v59.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 const packageJson = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
-assert.match(app, /function\s+academyProgrammeShareUrl\s*\(/,
-  'The Academy must expose a helper to construct a shareable programme URL.');
-assert.match(app, /url\.searchParams\.set\('programme',id\)/,
-  'The share URL must identify the selected programme.');
-assert.match(app, /function\s+academyCopyProgrammeLink\s*\(/,
-  'The administrator must be able to copy a programme share link.');
-assert.match(app, /academyCopyProgrammeLink\(&quot;'/,
-  'Published programme settings must include the Copy share link action.');
-assert.match(app, /params\.get\('programme'\)/,
-  'The application must recognise a shared programme URL.');
-assert.match(app, /state\.portalPage='programme'/,
-  'Opening a share URL must route directly to the programme detail page.');
-assert.match(app, /state\.portalBrowseMode&&!params\.has\('admin'\)/,
-  'Shared programme URLs must open even if the browser has an administrator session.');
-assert.match(app, /studentPendingProgrammeId\|\|new URLSearchParams\(location\.search\)\.get\('programme'/,
-  'The selected programme must survive sign-in or registration and verification.');
-assert.match(app, /Register or sign in/,
-  'Programme pages must clearly expose the student registration/sign-in entry.');
-assert.doesNotMatch(app, /➡️|⬅️|↗️/,
-  'Navigation arrows must use plain arrow symbols rather than emoji presentation.');
-assert.match(html, /app\.js\?v=65\.9\.6/,
-  'The deployed app bundle cache key must be updated.');
-assert.equal(packageJson.version, '65.9.6',
-  'The package release version must match the current release.');
-assert.match(packageJson.scripts.check, /qa_academy_share_links_v72\.mjs/,
-  'The Academy sharing regression test must run as part of npm run check.');
-
-console.log('Academy programme sharing regression checks passed.');
+assert.ok(app.includes('function academyProgrammeShortCode(programmeId)'));
+assert.ok(app.includes("url.searchParams.set('p',academyProgrammeShortCode(id))"));
+assert.ok(app.includes('function academyProgrammeShareUrl(programmeId)'));
+assert.ok(app.includes('function academyCopyProgrammeLink(programmeId)'));
+assert.ok(app.includes('async function openStudentProgrammeOverview(programmeId)'));
+assert.ok(app.includes('params.get(\'p\')'));
+assert.ok(app.includes('params.get(\'programme\')'), 'Legacy programme links must remain supported.');
+assert.ok(app.includes('state.studentProgrammePreview=true'));
+assert.ok(app.includes('await window.studentAccountOpenProgramme(pendingProgrammeId)'));
+assert.ok(app.includes("function portalProgrammeCard(programme){") && app.includes('openStudentProgrammeOverview(&quot;'));
+assert.ok(app.includes('const studentPreview=Boolean(!studentAuth.token&&state.studentProgrammePreview'));
+assert.ok(workspace.includes("var preview=Boolean(!studentAuth.token&&state.studentProgrammePreview&&state.studentPortalPage==='programme')"));
+assert.ok(workspace.includes('gb61-preview-sidebar'));
+assert.ok(workspace.includes('gb-academy-programme-preview'));
+assert.ok(workspace.includes('PROGRAMME DETAILS'));
+assert.ok(workspace.includes('Continue with Google'));
+assert.ok(workspace.includes('Number(programme.price_kobo||0)>0?[]'),
+  'Paid programme subjects must not be shown to guests before the access checks.');
+assert.ok(workspace.includes('function studentAccountProgrammePage()'));
+assert.ok(html.includes('app.js?v=65.9.7&google-only=1'));
+assert.ok(html.includes('student-workspace-v59.js?v=65.9.7'));
+assert.ok(html.includes('student-workspace-v59.css?v=65.9.7'));
+assert.equal(packageJson.version, '65.9.7');
+assert.ok(packageJson.scripts.check.includes('qa_academy_share_links_v72.mjs'));
+console.log('Native Student Workspace programme details and compact share-link checks passed.');

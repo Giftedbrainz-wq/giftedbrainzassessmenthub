@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const app = read('./app.js');
+const workspace = read('./student-workspace-v59.js');
+const css = read('./student-workspace-v59.css');
+
+assert.ok(app.includes("const studentWorkspace=Boolean((studentAuth.token||studentPreview)&&workspacePages.includes(state.studentPortalPage))"));
+assert.ok(app.includes("studentPreview?'Review the programme details before you enter.'"));
+assert.ok(app.includes("state.studentPendingProgrammeId=id;"));
+assert.ok(workspace.includes("var preview=Boolean(!studentAuth.token&&state.studentProgrammePreview&&state.studentPortalPage==='programme')"));
+assert.ok(workspace.includes('gb61-preview-sidebar'));
+assert.ok(workspace.includes('Guest learner'));
+assert.ok(workspace.includes('Programme preview'));
+assert.ok(workspace.includes('var previewPrice=Number(programme.price_kobo||0)'));
+assert.ok(workspace.includes('programme.image_url'));
+assert.ok(workspace.includes('programme.details'));
+assert.ok(workspace.includes('programme.outline'));
+assert.ok(workspace.includes('Continue with Google'));
+assert.ok(workspace.includes('studentSubmitProgrammePassword'));
+assert.ok(workspace.includes('studentOpenProgrammePaymentOptions'));
+assert.ok(workspace.includes('studentAccountOpenSubject'));
+assert.ok(css.includes('.gb-academy-programme-preview'));
+assert.ok(css.includes('.gb-academy-programme-overview'));
+assert.ok(css.includes('@media(max-width:700px)'));
+console.log('Guest and signed-in programme details use the normal Student Workspace and retain access/payment gates.');

@@ -28,11 +28,11 @@
     returnFocus=document.activeElement;
     host=document.createElement('div');host.className='gb-hub-channel-overlay';host.id='gbHubChannelWelcome';
     host.innerHTML=`<section class="gb-hub-channel-dialog" role="dialog" aria-modal="true" aria-labelledby="gbHubChannelHeading" aria-describedby="gbHubChannelText">
-      <button class="gb-hub-channel-close" type="button" data-dismiss aria-label="Close dialog">×</button>
-      <span class="gb-hub-channel-mark" aria-hidden="true">✦</span>
+      <button class="gb-hub-channel-close" type="button" data-dismiss aria-label="Close dialog">❌</button>
+      <span class="gb-hub-channel-mark" aria-hidden="true">✨</span>
       <h2 id="gbHubChannelHeading">Follow our WhatsApp Channel</h2>
       <p id="gbHubChannelText">Get new CBT announcements, academic updates and learning opportunities.</p>
-      <a class="gb-hub-channel-follow" href="${URL}" target="_blank" rel="noopener noreferrer" data-follow>Follow the Channel ↗</a>
+      <a class="gb-hub-channel-follow" href="${URL}" target="_blank" rel="noopener noreferrer" data-follow>Follow the Channel ↗️</a>
       <button class="gb-hub-channel-later" type="button" data-dismiss>Not now</button>
     </section>`;
     document.body.appendChild(host);

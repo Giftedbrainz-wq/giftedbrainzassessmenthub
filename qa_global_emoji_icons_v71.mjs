@@ -7,6 +7,8 @@ const app = read('./app.js');
 const student = read('./student-workspace-v59.js');
 const auth = read('./auth-gateway-v59.js');
 const publicHome = read('./public-home-v60.js');
+const daily = read('./daily-challenge-v51.11.js');
+const channel = read('./channel-prompt.js');
 const css = read('./brand-and-feedback-v62.css');
 const html = read('./index.html');
 const pkg = JSON.parse(read('./package.json'));
@@ -37,16 +39,20 @@ assert.match(html, /brand-and-feedback-v62\.css\?v=65\.8\.10/);
 assert.ok(html.includes('app.js?v=65.8.11'));
 assert.ok(html.includes('student-workspace-v59.js?v=65.8.11'));
 assert.ok(html.includes('public-home-v60.js?v=65.8.11'));
+assert.ok(html.includes('daily-challenge-v51.11.js?v=65.8.11'));
+assert.ok(html.includes('channel-prompt.js?v=65.8.11'));
 assert.equal(pkg.version, '65.8.11');
 const stripEmojiVariation = (source) => {
   const variation = String.fromCharCode(0xFE0F);
-  const pattern = new RegExp('['+String.fromCharCode(0x2600)+'-'+String.fromCharCode(0x27BF)+']'+variation,'gu');
+  const pattern = new RegExp('['+String.fromCharCode(0x2000)+'-'+String.fromCharCode(0x27FF)+']'+variation,'gu');
   return source.replace(pattern,'');
 };
-for (const [label, source] of [['admin app',app],['student workspace',student],['student auth',auth],['public home',publicHome]]) {
-  assert.doesNotMatch(stripEmojiVariation(source), /[▦▤▧⊞◷⌂◎✦✧▥▣◫♙◇▨★☆✎✗↧↻⧉↩→←↦↲›ⓘ＋○◉]/u,
+for (const [label, source] of [['admin app',app],['student workspace',student],['student auth',auth],['public home',publicHome],['Daily Challenge',daily],['channel prompt',channel]]) {
+  assert.doesNotMatch(stripEmojiVariation(source), /[▦▤▧⊞◷⌂◎✦✧▥▣◫♙◇▨★☆✎✗↧↻⧉↩→←↗↦↲›ⓘ＋○◉▶×]/u,
     label+' must not contain legacy monochrome icon glyphs.');
 }
+assert.ok(daily.includes('✨ THEORY QUESTION') || daily.includes('✨ ${esc(q.subject'), 'Daily Challenge decorative symbols must be native emoji.');
+assert.ok(channel.includes('>❌</button>') && channel.includes('✨'), 'Channel prompt close and brand marks must use native emoji.');
 assert.ok(app.includes('window.gb62Icon?window.gb62Icon(icon,18)'), 'The administrator menu must use the shared emoji renderer.');
 assert.ok(student.includes("esc(course.icon_emoji||'📘')"), 'Administrator-selected Academy subject emoji must be preserved.');
 

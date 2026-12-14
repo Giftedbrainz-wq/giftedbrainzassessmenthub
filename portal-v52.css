@@ -27,7 +27,7 @@
 .gb-btn-outline{background:white;color:var(--gb-navy);border-color:#dce3ed}
 .gb-btn-navy{background:var(--gb-navy);color:white}
 .gb-portal-proof{display:flex;gap:18px;flex-wrap:wrap;margin-top:28px;color:#79869a;font-size:10px;font-weight:700}
-.gb-portal-proof span:before{content:'✓';color:#28866b;font-weight:900;margin-right:6px}
+.gb-portal-proof span:before{content:'✅';font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-variant-emoji:emoji;color:#28866b;font-weight:900;margin-right:6px}
 .gb-portal-hero-art{min-height:370px;position:relative;display:flex;justify-content:center;align-items:center;isolation:isolate}
 .gb-orbit{position:absolute;border:1px solid rgba(11,45,92,.11);border-radius:50%;z-index:-1}
 .gb-orbit-one{width:390px;height:390px}

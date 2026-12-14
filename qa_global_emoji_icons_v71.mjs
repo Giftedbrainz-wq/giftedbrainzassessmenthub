@@ -10,6 +10,10 @@ const publicHome = read('./public-home-v60.js');
 const daily = read('./daily-challenge-v51.11.js');
 const channel = read('./channel-prompt.js');
 const css = read('./brand-and-feedback-v62.css');
+const premiumCss = read('./premium-interface.css');
+const examCss = read('./exam-workspace-v51.css');
+const dailyPremiumCss = read('./daily-premium-v51.12.css');
+const portalCss = read('./portal-v52.css');
 const html = read('./index.html');
 const pkg = JSON.parse(read('./package.json'));
 
@@ -33,6 +37,11 @@ assert.match(auth, /<span>🏠<\/span>/, 'Academy shortcut must use a real emoji
 assert.match(publicHome, /window\.gb62Icon\?window\.gb62Icon\('graduation'/, 'Public home icons must use the shared emoji renderer.');
 assert.match(css, /Apple Color Emoji/);
 assert.match(css, /font-variant-emoji:emoji/);
+assert.ok(premiumCss.includes('content:"✨"'));
+assert.ok(examCss.includes("content:'⬇️'"));
+assert.ok(examCss.includes("content:'⬆️'"));
+assert.ok(dailyPremiumCss.includes('content:"✨"'));
+assert.ok(portalCss.includes("content:'✅'"));
 assert.match(html, /global-feedback-v63\.js\?v=65\.8\.10/);
 assert.match(html, /auth-gateway-v59\.js\?v=65\.8\.11/);
 assert.match(html, /brand-and-feedback-v62\.css\?v=65\.8\.10/);
@@ -41,6 +50,10 @@ assert.ok(html.includes('student-workspace-v59.js?v=65.8.11'));
 assert.ok(html.includes('public-home-v60.js?v=65.8.11'));
 assert.ok(html.includes('daily-challenge-v51.11.js?v=65.8.11'));
 assert.ok(html.includes('channel-prompt.js?v=65.8.11'));
+assert.ok(html.includes('premium-interface.css?v=65.8.11'));
+assert.ok(html.includes('exam-workspace-v51.css?v=65.8.11'));
+assert.ok(html.includes('daily-premium-v51.12.css?v=65.8.11'));
+assert.ok(html.includes('portal-v52.css?v=65.8.11'));
 assert.equal(pkg.version, '65.8.11');
 const stripEmojiVariation = (source) => {
   const variation = String.fromCharCode(0xFE0F);

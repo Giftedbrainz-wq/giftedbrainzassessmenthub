@@ -104,8 +104,8 @@
   .gb-exam-passage-mobile { display:block; background:#f6f9fd; border:1px solid #dbe7f5; border-radius:11px; margin:10px 0 22px; overflow:hidden; }
   .gb-exam-passage-mobile>summary { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 15px; cursor:pointer; color:#144979; font-size:13px; font-weight:800; list-style:none; }
   .gb-exam-passage-mobile>summary::-webkit-details-marker { display:none; }
-  .gb-exam-passage-mobile>summary:after { content:'⌄'; font-size:18px; }
-  .gb-exam-passage-mobile[open]>summary:after { content:'⌃'; }
+  .gb-exam-passage-mobile>summary:after { content:'⬇️'; font-size:18px; font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; font-variant-emoji:emoji; }
+  .gb-exam-passage-mobile[open]>summary:after { content:'⬆️'; }
   .gb-passage-hint { margin-left:auto; color:#677f9b; font-size:11px; font-weight:500; }
   .gb-exam-passage-mobile .passage-box { margin:0; padding:14px 15px; border:0; border-top:1px solid #dfe8f3; border-radius:0; background:#fff; }
   .gb-exam-passage-mobile .reading-passage-content { font-size:14px; line-height:1.75; }

@@ -13,7 +13,7 @@
 /* Editing and review screens */
 .daily-admin{--dc-navy:var(--gbc-blue-strong);--dc-gold:var(--gbc-gold)}
 .daily-admin>.section-head{background:linear-gradient(112deg,#f0f7ff 0%,#fff 75%);border:1px solid #d9e8fb;padding:22px 23px;border-radius:20px;box-shadow:0 10px 32px rgba(23,87,165,.06);position:relative;overflow:hidden}
-.daily-admin>.section-head:after{content:"✦";position:absolute;right:20%;top:-55px;font-size:10rem;color:rgba(232,184,66,.12);pointer-events:none}
+.daily-admin>.section-head:after{content:"✨";position:absolute;right:20%;top:-55px;font-size:10rem;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-variant-emoji:emoji;color:rgba(232,184,66,.12);pointer-events:none}
 .daily-admin>.section-head>*{position:relative;z-index:1}
 .daily-admin .eyebrow{color:#986e16!important}
 .daily-admin h1{letter-spacing:-.035em!important;color:#134c95!important}

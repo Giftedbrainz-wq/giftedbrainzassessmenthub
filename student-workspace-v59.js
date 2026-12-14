@@ -507,6 +507,7 @@
     }
     render();
   }
+  function studentAccountOpenSubject(courseId){
     courseId=String(courseId||'');
     var course=studentAcademyCourseById(courseId);
     if(!course)return toast('This subject is not available in your programme.');

@@ -516,9 +516,11 @@ function portalProgrammeDetail(){
   if(adminPreview){
     action='<span class="gb-programme-note">Administrator preview · Student access and subscription rules remain unchanged.</span>';
   }else if(!privateProgramme){
-    action='<span class="gb-programme-note">This is a public programme. Its published subjects are available to students.</span>';
+    action=!studentAuth.token
+      ?'<div class="gb-programme-action-copy"><p>This is a public programme. Register or sign in to continue learning and keep your progress connected to your account.</p><button class="gb-btn gb-btn-gold" type="button" onclick="openAcademyProgrammeSignIn(&quot;'+escAttr(programme.id)+'&quot;)">Register or sign in →</button></div>'
+      :'<span class="gb-programme-note">This is a public programme. Its published subjects are available to students.</span>';
   }else if(!studentAuth.token){
-    action='<div class="gb-programme-action-copy"><p>Register or sign in to continue to this programme. After signing in, you can request access or use the access method configured by the programme administrator.</p><button class="gb-btn gb-btn-gold" onclick="openAcademyProgrammeSignIn(&quot;'+escAttr(programme.id)+'&quot;)">Sign in to subscribe →</button></div>';
+    action='<div class="gb-programme-action-copy"><p>Register or sign in to continue to this programme. After signing in, you will return to this programme page to continue with its available access options.</p><button class="gb-btn gb-btn-gold" onclick="openAcademyProgrammeSignIn(&quot;'+escAttr(programme.id)+'&quot;)">Register or sign in →</button></div>';
   }else if(pending&&!active){
     action='<div class="gb-programme-pending" role="status"><strong>Payment request submitted</strong><p>Your bank transfer is awaiting administrator verification. Programme access will activate after the payment is verified.</p></div>';
   }else{
@@ -2393,6 +2395,13 @@ function render(){
   gbStartGlobalScheduleClock();
   const params=new URLSearchParams(location.search);
   const hasProtectedRoute=typeof gbHasPendingProtectedRoute==='function'&&gbHasPendingProtectedRoute();
+  const sharedProgrammeId=String(params.get('programme')||'').trim();
+  if(sharedProgrammeId&&!params.has('admin')&&!params.has('student')&&!hasProtectedRoute&&!state.portalBrowseMode){
+    state.academyPreviewMode=false;
+    state.portalBrowseMode=true;
+    state.portalPage='programme';
+    state.portalSelection={programmeId:sharedProgrammeId};
+  }
   if(params.has('portal')){
     state.portalPreview=false;
     history.replaceState({},'',location.pathname);

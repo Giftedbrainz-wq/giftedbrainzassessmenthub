@@ -5809,6 +5809,21 @@ async function handler(context) {
     
     
     
+    // Full question content is fetched only when an administrator opens a specific CBT.
+    if (action === 'admin-quiz-questions' && request.method === 'GET') {
+      const quizId = cleanText(url.searchParams.get('quizId'));
+      if (!isUuid(quizId)) return bad('Choose a valid CBT.', 400);
+      const quizRows = await sb(context, 'quizzes', {
+        query: `select=id,title&id=eq.${enc(quizId)}&limit=1`
+      });
+      if (!quizRows?.length) return bad('CBT not found.', 404);
+      const questions = await sbAll(context, 'questions',
+        `select=id,quiz_id,section_id,passage_id,type,text,options,answer,explanation,subject,topic,difficulty,marks,source_page,needs_review,position,created_at&quiz_id=eq.${enc(quizId)}&order=position.asc,created_at.asc`,
+        300, 30000
+      );
+      return json({ quizId, questionCount: questions.length, questions });
+    }
+
     if (action === 'bootstrap' && request.method === 'GET') {
       const warnings = [];
       const read = async (label, task, fallback = []) => {
@@ -5828,10 +5843,43 @@ async function handler(context) {
         query: 'select=id,slug,result_slug,result_released,title,description,instructions,duration,pass_mark,status,settings,student_fields,access_mode,created_at,updated_at&order=created_at.desc'
       }), []);
       const engagement=await read('CBT view and attempt counts',()=>engagementForQuizzes(context,quizzes.map(q=>q.id)),new Map());
+      let bootstrapCounts = null;
+      try {
+        bootstrapCounts = await sbRpc(context, 'gb_admin_bootstrap_counts', {});
+      } catch (error) {
+        // The summary RPC is installed by migration 20261212033713. On an
+        // older environment, fall back to IDs only, never question content.
+        warnings.push(`CBT / Question Pool count summaries: ${error?.message || 'summary service unavailable'}`);
+        const [quizQuestionIds, poolTopicIds] = await Promise.all([
+          read('CBT question count fallback', () => sbAll(context, 'questions',
+            'select=quiz_id&quiz_id=not.is.null', 500, 30000), []),
+          read('Question Pool count fallback', () => sbAll(context, 'questions',
+            'select=topic_id,needs_review&pool_id=not.is.null&topic_id=not.is.null', 500, 50000), [])
+        ]);
+        const quizCounts = new Map();
+        for (const row of quizQuestionIds) {
+          const key = String(row.quiz_id || '');
+          if (key) quizCounts.set(key, (quizCounts.get(key) || 0) + 1);
+        }
+        const poolCounts = new Map();
+        for (const row of poolTopicIds) {
+          if (row.needs_review) continue;
+          const key = String(row.topic_id || '');
+          if (key) poolCounts.set(key, (poolCounts.get(key) || 0) + 1);
+        }
+        bootstrapCounts = {
+          quiz_questions: [...quizCounts].map(([quiz_id, question_count]) => ({ quiz_id, question_count })),
+          pool_topic_questions: [...poolCounts].map(([topic_id, question_count]) => ({ topic_id, question_count }))
+        };
+      }
+      const quizQuestionCounts = new Map(
+        (bootstrapCounts?.quiz_questions || []).map(row => [String(row.quiz_id), Math.max(0, Number(row.question_count) || 0)])
+      );
+      const topicCounts = new Map(
+        (bootstrapCounts?.pool_topic_questions || []).map(row => [String(row.topic_id), Math.max(0, Number(row.question_count) || 0)])
+      );
       const sections = await read('CBT sections', () => sbAll(context, 'quiz_sections',
         'select=id,quiz_id,title,description,marks,position,created_at&order=quiz_id.asc,position.asc,created_at.asc', 500, 20000), []);
-      const quizQuestions = await read('CBT questions', () => sbAll(context, 'questions',
-        'select=id,quiz_id,section_id,passage_id,type,text,options,answer,explanation,subject,topic,difficulty,marks,source_page,needs_review,position,created_at&quiz_id=not.is.null&order=quiz_id.asc,position.asc,created_at.asc', 500, 30000), []);
       const questionBank = await read('question bank', () => sbAll(context, 'questions',
         'select=id,quiz_id,section_id,passage_id,type,text,options,answer,explanation,subject,topic,difficulty,marks,source_page,needs_review,position,created_at&quiz_id=is.null&pool_id=is.null&order=created_at.desc', 500, 20000), []);
       const attempts = await read('submitted attempts', () => sbAll(context, 'attempts',
@@ -5845,32 +5893,24 @@ async function handler(context) {
       const appSettingRows = await read('Platform settings', () => sb(context, 'app_settings', { query: 'select=key,value&key=in.(administrator_whatsapp,eduspace_link,portal_config)' }), []);
       const poolTopics = await read('Question Pool topics', () => sbAll(context, 'pool_topics',
         'select=id,pool_id,name,position,created_at&order=pool_id.asc,position.asc,created_at.asc', 500, 20000), []);
-      const poolQuestionTopics = await read('Question Pool question counts', () => sbAll(context, 'questions',
-        'select=topic_id,needs_review&pool_id=not.is.null&topic_id=not.is.null', 500, 50000), []);
-
       const sectionsByQuiz = new Map();
       for (const section of sections) {
         if (!sectionsByQuiz.has(section.quiz_id)) sectionsByQuiz.set(section.quiz_id, []);
         sectionsByQuiz.get(section.quiz_id).push(section);
       }
-      const questionsByQuiz = new Map();
-      for (const question of quizQuestions) {
-        if (!questionsByQuiz.has(question.quiz_id)) questionsByQuiz.set(question.quiz_id, []);
-        questionsByQuiz.get(question.quiz_id).push(question);
-      }
-
       const bundles = quizzes.map(quiz => ({
         ...quiz,
         ...(engagement.get(String(quiz.id))||{}),
         sections: sectionsByQuiz.get(quiz.id) || [],
-        questions: questionsByQuiz.get(quiz.id) || [],
+        question_count: quizQuestionCounts.get(String(quiz.id)) || 0,
+        questions: [],
+        questionsLoaded: false,
         dataUnavailable: false
       }));
       const degraded = warnings.length > 0;
       const quizMeta=new Map(quizzes.map(q=>[String(q.id),q]));
       const libraryBundles=libraries.map(lib=>({...lib,items:libraryItems.filter(item=>String(item.library_id)===String(lib.id)).map(item=>({...item,title:quizMeta.get(String(item.quiz_id))?.title||'CBT',slug:quizMeta.get(String(item.quiz_id))?.slug||'',status:quizMeta.get(String(item.quiz_id))?.status||'draft'}))}));
-      const topicCounts=new Map();
-      for(const row of poolQuestionTopics){if(row.needs_review)continue;const k=String(row.topic_id);topicCounts.set(k,(topicCounts.get(k)||0)+1);}
+
       const topicsByPool=new Map();
       for(const t of poolTopics){if(!topicsByPool.has(t.pool_id))topicsByPool.set(t.pool_id,[]);topicsByPool.get(t.pool_id).push({...t,questionCount:topicCounts.get(String(t.id))||0});}
       const poolBundles=pools.map(pool=>({...pool,topics:topicsByPool.get(pool.id)||[],link:pool.slug}));

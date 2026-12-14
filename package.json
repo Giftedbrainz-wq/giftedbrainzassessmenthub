@@ -1,12 +1,12 @@
 {
   "name": "gifted-brainz-assessment-hub",
   "private": true,
-  "version": "65.8.11",
+  "version": "65.9.0",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "check": "node --check app.js && node --check auth-gateway-v59.js && node --check public-home-v60.js && node --check global-feedback-v63.js && node --check edge-functions/api/index.js && node --check channel-prompt.js && node --check rich-content-v51.13.js && node --check browser-drafts-v51.13.js && node --check daily-challenge-v51.11.js && node --check study-ai-format-v51.6.js && node --check student-workspace-v59.js && node --check qa_academy_navigation_v65.mjs && node --check qa_student_auth_v64.mjs && node --check qa_student_errors_v64.mjs && node qa_academy_navigation_v65.mjs && node --check qa_learning_catalogue_v66.mjs && node qa_learning_catalogue_v66.mjs && node --check qa_academy_ui_v66.mjs && node qa_academy_ui_v66.mjs && node --check qa_academy_student_subject_access_v69.mjs && node qa_academy_student_subject_access_v69.mjs && node --check qa_academy_topic_resources_v70.mjs && node qa_academy_topic_resources_v70.mjs && node qa_student_auth_v64.mjs && node qa_student_errors_v64.mjs && node qa_smoke_v51_15.mjs && node qa_ux_v51_15_6.cjs && node --check qa_global_emoji_icons_v71.mjs && node qa_global_emoji_icons_v71.mjs",
+    "check": "node --check app.js && node --check auth-gateway-v59.js && node --check public-home-v60.js && node --check global-feedback-v63.js && node --check edge-functions/api/index.js && node --check channel-prompt.js && node --check rich-content-v51.13.js && node --check browser-drafts-v51.13.js && node --check daily-challenge-v51.11.js && node --check study-ai-format-v51.6.js && node --check student-workspace-v59.js && node --check qa_academy_navigation_v65.mjs && node --check qa_student_auth_v64.mjs && node --check qa_student_errors_v64.mjs && node qa_academy_navigation_v65.mjs && node --check qa_learning_catalogue_v66.mjs && node qa_learning_catalogue_v66.mjs && node --check qa_academy_ui_v66.mjs && node qa_academy_ui_v66.mjs && node --check qa_academy_student_subject_access_v69.mjs && node qa_academy_student_subject_access_v69.mjs && node --check qa_academy_topic_resources_v70.mjs && node qa_academy_topic_resources_v70.mjs && node qa_student_auth_v64.mjs && node qa_student_errors_v64.mjs && node qa_smoke_v51_15.mjs && node qa_ux_v51_15_6.cjs && node --check qa_global_emoji_icons_v71.mjs && node qa_global_emoji_icons_v71.mjs && node --check qa_academy_share_links_v72.mjs && node qa_academy_share_links_v72.mjs",
     "test:auth": "node qa_student_auth_v64.mjs",
     "test:errors": "node qa_student_errors_v64.mjs",
     "test:smoke": "node qa_smoke_v51_15.mjs",
@@ -14,7 +14,8 @@
     "test:academy-navigation": "node qa_academy_navigation_v65.mjs",
     "test:learning-catalogue": "node qa_learning_catalogue_v66.mjs",
     "test:academy-ui": "node qa_academy_ui_v66.mjs",
-    "test:academy-subject-access": "node --check qa_academy_student_subject_access_v69.mjs && node qa_academy_student_subject_access_v69.mjs"
+    "test:academy-subject-access": "node --check qa_academy_student_subject_access_v69.mjs && node qa_academy_student_subject_access_v69.mjs",
+    "test:academy-sharing": "node --check qa_academy_share_links_v72.mjs && node qa_academy_share_links_v72.mjs"
   },
   "type": "module"
 }

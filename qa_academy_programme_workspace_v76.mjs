@@ -17,7 +17,7 @@ assert.ok(workspace.includes('programme.image_url'));
 assert.ok(workspace.includes('programme.details'));
 assert.ok(workspace.includes('programme.outline'));
 assert.ok(workspace.includes('Continue with Google'));
-assert.equal((workspace.match(/>Continue with Google<\\/button>/g)||[]).length,1,'Programme preview must display only one Google sign-in button.');
+assert.equal(workspace.split('>Continue with Google</button>').length-1,1,'Programme preview must display only one Google sign-in button.');
 assert.ok(workspace.includes('studentSubmitProgrammePassword'));
 assert.ok(workspace.includes('studentProgrammeAccessGrant'));
 assert.ok(workspace.includes('localAccessConfirmed'));

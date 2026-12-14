@@ -2,6 +2,7 @@
    Desktop layouts remain unchanged. This file is intentionally loaded last. */
 .hub-menu-scrim{display:none}
 .gb61-sidebar-header{display:contents}
+.hub-hamburger{display:inline-block;font:20px/1 Arial,sans-serif}
 .gb61-mobile-nav-toggle,.gb60-home-menu-toggle{display:none}
 @media(max-width:760px){
   /* Student Workspace: replace the cramped horizontal tab strip with a real menu. */
@@ -23,7 +24,7 @@
     padding:0 11px;border:1px solid #dce5ef;border-radius:10px;background:#f7f9fc;color:#123b69;
     font:800 11px "Plus Jakarta Sans",Arial,sans-serif;cursor:pointer
   }
-  .gb61-mobile-nav-toggle>span:first-child{display:grid;place-items:center;line-height:1}
+  .gb61-mobile-nav-toggle>.gb61-menu-glyph{display:grid;place-items:center;line-height:1;font-size:19px;font-family:Arial,sans-serif}
   .gb61-menu-toggle-label{font-size:10px}
   .gb61-sidebar-profile,.gb61-sidebar-bottom{display:none!important}
   .gb61-sidebar-nav{
@@ -172,7 +173,7 @@
     white-space:nowrap!important;font-size:6.5px!important;letter-spacing:.04em!important}
   .gb60-home-menu-toggle{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 40px;width:40px;height:40px;
     padding:0;border:1px solid #dce4ef;border-radius:10px;background:#fff;color:#0b2d5c;cursor:pointer}
-  .gb60-home-menu-toggle>span{display:grid;place-items:center;line-height:1}
+  .gb60-home-menu-toggle>.gb60-menu-glyph{display:grid;place-items:center;line-height:1;font-size:20px;font-family:Arial,sans-serif}
   .gb60-home-actions{display:none!important;position:absolute!important;top:calc(100% + 6px)!important;left:10px!important;right:10px!important;
     z-index:50!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;
     padding:11px!important;border:1px solid #e2e9f2!important;border-radius:13px!important;background:#fff!important;

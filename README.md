@@ -1,4 +1,12 @@
-# Gifted Brainz Assessment Hub — v65.9.0
+# Gifted Brainz Assessment Hub — v65.9.1
+
+## Release 65.9.1 — administrator bootstrap repair
+
+- The admin dashboard now uses the existing `gb_admin_bootstrap_counts()` summary RPC instead of downloading all CBT question content and every Question Pool question-count row during startup.
+- Full CBT question content loads only when an administrator opens that CBT's Question Builder or Edit Quiz form.
+- Existing question counts, Question Bank content, attempts, quiz sections, libraries, memberships and Question Pool topics are preserved.
+- No database migration is required.
+- Add administrator bootstrap and lazy question-loading regression coverage.
 
 ## Release 65.9.0 — shareable Academy programme entry
 
@@ -57,7 +65,7 @@
 
 The mainline contains the upgraded public homepage, central loading experience, redesigned student workspace, student management, Academy LMS, engagement and operations tools, intelligence centre, global feedback, SVG icon system, examination and question-bank workflows, CBT libraries, question pools, study mode, and existing administrator features.
 
-## Current UI and Academy experience (v65.9.0)
+## Current UI and Academy experience (v65.9.1)
 
 The current `main` release uses a unified small circular spinner with the label **Loading...**, shown only for operations that genuinely need to wait. The Academy student experience is organised into separate programme, subject, topic and resource pages. The administrator programme toolbar groups programme settings, learning content and student access, with a student-facing preview and a copyable direct share link for each published programme. Refined Gifted Brainz gold accents and outlined SVG icons are used alongside the navy-and-white brand palette.
 

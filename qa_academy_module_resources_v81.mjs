@@ -15,6 +15,10 @@ for (const label of ['Video lessons','Live class links','Documents and learning 
   assert.ok(app.includes(label), 'Add Resource menu must include: ' + label);
 }
 assert.match(app, /academyChooseTopicResource\(kind\)/);
+assert.match(app, /const selected=\\$\\$\\('\[data-programme-resource\]:checked'\)\.map\(/,
+  'Resource saving must collect all checked resource inputs as an array.');
+assert.doesNotMatch(app, /const selected=\\$\\('\[data-programme-resource\]:checked'\)\.map\(/,
+  'Resource saving must not call .map() on a single-element selector.');
 assert.match(app, /academyOpenModal\('lesson','',moduleId,kind\)/);
 assert.match(app, /resourceKind:resourceKind\|\|'question-practice'/);
 for (const type of ['assessment','assignment','question_pool','theory_question']) {

@@ -7,7 +7,7 @@ const api = read('./edge-functions/api/index.js');
 const auth = read('./auth-gateway-v59.js');
 const daily = read('./daily-challenge-v51.11.js');
 const index = read('./index.html');
-const migration = read('./supabase/migrations/20261215113000_theory_question_programme_resources_google_identity.sql');
+const migration = read('./supabase/migrations/20261215015257_theory_question_programme_resources_google_identity.sql');
 
 assert.match(daily, /name="groupKey" list="dailyGroupNames"/, 'Theory Question editor should offer existing question sets.');
 assert.match(daily, /numbers questions automatically in the order they are added/i, 'Question sets should explain automatic numbering.');

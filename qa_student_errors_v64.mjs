@@ -176,9 +176,14 @@ const learnerOnlyStart = api.indexOf('const learnerOnlyActions = new Set([');
 const learnerOnlyEnd = api.indexOf(']);', learnerOnlyStart);
 assert.ok(learnerOnlyStart >= 0 && learnerOnlyEnd > learnerOnlyStart);
 const learnerOnlyActionList = api.slice(learnerOnlyStart, learnerOnlyEnd);
-for (const publicChallengeAction of ['challenge-public','challenge-submit','challenge-result','challenge-grade-submitted']) {
-  assert.doesNotMatch(learnerOnlyActionList, new RegExp("'" + publicChallengeAction + "'"));
+assert.match(learnerOnlyActionList, /'challenge-public','challenge-submit'/,
+  'Opening and submitting a Theory Question must require a signed-in student.');
+for (const publicChallengeAction of ['challenge-result','challenge-grade-submitted']) {
+  assert.doesNotMatch(learnerOnlyActionList, new RegExp("'" + publicChallengeAction + "'"),
+    'Token-based result retrieval must remain available without starting a new challenge session.');
 }
+assert.match(api, /const student=await studentSessionForRequest\(context,request\)/,
+  'Theory Question submissions must be associated with the authenticated student.');
 assert.match(api, /if\(action\.startsWith\('challenge-'\)[\s\S]*?handleDailyChallengePublic\(context, request, url, action, body\)/);
 
 const studentSession = api.slice(api.indexOf('async function studentSessionForRequest'), api.indexOf('async function studentGroupsFor'));

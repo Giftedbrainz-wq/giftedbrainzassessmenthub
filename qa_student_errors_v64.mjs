@@ -39,7 +39,7 @@ assert.match(googlePrepare, /state\.googleAuthConfigLoading = true;/);
 const googleMountEnd = auth.indexOf('async function handleGoogleCredential', googleMountStart);
 const googleMount = auth.slice(googleMountStart, googleMountEnd);
 assert.match(googleMount, /if \(!state\.googleAuthConfigLoaded\)[\s\S]*?gb59PrepareGoogleSignIn\(\);[\s\S]*?return;/);
-assert.match(html, /auth-gateway-v59\.js\?v=65\.9\.15/);
+assert.match(html, /auth-gateway-v59\.js\?v=65\.9\.14/);
 assert.match(html, /app\.js\?v=65\.9\.15/);
 
 assert.ok(app.includes('state.studentAcademyError=gbStudentSafeError(error).message'));

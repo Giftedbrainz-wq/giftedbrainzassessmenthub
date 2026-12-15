@@ -8,6 +8,7 @@ const api = read('./edge-functions/api/index.js');
 const html = read('./index.html');
 const css = read('./cbt-library-topic-assignment-v83.css');
 const migration = read('./supabase/migrations/20261215183130_academy_cbt_library_topic_assignment_v83.sql');
+const strictMigration = read('./supabase/migrations/20261215183844_academy_require_pool_topic_v85.sql');
 const pkg = JSON.parse(read('./package.json'));
 
 assert.match(app, /item\('libraries','book-open','CBT Library'\)/);
@@ -31,6 +32,8 @@ assert.ok(api.includes("poolTopic:r.resource_type==='question_pool'&&r.pool_topi
 assert.ok(api.includes("pool_topic_id"));
 assert.ok(migration.includes("pool_topic_id uuid"));
 assert.ok(migration.includes("The selected topic does not belong to the selected Question Pool."));
+assert.ok(strictMigration.includes("resource_type <> 'question_pool' OR pool_topic_id IS NOT NULL"));
+assert.ok(strictMigration.includes('The entire Question Pool cannot be assigned.'));
 assert.ok(migration.includes("WHERE resource_type = 'question_pool'"));
 assert.ok(html.includes("cbt-library-topic-assignment-v83.css?v=65.9.18"));
 assert.ok(html.includes("app.js?v=65.9.18&google-only=1&academy-topic-add-resource=1"));

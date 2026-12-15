@@ -736,7 +736,9 @@ function studentAccountOpenCourse(courseId){
   if(!course){toast('This course is not currently assigned to your account.');return;}
   if(course.portal_programme_id&&window.studentAccountOpenSubject){window.studentAccountOpenSubject(courseId);return;}
   state.studentCourseId=String(courseId);
-  state.studentLessonId=course.modules?.flatMap(m=>m.lessons||[]).find(l=>l.progress?.status!=='completed')?.id||course.modules?.[0]?.lessons?.[0]?.id||'';
+  const firstLesson=course.modules?.flatMap(m=>m.lessons||[]).find(l=>l.progress?.status!=='completed')||course.modules?.[0]?.lessons?.[0]||null;
+  state.studentLessonId=firstLesson?.id||'';
+  state.studentActiveModuleId=String(course.modules?.find(m=>(m.lessons||[]).some(l=>String(l.id)===String(firstLesson?.id)))?.id||course.modules?.[0]?.id||'');
   state.studentPortalPage='course';render();
 }
 async function studentOpenProgrammeQuestionBank(courseId,moduleId=''){
@@ -829,8 +831,13 @@ function studentCourseWorkspace(){
   if(!course)return portalShell(`<section class="gb-account-page"><div class="gb-account-login-card"><h1>Course not found</h1><p>This course is no longer assigned to your account.</p><button class="gb-btn gb-btn-navy" onclick="studentAccountNavigate('my-academy')">Return to My Academy</button></div></section>`);
   const allLessons=(course.modules||[]).flatMap(m=>m.lessons||[]);
   let lesson=allLessons.find(l=>String(l.id)===String(state.studentLessonId));
-  if(!lesson&&allLessons.length){lesson=allLessons[0];state.studentLessonId=lesson.id;}
-  const activeModule=(course.modules||[]).find(module=>(module.lessons||[]).some(item=>String(item.id)===String(lesson?.id)))||(course.modules||[])[0]||null;
+  const requestedModule=(course.modules||[]).find(module=>String(module.id)===String(state.studentActiveModuleId||''));
+  if(requestedModule&&(!lesson||!(requestedModule.lessons||[]).some(item=>String(item.id)===String(lesson.id)))){
+    lesson=(requestedModule.lessons||[])[0]||null;state.studentLessonId=lesson?.id||'';
+  }
+  if(!requestedModule&&!lesson&&allLessons.length){lesson=allLessons[0];state.studentLessonId=lesson.id;}
+  const activeModule=requestedModule||(course.modules||[]).find(module=>(module.lessons||[]).some(item=>String(item.id)===String(lesson?.id)))||(course.modules||[])[0]||null;
+  if(activeModule&&!state.studentActiveModuleId)state.studentActiveModuleId=String(activeModule.id);
   const done=lesson?.progress?.status==='completed';
   const media=lesson?.media_url||'',resource=lesson?.resource_url||'';
   const quiz=lesson?.linkedQuiz;
@@ -841,7 +848,7 @@ function studentCourseWorkspace(){
     const topicStatus=module.is_completed?'completed':String(module.id)===String(nextModuleId)?'next':'pending';
     const topicLabel=topicStatus==='completed'?'✓ Completed by administrator':topicStatus==='next'?'Up next':'Upcoming';
     const resourceCount=(module.lessons||[]).length+(module.programmeResources||[]).length;
-    return `<section class="gb-learning-module-nav"><div class="gb-learning-module-heading"><small>TOPIC ${index+1}</small><strong>${esc(module.title)}</strong><span class="gb-learning-status ${topicStatus}">${topicLabel}</span><small>${resourceCount} learning resource(s)</small></div>${(module.lessons||[]).map(item=>`<button class="gb-learning-lesson-link ${String(item.id)===String(lesson?.id)?'active':''} ${item.progress?.status==='completed'?'done':''}" onclick="state.studentLessonId='${escAttr(item.id)}';render()"><span>${item.progress?.status==='completed'?'✓':'⚪'}</span><span><strong>${esc(item.title)}</strong><small>${esc(item.lesson_type)}${item.duration_minutes?' · '+item.duration_minutes+' min':''}</small></span></button>`).join('')||'<small class="gb-learning-empty">Learning resources will appear here.</small>'}</section>`;
+    return `<section class="gb-learning-module-nav"><div class="gb-learning-module-heading"><small>TOPIC ${index+1}</small><button type="button" class="gb-learning-module-select" onclick="state.studentActiveModuleId='${escAttr(module.id)}';state.studentLessonId='${escAttr((module.lessons||[])[0]?.id||'')}';render()">${esc(module.title)}</button><span class="gb-learning-status ${topicStatus}">${topicLabel}</span><small>${resourceCount} learning resource(s)</small></div>${(module.lessons||[]).map(item=>`<button class="gb-learning-lesson-link ${String(item.id)===String(lesson?.id)?'active':''} ${item.progress?.status==='completed'?'done':''}" onclick="state.studentActiveModuleId='${escAttr(module.id)}';state.studentLessonId='${escAttr(item.id)}';render()"><span>${item.progress?.status==='completed'?'✓':'⚪'}</span><span><strong>${esc(item.title)}</strong><small>${esc(item.lesson_type)}${item.duration_minutes?' · '+item.duration_minutes+' min':''}</small></span></button>`).join('')||'<small class="gb-learning-empty">Learning resources will appear here.</small>'}</section>`;
   }).join('');
   const moduleLearningResources=studentModuleLearningResources(course,activeModule);
   const assignmentCards=(course.assignments||[]).map(a=>{const submission=a.submission;const late=a.due_at&&Date.parse(a.due_at)<Date.now();return `<article class="gb-learning-assignment"><div class="gb-learning-assignment-head"><div><span class="gb-portal-kicker">ASSIGNMENT · MAX ${Number(a.max_score)||100} MARKS</span><h3>${esc(a.title)}</h3></div><span class="gb-learning-status ${submission?.status==='graded'?'completed':submission?'pending':'pending'}">${submission?.status==='graded'?'Graded':submission?'Submitted':late?'Deadline passed':'Not submitted'}</span></div><p>${esc(a.instructions||'Complete the assignment and submit your written response.')}</p>${a.due_at?`<small class="gb-learning-due">Due: ${esc(formatDateTime(a.due_at))}</small>`:''}${submission?`<div class="gb-learning-submission"><strong>Your submission</strong><p>${esc(submission.response_text||'Response submitted')}</p>${submission.status==='graded'?`<div class="gb-learning-grade"><strong>${Number(submission.score)||0} / ${Number(a.max_score)||100}</strong><span>${esc(submission.feedback||'No additional feedback.')}</span></div>`:`<small>Submitted ${esc(formatDateTime(submission.submitted_at))}. Awaiting marking.</small>`}</div>`:late?'<div class="gb-learning-empty">The deadline has passed. Contact your instructor if an extension is required.</div>':`<div class="gb-learning-submit-form"><label for="gbAssignment_${escAttr(a.id)}">Your response</label><textarea id="gbAssignment_${escAttr(a.id)}" rows="5" maxlength="20000" placeholder="Type your assignment response here…"></textarea><button class="gb-btn gb-btn-navy" onclick="studentSubmitAcademyAssignment('${escAttr(a.id)}')">Submit assignment </button></div>`}</article>`;}).join('');

@@ -2136,7 +2136,7 @@ async function handler(context) {
     const learnerOnlyActions = new Set([
       'public-quiz','public-library','public-pool','student-learning-catalogue','student-programme-question-bank','student-programme-question-bank-answer','student-programme-access','student-programme-subscription-request','attempt-start','attempt',
       'attempt-ai-review','attempt-study-ai','attempt-study-feedback',
-      'result-access','leaderboard',
+      'result-access','leaderboard','challenge-public','challenge-submit',
       'pool-session-start','pool-study-ai','pool-study-answer','pool-study-position','pool-study-reset','pool-practice-submit',
       'biltz-public','biltz-register','biltz-leaderboard',
       'boost-public','boost-register','boost-start','boost-submit',
@@ -2869,12 +2869,15 @@ async function handler(context) {
       const resourceRows = programmeResourceRows||[];
       const poolResourceIds=[...new Set(resourceRows.filter(r=>r.resource_type==='question_pool').map(r=>String(r.resource_id)).filter(isUuid))];
       const assessmentResourceIds=[...new Set(resourceRows.filter(r=>r.resource_type==='assessment').map(r=>String(r.resource_id)).filter(isUuid))];
-      const [poolRows,resourceQuizRows]=await Promise.all([
+      const theoryQuestionIds=[...new Set(resourceRows.filter(r=>r.resource_type==='theory_question').map(r=>String(r.resource_id)).filter(isUuid))];
+      const [poolRows,resourceQuizRows,theoryQuestionRows]=await Promise.all([
         poolResourceIds.length?sb(context,'question_pools',{query:`select=id,slug,name,description,access_mode&id=in.(${poolResourceIds.map(enc).join(',')})`}):Promise.resolve([]),
-        assessmentResourceIds.length?sb(context,'quizzes',{query:`select=id,slug,title,description,duration,status&id=in.(${assessmentResourceIds.map(enc).join(',')})&status=eq.published`}):Promise.resolve([])
+        assessmentResourceIds.length?sb(context,'quizzes',{query:`select=id,slug,title,description,duration,status&id=in.(${assessmentResourceIds.map(enc).join(',')})&status=eq.published`}):Promise.resolve([]),
+        theoryQuestionIds.length?sb(context,'daily_challenges',{query:`select=id,slug,title,subject,topic,difficulty,image_url,max_marks,release_at,close_at,status&id=in.(${theoryQuestionIds.map(enc).join(',')})&status=eq.published`}):Promise.resolve([])
       ]);
       const poolMap=new Map((poolRows||[]).map(pool=>[String(pool.id),pool]));
       const resourceQuizMap=new Map((resourceQuizRows||[]).map(quiz=>[String(quiz.id),quiz]));
+      const theoryQuestionMap=new Map((theoryQuestionRows||[]).map(question=>[String(question.id),question]));
 
       const result = visibleCourses.map(course => {
         const programmeId=String(course.portal_programme_id||'');
@@ -2895,9 +2898,11 @@ async function handler(context) {
         const courseAssignments=(assignments||[]).filter(a=>String(a.course_id)===String(course.id)).map(a=>({...a,submission:submissionMap.get(String(a.id))||null}));
         const subjectResources=resourceRows.filter(r=>String(r.programme_id)===programmeId&&(!r.subject_course_id||String(r.subject_course_id)===String(course.id))).map(r=>({
           ...r,
+          moduleTitle:r.module_id?moduleRows.find(module=>String(module.id)===String(r.module_id))?.title||'':'',
           questionPool:r.resource_type==='question_pool'?poolMap.get(String(r.resource_id))||null:null,
-          assessment:r.resource_type==='assessment'?resourceQuizMap.get(String(r.resource_id))||null:null
-        })).filter(r=>r.resource_type!=='assessment'||r.assessment);
+          assessment:r.resource_type==='assessment'?resourceQuizMap.get(String(r.resource_id))||null:null,
+          theoryQuestion:r.resource_type==='theory_question'?theoryQuestionMap.get(String(r.resource_id))||null:null
+        })).filter(r=>(r.resource_type!=='assessment'||r.assessment)&&(r.resource_type!=='question_pool'||r.questionPool)&&(r.resource_type!=='theory_question'||r.theoryQuestion));
         const totalLessons=modules.reduce((n,m)=>n+m.lessons.length,0);
         const completedLessons=modules.reduce((n,m)=>n+m.lessons.filter(l=>l.progress?.status==='completed').length,0);
         const totalTopics=modules.length;
@@ -3464,7 +3469,7 @@ async function handler(context) {
     if (action.startsWith('admin-academy')) {
       if (!(await isAdmin(context, request))) return bad('Administrator authentication required.', 401);
       if (action === 'admin-academy' && request.method === 'GET') {
-        const [courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, allSubscriptions, allPayments, libraries, libraryItems] = await Promise.all([
+        const [courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, allSubscriptions, allPayments, libraries, libraryItems, theoryQuestions] = await Promise.all([
           sbAll(context, 'gb_academy_courses', 'select=*&order=created_at.desc', 100, 10000),
           sbAll(context, 'gb_academy_modules', 'select=*&order=sort_order.asc', 200, 30000),
           sbAll(context, 'gb_academy_lessons', 'select=*&order=sort_order.asc', 300, 50000),
@@ -3481,7 +3486,8 @@ async function handler(context) {
           sbAll(context, 'gb_subscriptions', 'select=id,student_id,plan_id,plan_name,amount_kobo,currency,status,starts_at,ends_at,created_at,updated_at&order=created_at.desc', 200, 30000),
           sbAll(context, 'gb_payments', 'select=id,student_id,subscription_id,amount_kobo,currency,payment_method,reference,status,paid_at,verified_at,created_at&order=created_at.desc', 200, 30000),
           sbAll(context, 'cbt_libraries', 'select=id,name,description,slug,access_mode&order=name.asc', 100, 10000),
-          sbAll(context, 'cbt_library_items', 'select=library_id,quiz_id,position&order=position.asc,created_at.asc', 500, 50000)
+          sbAll(context, 'cbt_library_items', 'select=library_id,quiz_id,position&order=position.asc,created_at.asc', 500, 50000),
+          sbAll(context, 'daily_challenges', 'select=id,slug,title,subject,topic,difficulty,max_marks,status,created_at&order=created_at.desc', 250, 25000)
         ]);
         const programmePlanIds = new Set((programmes||[]).map(p=>String(p.plan_id||'')).filter(Boolean));
         const studentMap = new Map((students||[]).map(student=>[String(student.id),student]));
@@ -3521,7 +3527,7 @@ async function handler(context) {
           libraryItemCounts.set(key,(libraryItemCounts.get(key)||0)+1);
         }
         const academyLibraries=(libraries||[]).map(library=>({...library,item_count:libraryItemCounts.get(String(library.id))||0}));
-        return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, libraries:academyLibraries, libraryItems, programmeSubscriptions });
+        return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, libraries:academyLibraries, libraryItems, theoryQuestions, programmeSubscriptions });
       }
       if (action === 'admin-academy-library-migrate' && request.method === 'POST') {
         const programmeId=cleanText(body.programmeId).slice(0,100);
@@ -6511,6 +6517,8 @@ async function handleDailyChallengePublic(context,request,url,action,body){
   if(action==='challenge-public' && request.method==='GET'){
     const slug=cleanText(url.searchParams.get('slug'));const q=await challengeBySlug(context,slug);
     if(!q||q.status!=='published')return bad('This challenge is unavailable.',404);
+    const programmeGate=await programmeResourceGate(context,request,'theory_question',q.id);
+    if(!programmeGate.ok)return json({error:programmeGate.message||'This Theory Question is not available to your account.',studentAccountRequired:!!programmeGate.studentAccountRequired},programmeGate.status||403);
     // When this question is part of a set (group_id set by an admin typing
     // the same set name on several questions), also return its published
     // siblings in order, so the student can move through the whole set in
@@ -6523,9 +6531,13 @@ async function handleDailyChallengePublic(context,request,url,action,body){
     return json({challenge:challengePublicDto(q),acceptingAnswers:challengeAllowedToSubmit(q),released:Date.now()>=challengeTime(q.release_at),groupQuestions});
   }
   if(action==='challenge-submit'&&request.method==='POST'){
+    const student=await studentSessionForRequest(context,request);
+    if(!student)return json({error:'Sign in with your Google account before submitting this Theory Question.',studentAccountRequired:true},401);
     const slug=cleanText(body.slug);const q=await challengeBySlug(context,slug);
     if(!q||!['published','archived'].includes(q.status))return bad('This challenge is unavailable.',404);
-    const deviceId=deviceIdForRequest(request,body),studentName=cleanText(body.studentName),rawAnswer=challengeText(body.answer),forfeited=body.forfeited===true;
+    const programmeGate=await programmeResourceGate(context,request,'theory_question',q.id);
+    if(!programmeGate.ok)return json({error:programmeGate.message||'This Theory Question is not available to your account.',studentAccountRequired:!!programmeGate.studentAccountRequired},programmeGate.status||403);
+    const deviceId=deviceIdForRequest(request,body),studentName=cleanText(student.full_name||body.studentName),rawAnswer=challengeText(body.answer),forfeited=body.forfeited===true;
     const imageData=typeof body.answerImageData==='string'?body.answerImageData:'';
     if(imageData&&!forfeited&&rawAnswer.trim())return bad('Choose either a photograph or a typed answer, not both.');
     if(imageData.length>GB_CHALLENGE_IMAGE_MAX)return bad('The answer photograph is too large.',413);
@@ -6552,7 +6564,7 @@ async function handleDailyChallengePublic(context,request,url,action,body){
     // Do not treat poor handwriting as a correct answer; score only visible work.
     const answer=!forfeited&&imageData?await challengeTranscribePhoto(context,imageData):rawAnswer;
     if(!forfeited&&answer.trim().length<3)return bad('No written answer received. Retake the photograph or type your answers.',400);
-    const submitted=await sb(context,'daily_challenge_submissions',{method:'POST',query:'select=id,submitted_at',body:{challenge_id:q.id,device_hash:deviceHash,result_token_hash:tokenHash,student_name:studentName,answer_text:answer.trim()?answer:'[No answer before automatic forfeit]',status:forfeited?'reviewed':'pending',score:forfeited?0:null,feedback:forfeited?'This challenge was automatically ended by the tab-switch policy after three detected switches. Score: 0.':null,grading_model:forfeited?'Tab-switch policy':null,graded_at:forfeited?new Date().toISOString():null,grading_breakdown:forfeited?{reason:'three_tab_switches',violations:3}:imageData?{submissionMode:'photo',transcriptionNote:'Only legible work was transcribed and can be graded.'}:{submissionMode:'typed'} },headers:{prefer:'return=representation'}});
+    const submitted=await sb(context,'daily_challenge_submissions',{method:'POST',query:'select=id,submitted_at',body:{challenge_id:q.id,student_id:student.id,device_hash:deviceHash,result_token_hash:tokenHash,student_name:studentName,answer_text:answer.trim()?answer:'[No answer before automatic forfeit]',status:forfeited?'reviewed':'pending',score:forfeited?0:null,feedback:forfeited?'This challenge was automatically ended by the tab-switch policy after three detected switches. Score: 0.':null,grading_model:forfeited?'Tab-switch policy':null,graded_at:forfeited?new Date().toISOString():null,grading_breakdown:forfeited?{reason:'three_tab_switches',violations:3}:imageData?{submissionMode:'photo',transcriptionNote:'Only legible work was transcribed and can be graded.'}:{submissionMode:'typed'} },headers:{prefer:'return=representation'}});
     if(!submitted?.length)return bad('The submission could not be saved.',500);
     if(imageData&&!forfeited){
       try{
@@ -6634,12 +6646,22 @@ async function handleDailyChallengeAdmin(context,request,url,action,body){
       if(!Number.isInteger(t)||t<1||t>300)return bad('Time limit must be an integer from 1 to 300 minutes, or left blank for untimed.');
       timeLimitMinutes=t;
     }
-    // A typed "set name" (groupKey) ties several questions together into one
-    // answered-in-sequence set; leaving it blank keeps this a standalone
-    // question, exactly as before.
+    // A shared set name groups questions into one sequence. Position is
+    // assigned by the server: new questions append to the set, and editing a
+    // question in the same set preserves its existing position.
     const groupKey=cleanText(body.groupKey).slice(0,140);
-    const groupOrder=Number.isInteger(Number(body.groupOrder))?Math.max(0,Number(body.groupOrder)):0;
-    const row={title,subject:cleanText(body.subject).slice(0,90),topic:cleanText(body.topic).slice(0,150),difficulty:['Easy','Intermediate','Challenging'].includes(body.difficulty)?body.difficulty:'Intermediate',question_text:question,official_answer:answer,marking_rubric:rubric,max_marks:maxMarks,status,release_at:new Date(release).toISOString(),close_at:close===null?null:new Date(close).toISOString(),image_url:challengeValidUrl(body.imageUrl,'image'),video_url:challengeValidUrl(body.videoUrl,'video'),time_limit_minutes:timeLimitMinutes,group_id:groupKey?await groupKeyToUuid(groupKey):null,group_key:groupKey,group_order:groupOrder,updated_at:new Date().toISOString()};
+    const groupId=groupKey?await groupKeyToUuid(groupKey):null;
+    let groupOrder=0;
+    if(groupId){
+      const existingPosition=id?await sb(context,'daily_challenges',{query:`select=group_id,group_order&id=eq.${enc(id)}&limit=1`}):[];
+      if(existingPosition?.[0]&&String(existingPosition[0].group_id||'')===String(groupId)){
+        groupOrder=Math.max(0,Number(existingPosition[0].group_order)||0);
+      }else{
+        const lastInSet=await sb(context,'daily_challenges',{query:`select=group_order&group_id=eq.${enc(groupId)}&order=group_order.desc,created_at.desc&limit=1`});
+        groupOrder=Math.max(0,Number(lastInSet?.[0]?.group_order??-1)+1);
+      }
+    }
+    const row={title,subject:cleanText(body.subject).slice(0,90),topic:cleanText(body.topic).slice(0,150),difficulty:['Easy','Intermediate','Challenging'].includes(body.difficulty)?body.difficulty:'Intermediate',question_text:question,official_answer:answer,marking_rubric:rubric,max_marks:maxMarks,status,release_at:new Date(release).toISOString(),close_at:close===null?null:new Date(close).toISOString(),image_url:challengeValidUrl(body.imageUrl,'image'),video_url:challengeValidUrl(body.videoUrl,'video'),time_limit_minutes:timeLimitMinutes,group_id:groupId,group_key:groupKey,group_order:groupOrder,updated_at:new Date().toISOString()};
     let out;
     if(id){
       // Responses already submitted retain a coherent question and rubric.

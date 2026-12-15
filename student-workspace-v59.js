@@ -30,7 +30,7 @@
   });
 
   function workspaceHeader(){
-    var workspacePages=['dashboard','dashboard-error','assessments','pools','my-academy','programme','subject','topic','resource','results','services','profile','course'];
+    var workspacePages=['dashboard','dashboard-error','assessments','libraries','pools','my-academy','programme','subject','topic','resource','results','services','profile','course'];
     var preview=Boolean(!studentAuth.token&&state.studentProgrammePreview&&state.studentPortalPage==='programme');
     var active=Boolean((studentAuth.token||preview)&&workspacePages.indexOf(state.studentPortalPage)>=0);
     if(!active){
@@ -49,7 +49,7 @@
     var initials=name.split(/\s+/).filter(Boolean).slice(0,2).map(function(part){return part.charAt(0).toUpperCase();}).join('')||'S';
     var groups=[
       {label:'OVERVIEW',items:[['dashboard','grid','Dashboard']]},
-      {label:'LEARNING',items:[['assessments','clipboard','Assessments'],['pools','puzzle','Question Pools'],['my-academy','book-open','My Academy']]},
+      {label:'LEARNING',items:[['assessments','clipboard','Assessments'],['libraries','book-open','CBT Library'],['pools','puzzle','Question Pools'],['my-academy','book-open','My Academy']]},
       {label:'MY PROGRESS',items:[['results','chart','Results']]},
       {label:'ACCOUNT',items:[['services','message','Support'],['profile','user','My Profile']]}
     ];
@@ -157,7 +157,7 @@
   }
   function studentAccountNavigate(page){
     studentAccountMenuClose();
-    var allowed=['dashboard','assessments','pools','my-academy','results','services','profile'];
+    var allowed=['dashboard','assessments','libraries','pools','my-academy','results','services','profile'];
     if(allowed.indexOf(page)<0)return;
     if(!studentAuth.token){
       state.studentPendingPage=page;
@@ -174,7 +174,7 @@
     state.portalBrowseMode=false;
     state.studentPortalPage=page;
     render();
-    if(page==='pools'&&!state.studentLearningCatalogue&&!state.studentLearningCatalogueLoading)loadStudentLearningCatalogue(true);
+    if((page==='pools'||page==='libraries')&&!state.studentLearningCatalogue&&!state.studentLearningCatalogueLoading)loadStudentLearningCatalogue(true);
     if(page==='my-academy'&&!state.studentAcademyData&&!state.studentAcademyLoading)loadStudentAcademyData(true);
     if(page==='services'&&!state.studentEngagementData&&!state.studentEngagementLoading)loadStudentEngagementData(true);
     if(page==='results')loadStudentResultsPage(0,true);
@@ -204,7 +204,7 @@
       state.studentLearningCatalogueError=error.message||'The learning catalogue could not be loaded.';
     }finally{
       state.studentLearningCatalogueLoading=false;
-      if(state.studentPortalPage==='pools')render();
+      if(state.studentPortalPage==='pools'||state.studentPortalPage==='libraries')render();
     }
   }
 
@@ -977,6 +977,7 @@
     if(state.studentPortalPage==='dashboard-error'){app.innerHTML=studentAccountDashboardError();renderMath(app);return;}
     if(state.studentPortalPage==='dashboard'&&state.studentAccountData){app.innerHTML=studentAccountDashboard();renderMath(app);return;}
     if(state.studentPortalPage==='assessments'){app.innerHTML=studentAccountAssessmentsPage();renderMath(app);return;}
+    if(state.studentPortalPage==='libraries'){app.innerHTML=studentAccountCataloguePage('libraries');renderMath(app);return;}
     if(state.studentPortalPage==='pools'){app.innerHTML=studentAccountCataloguePage('pools');renderMath(app);return;}
     if(state.studentPortalPage==='my-academy'){app.innerHTML=studentAccountAcademyPage();renderMath(app);return;}
     if(state.studentPortalPage==='results'){app.innerHTML=studentAccountResultsPage();renderMath(app);return;}
@@ -996,9 +997,9 @@
     if(!slug)return;
     location.assign(location.pathname+'?library='+encodeURIComponent(slug));
   }
-  function studentAccountOpenPool(slug){
+  function studentAccountOpenPool(slug,topicId){
     if(!slug)return;
-    location.assign(location.pathname+'?pool='+encodeURIComponent(slug));
+    location.assign(location.pathname+'?pool='+encodeURIComponent(slug)+(topicId?'&poolTopic='+encodeURIComponent(topicId):''));
   }
   function studentAccountBackToAcademy(){
     state.studentProgrammeId='';state.studentSubjectCourseId='';state.studentTopicId='';state.studentResourceType='';state.studentResourceId='';

@@ -394,7 +394,7 @@ function shell(content){
       ${group('PLATFORM',[item('portal','globe','Portal Manager'),item('academy','graduation','Academy Learning'),item('students','users','Students & Access'),item('operations','megaphone','Engagement & Operations'),item('intelligence','trend','Intelligence Centre')])}
       ${group('ASSESSMENTS',[item('quizzes','clipboard','CBT Tests'),item('questions','book','Question Bank'),item('challenges','pen','Theory Questions'),item('ai','sparkles','AI Question Studio')])}
       ${group('STUDENT ACTIVITY',[item('results','trophy','Results & Leaderboards'),item('feedback','message','Student Feedback')])}
-      ${group('LEARNING RESOURCES',[item('pools','brain','Question Pools')])}
+      ${group('LEARNING RESOURCES',[item('libraries','book-open','CBT Library'),item('pools','brain','Question Pools')])}
       ${group('ACCOUNT',[item('settings','settings','Settings')])}
     </nav>
     <div class="sidebar-footer">No cramming, just understanding.<br>Gifted Brainz • Assessment Hub</div>
@@ -788,10 +788,16 @@ function studentProgrammeResourcesPanel(course,resources=course.programmeResourc
   let html='';
   html+=assessments.map(r=>'<article class="gb-learning-link-card"><span>'+(window.gb62Icon?window.gb62Icon('clipboard',17):'')+'</span><div><strong>'+esc(r.assessment.title)+'</strong><small>CBT assessment'+(r.moduleTitle?' · '+esc(r.moduleTitle):'')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenAssessment(&quot;'+escAttr(r.assessment.slug)+'&quot;)">Open CBT</button></article>').join('');
   html+=assignments.map(r=>'<article class="gb-learning-link-card gb-learning-assignment-resource"><span>'+(window.gb62Icon?window.gb62Icon('file-text',17):'')+'</span><div><strong>'+esc(r.assignment.title)+'</strong><small>Assignment from Theory Questions'+(r.moduleTitle?' · '+esc(r.moduleTitle):'')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenTheoryQuestion(&quot;'+escAttr(r.assignment.slug)+'&quot;)">Open assignment</button></article>').join('');
-  html+=pools.map(r=>'<article class="gb-learning-link-card"><span>'+(window.gb62Icon?window.gb62Icon('brain',17):'')+'</span><div><strong>'+esc(r.questionPool.name)+'</strong><small>Question Pool'+(r.moduleTitle?' · '+esc(r.moduleTitle):'')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenPool(&quot;'+escAttr(r.questionPool.slug)+'&quot;)">Open</button></article>').join('');
+  html+=pools.map(r=>{
+    const topic=r.poolTopic||null;
+    const detail=topic?'Question Pool topic · '+topic.name:'Question Pool';
+    const onclick=topic?'studentAccountOpenPool(&quot;'+escAttr(r.questionPool.slug)+'&quot;,&quot;'+escAttr(topic.id)+'&quot;)':'studentAccountOpenPool(&quot;'+escAttr(r.questionPool.slug)+'&quot;)';
+    return '<article class="gb-learning-link-card"><span>'+(window.gb62Icon?window.gb62Icon('brain',17):'')+'</span><div><strong>'+esc(topic?topic.name:r.questionPool.name)+'</strong><small>'+esc(detail)+(r.moduleTitle?' · '+esc(r.moduleTitle):'')+'</small></div><button class="gb-btn gb-btn-outline" onclick="'+onclick+'">'+(topic?'Open topic':'Open pool')+'</button></article>';
+  }).join('');
   html+=theoryQuestions.map(r=>'<article class="gb-learning-link-card gb-learning-theory-resource"><span>'+(window.gb62Icon?window.gb62Icon('file-text',17):'')+'</span><div><strong>'+esc(r.theoryQuestion.title)+'</strong><small>Theory Question · '+esc([r.theoryQuestion.subject,r.theoryQuestion.topic].filter(Boolean).join(' · ')||'Written response')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenTheoryQuestion(&quot;'+escAttr(r.theoryQuestion.slug)+'&quot;)">Open question</button></article>').join('');
   return html;
 }
+
 function studentModuleLearningResources(course,module){
   if(!module)return '';
   const lessons=module.lessons||[];
@@ -1112,7 +1118,7 @@ function academyProgrammeResourcePickerHtml(item,data,programme){
   const moduleId=String(item.moduleId||''),subjectId=String(item.subjectCourseId||''),kind=String(item.resourceKind||'');
   const topic=(data.modules||[]).find(row=>String(row.id)===moduleId);
   const links=(data.programmeResources||[]).filter(row=>String(row.programme_id)===String(programme?.id||''));
-  const selected=(type,id)=>links.some(row=>String(row.subject_course_id||'')===subjectId&&String(row.module_id||'')===moduleId&&row.resource_type===type&&String(row.resource_id)===String(id));
+  const selected=(type,id,poolTopicId='')=>links.some(row=>String(row.subject_course_id||'')===subjectId&&String(row.module_id||'')===moduleId&&row.resource_type===type&&String(row.resource_id)===String(id)&&String(row.pool_topic_id||'')===String(poolTopicId||''));
   const searchHeader=(inputId,placeholder,filterType)=>'<input id="'+inputId+'" type="search" placeholder="'+placeholder+'" aria-label="'+placeholder+'" oninput="academyFilterProgrammeResourcePicker(&quot;'+filterType+'&quot;)">';
   const selectButtons=(type)=>'<div class="gb-academy-resource-picker-actions"><button type="button" class="btn btn-secondary" onclick="academySetVisibleProgrammeResources(&quot;'+type+'&quot;,true)">Select visible</button><button type="button" class="btn btn-secondary" onclick="academySetVisibleProgrammeResources(&quot;'+type+'&quot;,false)">Clear visible</button></div>';
   let section='';
@@ -1148,9 +1154,14 @@ function academyProgrammeResourcePickerHtml(item,data,programme){
       (assignments.map(row=>'<label data-programme-resource-item="assignment"><input type="checkbox" data-programme-resource="assignment" data-resource-id="'+escAttr(row.id)+'" '+(selected('assignment',row.id)?'checked':'')+'><span>'+esc(row.title)+'<small>'+esc([row.subject,row.topic].filter(Boolean).join(' · ')||'Theory Question')+'</small></span></label>').join('')||'<small>No published Theory Questions are available to assign.</small>')+'</div></div>';
   }else if(kind==='question-practice'){
     const pools=data.pools||[],questions=(data.theoryQuestions||[]).filter(row=>row.status==='published');
-    section='<div class="field gb-academy-span"><label>Question Pools</label><small class="sub">Select individual question pools for this topic.</small>'+
-      searchHeader('gbAcPoolSearch','Search Question Pools…','question_pool')+selectButtons('question_pool')+
-      '<div class="gb-academy-check-grid">'+(pools.map(row=>'<label data-programme-resource-item="question_pool"><input type="checkbox" data-programme-resource="question_pool" data-resource-id="'+escAttr(row.id)+'" '+(selected('question_pool',row.id)?'checked':'')+'><span>'+esc(row.name)+'</span></label>').join('')||'<small>No Question Pools are available.</small>')+'</div></div>'+
+    const poolTopicGroups=pools.map(pool=>{
+      const topics=Array.isArray(pool.topics)?pool.topics:[];
+      return '<section class="gb-academy-pool-topic-group" data-programme-resource-item="question_pool"><div class="gb-academy-pool-topic-heading"><strong>'+esc(pool.name)+'</strong><small>'+topics.length+' topic(s)</small></div>'+
+        (topics.map(topic=>'<label class="gb-academy-pool-topic-choice" data-programme-resource-item="question_pool"><input type="checkbox" data-programme-resource="question_pool" data-resource-id="'+escAttr(pool.id)+'" data-pool-topic-id="'+escAttr(topic.id)+'" '+(selected('question_pool',pool.id,topic.id)?'checked':'')+'><span><strong>'+esc(topic.name)+'</strong><small>'+Number(topic.questionCount||0)+' questions</small></span></label>').join('')||'<small class="gb-academy-no-pool-topics">No topics have been added to this Question Pool yet.</small>')+'</section>';
+    }).join('');
+    section='<div class="field gb-academy-span"><label>Select a Question Pool topic</label><small class="sub">Choose the Question Pool first, then tick only the specific topic or topics you want to assign. The entire pool will not be assigned.</small>'+
+      searchHeader('gbAcPoolSearch','Search Question Pools or topics…','question_pool')+selectButtons('question_pool')+
+      '<div class="gb-academy-pool-topic-groups">'+(poolTopicGroups||'<small>No Question Pools are available.</small>')+'</div></div>'+
       '<div class="field gb-academy-span"><label>Theory Questions</label><small class="sub">Select individual theory questions to make available as learning practice.</small>'+
       searchHeader('gbAcTheorySearch','Search Theory Questions…','theory_question')+selectButtons('theory_question')+
       '<div class="gb-academy-check-grid">'+(questions.map(row=>'<label data-programme-resource-item="theory_question"><input type="checkbox" data-programme-resource="theory_question" data-resource-id="'+escAttr(row.id)+'" '+(selected('theory_question',row.id)?'checked':'')+'><span>'+esc(row.title)+'<small>'+esc([row.subject,row.topic].filter(Boolean).join(' · '))+'</small></span></label>').join('')||'<small>No published Theory Questions are available.</small>')+'</div></div>';
@@ -1269,10 +1280,10 @@ async function academySaveModal(){
       const subjectCourseId=String(i.subjectCourseId||'');
       const moduleId=String(i.moduleId||'');
       if(!subjectCourseId||!moduleId)throw new Error('Select a topic before adding a resource.');
-      const existing=(academyAdminData().programmeResources||[]).filter(r=>String(r.programme_id)===String(programme.id)).map(r=>({subjectCourseId:r.subject_course_id||'',moduleId:r.module_id||'',resourceType:r.resource_type,resourceId:String(r.resource_id)}));
-      const selected=$$('[data-programme-resource]:checked').map(el=>({subjectCourseId,moduleId,resourceType:el.dataset.programmeResource,resourceId:el.dataset.resourceId}));
+      const existing=(academyAdminData().programmeResources||[]).filter(r=>String(r.programme_id)===String(programme.id)).map(r=>({subjectCourseId:r.subject_course_id||'',moduleId:r.module_id||'',resourceType:r.resource_type,resourceId:String(r.resource_id),poolTopicId:r.pool_topic_id||''}));
+      const selected=$('[data-programme-resource]:checked').map(el=>({subjectCourseId,moduleId,resourceType:el.dataset.programmeResource,resourceId:el.dataset.resourceId,poolTopicId:el.dataset.poolTopicId||''}));
       if(!selected.length)throw new Error('Select at least one item to add to this topic.');
-      const resourceKey=r=>[r.subjectCourseId||'',r.moduleId||'',r.resourceType||'',r.resourceId||''].join('|');
+      const resourceKey=r=>[r.subjectCourseId||'',r.moduleId||'',r.resourceType||'',r.resourceId||'',r.poolTopicId||''].join('|');
       const merged=new Map(existing.map(r=>[resourceKey(r),r]));
       selected.forEach(r=>merged.set(resourceKey(r),r));
       action='admin-academy-programme-resources-save';body={programmeId:programme.id,resources:[...merged.values()]};
@@ -2663,7 +2674,7 @@ function render(){
     return;
   }
   applyAdminTheme();
-  const views={dashboard,portal:portalManager,academy:academyAdminPage,students:studentsPage,operations:operationsPage,intelligence:intelligencePage,quizzes,questions,ai,results,pools,analytics,feedback,settings,challenges:dailyAdminPage};
+  const views={dashboard,portal:portalManager,academy:academyAdminPage,students:studentsPage,operations:operationsPage,intelligence:intelligencePage,quizzes,questions,ai,results,libraries,pools,analytics,feedback,settings,challenges:dailyAdminPage};
   const view=views[state.page]||dashboard;
   try{
     app.innerHTML=view();
@@ -3329,7 +3340,22 @@ function filterPublicLibraryCbts(input){
   });
   const label=document.getElementById('gbPublicCbtCount');if(label)label.textContent=shown+' matching CBT'+(shown===1?'':'s');
 }
-async function loadLibrary(slug){applyStudentTheme();app.innerHTML='<div class="gb-page-loading" role="status" aria-live="polite"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div>';try{const r=await api('public-library',{query:{id:slug}});const lib=r.library||{};app.innerHTML=`<div class="student-landing"><div class="student-card library-public student-card-themed"><div class="student-card-topbar">${studentThemeToggle()}</div>${studentWorkspaceReturnButton()}<img src="assets/icon.png" class="student-logo" alt="Gifted Brainz"><div class="eyebrow">Gifted Brainz • CBT Library</div><h1>${esc(lib.name||'CBT Library')}</h1><p class="student-description">${esc(lib.description||'Select a published assessment below to begin.')}</p><div class="library-availability-card" role="status"><div><span>Available CBTs</span><b>${(lib.quizzes||[]).length}</b></div></div><div class="gb-public-library-search"><label for="gbPublicCbtSearch">Find an assessment</label><input id="gbPublicCbtSearch" type="search" placeholder="Search CBT titles and descriptions…" oninput="filterPublicLibraryCbts(this)" autocomplete="off"><span id="gbPublicCbtCount">${(lib.quizzes||[]).length} available</span></div><div class="library-public-list">${(lib.quizzes||[]).map(q=>`<div class="library-public-item" data-search="${escAttr([q.title,q.description].join(' ').toLocaleLowerCase())}"><div class="gb-library-card-body"><h3 class="gb-library-title gb-mock-singleline" title="${escAttr(q.title)}">${esc(q.title)}</h3><p>${esc(q.description||'Online assessment')} • ${q.duration} min</p>${quizEngagementBadges(q,true)}${cbtScheduleInline(q.settings?.startAt,q.settings?.endAt)}</div><div class="gb-library-actions">${hubSchedulePhase(q.settings?.startAt,q.settings?.endAt)==='open'?`<a class="btn btn-primary" href="${location.pathname}?quiz=${encodeURIComponent(q.slug)}&library=${encodeURIComponent(lib.slug||slug)}">Start Assessment 🎯</a>`:`<span class="btn btn-ghost" aria-disabled="true">${hubSchedulePhase(q.settings?.startAt,q.settings?.endAt)==='upcoming'?'Not Open Yet':'Assessment Closed'}</span>`}<a class="btn btn-light gb-library-results-link" href="${location.pathname}?result=${encodeURIComponent(q.result_slug||q.id)}&library=${encodeURIComponent(lib.slug||slug)}">Results &amp; Review 📊</a><button type="button" class="btn btn-ghost gb-library-share" onclick="shareLibraryAssessment('${escAttr(q.slug)}','${escAttr(lib.slug||slug)}')">Share</button></div></div>`).join('')||'<div class="empty">No published CBTs have been added to this library yet.</div>'}</div></div></div>`;applyStudentTheme();}catch(e){if(e.payload?.studentAccountRequired){showStudentGoogleSignInForProtectedResource('Sign in with your Google account to continue. You will return to this same resource automatically after signing in.');return;}if(e.payload?.accessRequired){renderPrivateLibraryGate({librarySlug:e.payload.librarySlug||slug,libraryName:e.payload.libraryName||'Private CBT Library',});return;}app.innerHTML=`<div class="student-landing"><div class="student-card student-card-themed"><div class="student-card-topbar">${studentThemeToggle()}</div>${studentWorkspaceReturnButton()}<img src="assets/icon.png" class="student-logo" alt="Gifted Brainz"><h1>Library unavailable</h1><p class="sub">${esc(gbStudentSafeError(e).message)}</p></div></div>`;applyStudentTheme();}}
+function publicLibraryAssessmentCardHtml(q,lib,requestedSlug){
+  const librarySlug=lib.slug||requestedSlug;
+  const phase=hubSchedulePhase(q.settings?.startAt,q.settings?.endAt);
+  const availability=phase==='open'?'Open anytime':phase==='upcoming'?'Opens '+formatDateTime(q.settings?.startAt):'Assessment closed';
+  const start=phase==='open'
+    ?'<a class="btn btn-primary gb-cbt-start" href="'+location.pathname+'?quiz='+encodeURIComponent(q.slug)+'&library='+encodeURIComponent(librarySlug)+'">Start Assessment 🎯</a>'
+    :'<span class="btn btn-ghost gb-cbt-start is-disabled" aria-disabled="true">'+(phase==='upcoming'?'Not open yet':'Assessment closed')+'</span>';
+  const results='<a class="btn btn-light gb-cbt-results" href="'+location.pathname+'?result='+encodeURIComponent(q.result_slug||q.id)+'&library='+encodeURIComponent(librarySlug)+'">Results &amp; Review 📊</a>';
+  const share='<button type="button" class="btn gb-cbt-share" onclick="shareLibraryAssessment(\''+escAttr(q.slug)+'\',\''+escAttr(librarySlug)+'\')">Share</button>';
+  return '<article class="library-public-item gb-cbt-assessment-card" data-search="'+escAttr([q.title,q.description].join(' ').toLocaleLowerCase())+'">'+
+    '<h2 class="gb-cbt-assessment-title" title="'+escAttr(q.title)+'">'+esc(q.title)+'</h2>'+
+    '<p class="gb-cbt-assessment-subtitle">Online assessment <span aria-hidden="true">•</span> '+(Number(q.duration)||0)+' min</p>'+
+    '<div class="gb-cbt-assessment-availability">'+esc(availability)+'</div>'+
+    '<div class="gb-cbt-assessment-actions">'+start+results+share+'</div></article>';
+}
+async function loadLibrary(slug){applyStudentTheme();app.innerHTML='<div class="gb-page-loading" role="status" aria-live="polite"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div>';try{const r=await api('public-library',{query:{id:slug}});const lib=r.library||{};app.innerHTML=`<div class="student-landing"><div class="student-card library-public student-card-themed"><div class="student-card-topbar">${studentThemeToggle()}</div>${studentWorkspaceReturnButton()}<img src="assets/icon.png" class="student-logo" alt="Gifted Brainz"><div class="eyebrow">Gifted Brainz • CBT Library</div><h1>${esc(lib.name||'CBT Library')}</h1><p class="student-description">${esc(lib.description||'Select a published assessment below to begin.')}</p><div class="library-availability-card" role="status"><div><span>Available CBTs</span><b>${(lib.quizzes||[]).length}</b></div></div><div class="gb-public-library-search"><label for="gbPublicCbtSearch">Find an assessment</label><input id="gbPublicCbtSearch" type="search" placeholder="Search CBT titles and descriptions…" oninput="filterPublicLibraryCbts(this)" autocomplete="off"><span id="gbPublicCbtCount">${(lib.quizzes||[]).length} available</span></div><div class="library-public-list">${(lib.quizzes||[]).map(q=>publicLibraryAssessmentCardHtml(q,lib,slug)).join('')||'<div class="empty">No published CBTs have been added to this library yet.</div>'}</div></div></div>`;applyStudentTheme();}catch(e){if(e.payload?.studentAccountRequired){showStudentGoogleSignInForProtectedResource('Sign in with your Google account to continue. You will return to this same resource automatically after signing in.');return;}if(e.payload?.accessRequired){renderPrivateLibraryGate({librarySlug:e.payload.librarySlug||slug,libraryName:e.payload.libraryName||'Private CBT Library',});return;}app.innerHTML=`<div class="student-landing"><div class="student-card student-card-themed"><div class="student-card-topbar">${studentThemeToggle()}</div>${studentWorkspaceReturnButton()}<img src="assets/icon.png" class="student-logo" alt="Gifted Brainz"><h1>Library unavailable</h1><p class="sub">${esc(gbStudentSafeError(e).message)}</p></div></div>`;applyStudentTheme();}}
 
 function resourceActivationStorageKey(kind,slug){return `gb_resource_activation_${String(kind||'').toLowerCase()}_${String(slug||'').trim().toLowerCase()}`;}
 function getStoredResourceActivationCodes(){
@@ -3470,7 +3496,7 @@ window.openAiForQuiz=openAiForQuiz;window.openAiForPoolTopic=openAiForPoolTopic;
 
 
 // ===== Question Pools: student experience =====
-async function loadPool(slug){applyStudentTheme();app.innerHTML='<div class="gb-page-loading" role="status" aria-live="polite"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div>';try{const r=await api('public-pool',{query:{id:slug}});state.studentPool=r.pool;state.studentPoolStage='topics';state.studentPoolSelectedTopics=new Set();state.studentPoolAnswers={};state.studentPoolFlags=new Set();state.studentPoolFeedbackMap={};state.studentPoolIndex=0;state.studentPoolQuestions=[];state.studentPoolAttempt=null;state.studentPoolResult=null;render();}catch(e){if(e.payload?.studentAccountRequired){showStudentGoogleSignInForProtectedResource('Sign in with your Google account to continue. You will return to this same resource automatically after signing in.');return;}if(e.payload?.accessRequired){renderPrivatePoolGate({poolSlug:e.payload.poolSlug||slug,poolName:e.payload.poolName||'Private Question Pool',});return;}app.innerHTML=`<div class="student-landing"><div class="student-card student-card-themed"><div class="student-card-topbar">${studentThemeToggle()}</div><img src="assets/icon.png" class="student-logo" alt="Gifted Brainz"><h1>Question Pool unavailable</h1><p class="sub">${esc(gbStudentSafeError(e).message)}</p></div></div>`;applyStudentTheme();}}
+async function loadPool(slug,assignedTopicId=''){applyStudentTheme();app.innerHTML='<div class="gb-page-loading" role="status" aria-live="polite"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div>';try{const r=await api('public-pool',{query:{id:slug}});state.studentPool=r.pool;const requestedTopicId=String(assignedTopicId||new URLSearchParams(location.search).get('poolTopic')||'');state.studentPoolAssignedTopicId=(r.pool.topics||[]).some(topic=>String(topic.id)===requestedTopicId)?requestedTopicId:'';state.studentPoolStage='topics';state.studentPoolSelectedTopics=state.studentPoolAssignedTopicId?new Set([state.studentPoolAssignedTopicId]):new Set();state.studentPoolAnswers={};state.studentPoolFlags=new Set();state.studentPoolFeedbackMap={};state.studentPoolIndex=0;state.studentPoolQuestions=[];state.studentPoolAttempt=null;state.studentPoolResult=null;render();}catch(e){if(e.payload?.studentAccountRequired){showStudentGoogleSignInForProtectedResource('Sign in with your Google account to continue. You will return to this same resource automatically after signing in.');return;}if(e.payload?.accessRequired){renderPrivatePoolGate({poolSlug:e.payload.poolSlug||slug,poolName:e.payload.poolName||'Private Question Pool',});return;}app.innerHTML=`<div class="student-landing"><div class="student-card student-card-themed"><div class="student-card-topbar">${studentThemeToggle()}</div><img src="assets/icon.png" class="student-logo" alt="Gifted Brainz"><h1>Question Pool unavailable</h1><p class="sub">${esc(gbStudentSafeError(e).message)}</p></div></div>`;applyStudentTheme();}}
 
 
 
@@ -3482,10 +3508,10 @@ function poolProgressBlock(progress){
   const tone=rec?rec.tier:'';
   return `<div class="pool-progress-summary pool-tone-${tone}"><div class="pool-progress-summary-head"><b>Your progress</b><span class="sub">Cycle ${progress.cycle} • ${progress.accuracyPercent}% correct overall</span></div>${rec?`<p class="sub">${esc(rec.message)}</p>`:''}</div>`;
 }
-function poolTopicsView(pool){const topics=pool.topics||[];const sel=state.studentPoolSelectedTopics;const allSelected=topics.length>0&&topics.every(t=>sel.has(t.id));const totalQs=topics.filter(t=>sel.has(t.id)).reduce((s,t)=>s+(t.questionCount||0),0);
+function poolTopicsView(pool){const allTopics=pool.topics||[];const assignedTopicId=String(state.studentPoolAssignedTopicId||'');const topics=assignedTopicId?allTopics.filter(t=>String(t.id)===assignedTopicId):allTopics;const sel=state.studentPoolSelectedTopics;const allSelected=!assignedTopicId&&topics.length>0&&topics.every(t=>sel.has(t.id));const totalQs=topics.filter(t=>sel.has(t.id)).reduce((s,t)=>s+(t.questionCount||0),0);
 return `<div class="student-landing"><div class="student-card library-public student-card-themed"><div class="student-card-topbar">${studentThemeToggle()}</div>${studentWorkspaceReturnButton()}<img src="assets/icon.png" class="student-logo" alt="Gifted Brainz"><div class="eyebrow">Gifted Brainz • Question Pool</div><h1>${esc(pool.name)}</h1><p class="student-description">${esc(pool.description||'Choose the topics you want to study or practise.')}</p>
 ${poolProgressBlock(pool.progress)}
-<div class="section-head"><h3 style="margin:0">Choose your topics</h3><label class="check"><input type="checkbox" ${allSelected?'checked':''} onchange="togglePoolSelectAll(this.checked)"> Select all</label></div>
+<div class="section-head"><h3 style="margin:0">${assignedTopicId?'Assigned topic':'Choose your topics'}</h3>${assignedTopicId?'<span class="gb-pool-assigned-topic-tag">Academy assignment</span>':`<label class="check"><input type="checkbox" ${allSelected?'checked':''} onchange="togglePoolSelectAll(this.checked)"> Select all</label>`}</div>
 <div class="pool-topic-pick-list">${topics.map(t=>`<label class="pool-topic-pick"><input type="checkbox" ${sel.has(t.id)?'checked':''} onchange="togglePoolTopicSelect('${t.id}')"><div class="pool-topic-pick-info"><span class="pool-topic-name-count"><b>${esc(t.name)}</b><small class="pool-count-badge">${t.questionCount||0} question${t.questionCount===1?'':'s'}</small></span><small class="pool-topic-pick-pct">${t.percentSolved||0}% solved</small></div><div class="pool-topic-progress"><div class="pool-topic-progress-bar" style="width:${t.percentSolved||0}%"></div></div></label>`).join('')||'<div class="empty">No topics are available in this pool yet.</div>'}</div>
 <div class="field" style="margin-top:10px"><small class="sub">${sel.size} topic${sel.size===1?'':'s'} selected • ${totalQs} question${totalQs===1?'':'s'} available</small></div>
 <div class="pool-mode-grid"><div class="pool-mode-card"><h3>📘 Study Mode</h3><p class="sub">No timer. See the correct answer and explanation right after each question. Your progress is saved.</p><button class="btn btn-light wide" ${sel.size&&!state.studentPoolStarting?'':'disabled'} onclick="poolBeginStudy()">${state.studentPoolStarting?'Starting…':'Start Study Mode'}</button></div><div class="pool-mode-card"><h3>⏱️ Practice Mode</h3><p class="sub">Timed, exam-style, and never repeats a question until you've covered every one in the selected topics. Your score and a full review appear after you submit.</p><div class="form-grid" style="margin-top:8px"><div class="field"><label>Questions (optional)</label><input id="poolPracticeCount" type="number" min="1" placeholder="All ${totalQs||''}"></div><div class="field"><label>Minutes (optional)</label><input id="poolPracticeDuration" type="number" min="1" placeholder="Auto"></div></div><button class="btn btn-primary wide" ${sel.size&&!state.studentPoolStarting?'':'disabled'} onclick="poolBeginPractice()">${state.studentPoolStarting?'Starting…':'Start Practice Mode'}</button>${poolSavedPracticeSummary()?`<button class="btn btn-light wide gb-resume-practice" type="button" onclick="poolResumePractice()">🔄 Resume your unfinished practice</button>`:''}</div></div>
@@ -3661,6 +3687,7 @@ const resultSlug=_qs2.get('result');
 const resultToken=_qs2.get('resultToken');
 const librarySlug=_qs2.get('library');
 const poolSlug=_qs2.get('pool');
+const poolTopicId=_qs2.get('poolTopic')||'';
 const launchSlug=_qs2.get('launch');
 const biltzSlug=_qs2.get('biltz');
 const verifyCode=_qs2.get('verify');
@@ -3689,7 +3716,7 @@ if(verifyCode){
 }else if(librarySlug){
   loadLibrary(librarySlug);
 }else if(poolSlug){
-  loadPool(poolSlug);
+  loadPool(poolSlug,poolTopicId);
 }else{
   state.studentPortalPage='';
   state.portalPreview=false;

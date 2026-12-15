@@ -2855,7 +2855,7 @@ async function handler(context) {
         sb(context, 'gb_academy_lesson_progress', { query: `select=lesson_id,status,last_position_seconds,completed_at,updated_at&student_id=eq.${enc(student.id)}` }),
         sbAll(context, 'gb_academy_assignments', `select=id,course_id,module_id,title,instructions,due_at,max_score,status&course_id=in.(${filter})&status=eq.published&order=created_at.asc`, 100, 20000),
         sbAll(context, 'gb_academy_modules', `select=id,course_id,title,description,sort_order,status,is_completed,completed_at,completed_by&course_id=in.(${filter})&status=eq.published&order=sort_order.asc`, 200, 30000),
-        accessibleProgrammeMap.size ? sbAll(context,'gb_academy_programme_resources',`select=programme_id,subject_course_id,module_id,resource_type,resource_id&programme_id=in.(${[...accessibleProgrammeMap.keys()].map(enc).join(',')})`,800,40000) : Promise.resolve([])
+        accessibleProgrammeMap.size ? sbAll(context,'gb_academy_programme_resources',`select=programme_id,subject_course_id,module_id,resource_type,resource_id,pool_topic_id&programme_id=in.(${[...accessibleProgrammeMap.keys()].map(enc).join(',')})`,800,40000) : Promise.resolve([])
       ]);
       const moduleIds = moduleRows.map(m=>String(m.id));
       const lessonRows = moduleIds.length ? await sbAll(context, 'gb_academy_lessons', `select=id,module_id,title,description,lesson_type,content,media_url,resource_url,duration_minutes,linked_quiz_id,sort_order,status&module_id=in.(${moduleIds.map(enc).join(',')})&status=eq.published&order=sort_order.asc`, 300, 50000) : [];
@@ -2868,6 +2868,7 @@ async function handler(context) {
       const submissionMap = new Map((submissions||[]).map(row=>[String(row.assignment_id),row]));
       const resourceRows = programmeResourceRows||[];
       const poolResourceIds=[...new Set(resourceRows.filter(r=>r.resource_type==='question_pool').map(r=>String(r.resource_id)).filter(isUuid))];
+      const poolTopicIds=[...new Set(resourceRows.filter(r=>r.resource_type==='question_pool'&&r.pool_topic_id).map(r=>String(r.pool_topic_id)).filter(isUuid))];
       const assessmentResourceIds=[...new Set(resourceRows.filter(r=>r.resource_type==='assessment').map(r=>String(r.resource_id)).filter(isUuid))];
       const resourceAssignmentQuestionIds=[...new Set(resourceRows.filter(r=>r.resource_type==='assignment').map(r=>String(r.resource_id)).filter(isUuid))];
       const theoryQuestionIds=[...new Set(resourceRows.filter(r=>r.resource_type==='theory_question').map(r=>String(r.resource_id)).filter(isUuid))];
@@ -2878,6 +2879,8 @@ async function handler(context) {
         challengeIds.length?sb(context,'daily_challenges',{query:`select=id,slug,title,subject,topic,difficulty,image_url,max_marks,release_at,close_at,status&id=in.(${challengeIds.map(enc).join(',')})&status=eq.published`}):Promise.resolve([])
       ]);
       const poolMap=new Map((poolRows||[]).map(pool=>[String(pool.id),pool]));
+      const poolTopicRows=poolTopicIds.length?await sb(context,'pool_topics',{query:`select=id,pool_id,name&id=in.(${poolTopicIds.map(enc).join(',')})`}):[];
+      const poolTopicMap=new Map((poolTopicRows||[]).map(topic=>[String(topic.id),topic]));
       const resourceQuizMap=new Map((resourceQuizRows||[]).map(quiz=>[String(quiz.id),quiz]));
       const theoryQuestionMap=new Map((theoryQuestionRows||[]).map(question=>[String(question.id),question]));
 
@@ -2902,10 +2905,11 @@ async function handler(context) {
           ...r,
           moduleTitle:r.module_id?moduleRows.find(module=>String(module.id)===String(r.module_id))?.title||'':'',
           questionPool:r.resource_type==='question_pool'?poolMap.get(String(r.resource_id))||null:null,
+          poolTopic:r.resource_type==='question_pool'&&r.pool_topic_id?poolTopicMap.get(String(r.pool_topic_id))||null:null,
           assessment:r.resource_type==='assessment'?resourceQuizMap.get(String(r.resource_id))||null:null,
           assignment:r.resource_type==='assignment'?theoryQuestionMap.get(String(r.resource_id))||null:null,
           theoryQuestion:r.resource_type==='theory_question'?theoryQuestionMap.get(String(r.resource_id))||null:null
-        })).filter(r=>(r.resource_type!=='assessment'||r.assessment)&&(r.resource_type!=='question_pool'||r.questionPool)&&(r.resource_type!=='assignment'||r.assignment)&&(r.resource_type!=='theory_question'||r.theoryQuestion));
+        })).filter(r=>(r.resource_type!=='assessment'||r.assessment)&&(r.resource_type!=='question_pool'||(r.questionPool&&(!r.pool_topic_id||r.poolTopic)))&&(r.resource_type!=='assignment'||r.assignment)&&(r.resource_type!=='theory_question'||r.theoryQuestion));
         const modulesWithProgrammeResources=modules.map(module=>({...module,programmeResources:subjectResources.filter(resource=>String(resource.module_id||'')===String(module.id))}));
         const totalLessons=modules.reduce((n,m)=>n+m.lessons.length,0);
         const completedLessons=modules.reduce((n,m)=>n+m.lessons.filter(l=>l.progress?.status==='completed').length,0);

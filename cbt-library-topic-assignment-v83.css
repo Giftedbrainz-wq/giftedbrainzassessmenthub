@@ -1,0 +1,70 @@
+/* CBT Library restoration and Academy topic-level Question Pool assignment. */
+.gb-cbt-library-page{width:100%;max-width:720px;margin:0 auto;box-sizing:border-box}
+.gb-cbt-library-page>.student-description{margin:5px auto 15px;text-align:center}
+.gb-cbt-assessment-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px}
+.gb-cbt-assessment-card{
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:7px;
+  width:100%;min-width:0;min-height:0;box-sizing:border-box;padding:17px 15px 14px;
+  border:1px solid #e3e9ef;border-radius:14px;background:#fff;text-align:center;
+  box-shadow:0 3px 12px rgba(11,45,92,.035);
+}
+.gb-cbt-assessment-title{
+  max-width:100%;margin:0 auto;color:#0b2d5c;font-size:clamp(14px,3.7vw,17px);
+  font-weight:850;line-height:1.42;letter-spacing:-.025em;text-align:center;
+  text-transform:uppercase;overflow-wrap:anywhere;
+}
+.gb-cbt-assessment-subtitle{margin:0;color:#718096;font-size:12px;line-height:1.5;text-align:center}
+.gb-cbt-assessment-availability{align-self:stretch;margin:2px 0 3px;color:#65758a;font-size:11px;text-align:left}
+.gb-cbt-assessment-actions{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:7px;width:100%;min-width:0;
+}
+.gb-cbt-assessment-actions .btn{
+  display:flex;align-items:center;justify-content:center;min-width:0;max-width:100%;
+  min-height:40px;margin:0;padding:8px 7px;box-sizing:border-box;
+  border-radius:9px;font-size:10px;font-weight:850;line-height:1.25;
+  text-align:center;white-space:normal;overflow-wrap:anywhere;
+}
+.gb-cbt-assessment-actions .gb-cbt-start{background:#0b4c86;color:#fff;border-color:#0b4c86}
+.gb-cbt-assessment-actions .gb-cbt-results{background:#fff;color:#183956;border:1px solid #dfe5eb;text-decoration:underline;text-underline-offset:2px}
+.gb-cbt-assessment-actions .gb-cbt-share{
+  grid-column:1/-1;width:100%;background:#eaf3fb;color:#17395f;
+  border:1px solid #d7e5f0;text-decoration:none;
+}
+.gb-cbt-assessment-actions .is-disabled{opacity:.68;cursor:not-allowed}
+@media(max-width:420px){
+  .gb-cbt-library-page{padding-left:0;padding-right:0}
+  .gb-cbt-assessment-card{padding:15px 12px 12px;gap:6px}
+  .gb-cbt-assessment-actions{gap:6px}
+  .gb-cbt-assessment-actions .btn{font-size:9px;min-height:38px;padding:7px 5px}
+}
+.gb-academy-pool-topic-groups{display:grid;gap:10px;margin-top:10px}
+.gb-academy-pool-topic-group{
+  min-width:0;padding:10px;border:1px solid #e2e9f0;border-radius:10px;background:#fbfcfe;
+}
+.gb-academy-pool-topic-heading{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:10px;
+  margin-bottom:7px;padding-bottom:7px;border-bottom:1px solid #e7edf3;
+}
+.gb-academy-pool-topic-heading strong{min-width:0;color:#18395e;font-size:11px;line-height:1.45}
+.gb-academy-pool-topic-heading small{flex:none;color:#8996a5;font-size:9px}
+.gb-academy-pool-topic-choice{
+  display:flex!important;align-items:flex-start;gap:9px;width:100%;min-width:0;
+  margin:0;padding:8px 5px;border:0!important;border-radius:7px;background:transparent!important;
+}
+.gb-academy-pool-topic-choice + .gb-academy-pool-topic-choice{border-top:1px solid #eef2f6!important;border-radius:0}
+.gb-academy-pool-topic-choice input{flex:0 0 auto;margin:3px 0 0}
+.gb-academy-pool-topic-choice>span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.gb-academy-pool-topic-choice strong{color:#2a425e;font-size:10px;line-height:1.45}
+.gb-academy-pool-topic-choice small{color:#8391a1;font-size:9px}
+.gb-academy-no-pool-topics{display:block;padding:8px 2px;color:#8793a1;font-size:10px}
+.gb-pool-assigned-topic-tag{
+  flex:none;padding:5px 8px;border:1px solid #d6e7f4;border-radius:7px;
+  background:#eef6fc;color:#315d81;font-size:9px;font-weight:800;
+}
+@media(max-width:700px){
+  .gb-learning-link-card{box-sizing:border-box;width:100%;max-width:100%;min-width:0;flex-wrap:wrap;gap:8px}
+  .gb-learning-link-card>div{flex:1 1 160px;min-width:0;max-width:100%}
+  .gb-academy-resource-type-label{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:center}
+  .gb-learning-link-card .gb-btn{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
+}

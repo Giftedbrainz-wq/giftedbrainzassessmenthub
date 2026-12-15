@@ -62,7 +62,7 @@ assert.match(adminApp, /gbAcResourceLibraryFilter/);
 assert.match(adminApp, /data-programme-resource="assessment"/);
 assert.match(adminApp, /data-programme-resource="assignment"/);
 assert.match(adminApp, /Only the items you select will be added to this topic/);
-assert.match(html, /app\.js\?v=65\.9\.17/);
+assert.match(html, /app\.js\?v=65\.9\.18/);
 const adminBootstrapStart = api.indexOf("if (action === 'admin-academy' && request.method === 'GET')");
 const adminBootstrapEnd = api.indexOf("if (action === 'admin-academy-programme-delete'", adminBootstrapStart);
 assert.ok(adminBootstrapStart >= 0 && adminBootstrapEnd > adminBootstrapStart);

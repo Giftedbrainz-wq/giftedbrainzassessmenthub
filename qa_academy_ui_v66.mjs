@@ -64,7 +64,7 @@ assert.ok(topicMigration.includes('ADD COLUMN IF NOT EXISTS module_id uuid'));
 assert.ok(topicMigration.includes('REFERENCES public.gb_academy_modules(id)'));
 assert.ok(topicMigration.includes('COALESCE(module_id'));
 assert.ok(api.includes('select=programme_id,subject_course_id,module_id,resource_type,resource_id'));
-assert.ok(api.includes('libraries:academyLibraries, libraryItems, programmeSubscriptions'));
+assert.ok(api.includes('libraries:academyLibraries, libraryItems, theoryQuestions, programmeSubscriptions'));
 assert.ok(app.includes('gbAcResourceLibraryFilter'));
 assert.ok(app.includes('gbAcAssessmentSearch'));
 assert.ok(app.includes('gbAcPoolSearch'));

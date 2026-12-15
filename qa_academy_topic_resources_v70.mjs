@@ -46,5 +46,5 @@ assert.doesNotMatch(app, /saved as Unicode text/);
 assert.match(html, /academy-refinement-v66\.css\?v=65\.9\.2/);
 assert.match(html, /app\.js\?v=65\.9\.15/);
 assert.match(html, /student-workspace-v59\.js\?v=65\.9\.11/);
-assert.equal(pkg.version, '65.9.15');
+assert.equal(pkg.version, '65.9.17');
 console.log('Academy topic-specific Question Bank and selective icon and Unicode-arrow regression checks passed.');

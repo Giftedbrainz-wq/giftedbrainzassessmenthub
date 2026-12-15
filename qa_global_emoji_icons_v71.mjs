@@ -31,7 +31,7 @@ assert.match(publicHome, /window\.gb62Icon\?window\.gb62Icon\('graduation'/);
 assert.match(mobile, /\.gb61-programme-topbar-account \{ display: none !important; \}/);
 assert.match(html, /global-feedback-v63\.js\?v=65\.9\.11/);
 assert.match(html, /auth-gateway-v59\.js\?v=65\.9\.12/);
-assert.match(html, /app\.js\?v=65\.9\.12/);
+assert.match(html, /app\.js\?v=65\.9\.13/);
 assert.match(html, /student-workspace-v59\.js\?v=65\.9\.11/);
 assert.match(html, /mobile-polish-v77\.css\?v=65\.9\.11/);
 assert.equal(pkg.version, '65.9.13');

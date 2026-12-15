@@ -2869,9 +2869,9 @@ async function handler(context) {
       const resourceRows = programmeResourceRows||[];
       const poolResourceIds=[...new Set(resourceRows.filter(r=>r.resource_type==='question_pool').map(r=>String(r.resource_id)).filter(isUuid))];
       const assessmentResourceIds=[...new Set(resourceRows.filter(r=>r.resource_type==='assessment').map(r=>String(r.resource_id)).filter(isUuid))];
-      const assignmentIds=[...new Set(resourceRows.filter(r=>r.resource_type==='assignment').map(r=>String(r.resource_id)).filter(isUuid))];
+      const resourceAssignmentQuestionIds=[...new Set(resourceRows.filter(r=>r.resource_type==='assignment').map(r=>String(r.resource_id)).filter(isUuid))];
       const theoryQuestionIds=[...new Set(resourceRows.filter(r=>r.resource_type==='theory_question').map(r=>String(r.resource_id)).filter(isUuid))];
-      const challengeIds=[...new Set([...assignmentIds,...theoryQuestionIds])];
+      const challengeIds=[...new Set([...resourceAssignmentQuestionIds,...theoryQuestionIds])];
       const [poolRows,resourceQuizRows,theoryQuestionRows]=await Promise.all([
         poolResourceIds.length?sb(context,'question_pools',{query:`select=id,slug,name,description,access_mode&id=in.(${poolResourceIds.map(enc).join(',')})`}):Promise.resolve([]),
         assessmentResourceIds.length?sb(context,'quizzes',{query:`select=id,slug,title,description,duration,status&id=in.(${assessmentResourceIds.map(enc).join(',')})&status=eq.published`}):Promise.resolve([]),

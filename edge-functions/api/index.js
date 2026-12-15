@@ -2144,12 +2144,12 @@ async function handler(context) {
     ]);
     if (learnerOnlyActions.has(action)) {
       const signedInStudent = await studentSessionForRequest(context, request);
-      if (!signedInStudent) return bad('Sign in to your Gifted Brainz account before accessing this resource.', 401);
+      if (!signedInStudent) return json({ error: 'Sign in to your Gifted Brainz account before accessing this resource.', studentAccountRequired: true }, 401);
     }
 
     if (action === 'student-programme-access' && request.method === 'POST') {
       const student = await studentSessionForRequest(context, request);
-      if (!student) return bad('Sign in to your Gifted Brainz student account to open this programme.', 401);
+      if (!student) return json({ error: 'Sign in to your Gifted Brainz student account to open this programme.', studentAccountRequired: true }, 401);
       const programmeId = cleanText(body.programmeId).slice(0,100);
       const password = String(body.password || '');
       if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,99}$/.test(programmeId)) return bad('Choose a valid Academy programme.');
@@ -2180,7 +2180,7 @@ async function handler(context) {
 
     if (action === 'student-programme-subscription-request' && request.method === 'POST') {
       const student = await studentSessionForRequest(context, request);
-      if (!student) return bad('Sign in to your Gifted Brainz account before requesting programme access.', 401);
+      if (!student) return json({ error: 'Sign in to your Gifted Brainz account before requesting programme access.', studentAccountRequired: true }, 401);
       const programmeId = cleanText(body.programmeId).slice(0,100);
       const reference = cleanText(body.reference).slice(0,160);
       if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,99}$/.test(programmeId)) return bad('Choose a valid Academy programme.');
@@ -2274,7 +2274,7 @@ async function handler(context) {
 
     if (action === 'student-learning-catalogue' && request.method === 'GET') {
       const student=await studentSessionForRequest(context,request);
-      if(!student)return bad('Sign in to your Gifted Brainz account before accessing this resource.',401);
+      if(!student)return json({ error: 'Sign in to your Gifted Brainz account before accessing this resource.', studentAccountRequired: true }, 401);
       const [libraries,pools,poolLinks,libraryItems,programmeRows,entitledProgrammeIds,privateProgrammeAccessIds,subjectAccess] = await Promise.all([
         sbAll(context,'cbt_libraries','select=id,slug,name,description,access_mode&order=name.asc',200,10000),
         sbAll(context,'question_pools','select=id,slug,name,description,access_mode&order=name.asc',200,10000),
@@ -2378,8 +2378,9 @@ async function handler(context) {
       const quiz=quizzes?.[0];if(!quiz||quiz.status!=='published'||!quiz.result_released)return bad('Results must be published before personalised revision.',403);
       const settings=normalizeSettings(quiz.settings);
       if(settings.resultEnabled===false||settings.reviewEnabled===false)return bad('Review is not enabled for this assessment.',403);
-      if(quiz.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quiz.id,request)))return bad('Approval is required for this private CBT.',403);
-      if(await privateLibraryForQuiz(context,quiz.id,request))return bad('Library access is required.',403);
+      if(quiz.access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quiz.id,request)))return privateQuizDenied(quiz,await getAdministratorWhatsAppNumber(context));
+      const restrictedLibrary=await privateLibraryForQuiz(context,quiz.id,request);
+      if(restrictedLibrary)return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
       const biltz=await sb(context,'brainz_biltz_attempts',{query:`select=id&attempt_id=eq.${enc(attempt.id)}&limit=1`});
       if(biltz?.length)return bad('This review must be accessed through the challenge result centre.',403);
       if(attempt.ai_review&&!String(attempt.ai_review).startsWith('__processing__:'))return json({ok:true,review:attempt.ai_review,cached:true});
@@ -2557,7 +2558,7 @@ async function handler(context) {
     // Student engagement: announcements, certificates, in-app support and account plans.
     if (action === 'student-engagement' && request.method === 'GET') {
       const student = await studentSessionForRequest(context, request);
-      if (!student) return bad('Your student session has expired. Please sign in again.', 401);
+      if (!student) return json({ error: 'Your student session has expired. Please sign in again.', studentAccountRequired: true }, 401);
       const [announcements, certificates, subscriptions, threads, plans, academyProgrammes] = await Promise.all([
         sbAll(context, 'gb_announcements', 'select=id,title,body,audience_type,audience_ids,status,publish_at,expires_at,created_at&status=eq.published&order=created_at.desc', 100, 5000),
         sbAll(context, 'gb_certificates', `select=id,title,programme_name,description,certificate_code,issued_at,status,revoked_at,course_id&student_id=eq.${enc(student.id)}&order=issued_at.desc`, 100, 5000),
@@ -2603,7 +2604,7 @@ async function handler(context) {
         
     if (action === 'student-message-create' && request.method === 'POST') {
       const student = await studentSessionForRequest(context, request);
-      if (!student) return bad('Your student session has expired. Please sign in again.', 401);
+      if (!student) return json({ error: 'Your student session has expired. Please sign in again.', studentAccountRequired: true }, 401);
       const subject = cleanText(body.subject).slice(0, 140), messageText = String(body.message || '').trim().slice(0, 8000);
       if (!subject || messageText.length < 2) return bad('Enter a subject and a message for the administrator.');
       const now = new Date().toISOString();
@@ -2619,7 +2620,7 @@ async function handler(context) {
 
     if (action === 'student-message-reply' && request.method === 'POST') {
       const student = await studentSessionForRequest(context, request);
-      if (!student) return bad('Your student session has expired. Please sign in again.', 401);
+      if (!student) return json({ error: 'Your student session has expired. Please sign in again.', studentAccountRequired: true }, 401);
       const threadId = cleanText(body.threadId), messageText = String(body.message || '').trim().slice(0, 8000);
       if (!isUuid(threadId) || messageText.length < 2) return bad('Enter a message before sending.');
       const rows = await sb(context, 'gb_portal_threads', { query: `select=id,status&student_id=eq.${enc(student.id)}&id=eq.${enc(threadId)}&limit=1` });
@@ -2679,7 +2680,7 @@ async function handler(context) {
     // Student Academy: course enrolment, lesson completion and written assignment submission.
     if (action === 'student-programme-question-bank' && request.method === 'GET') {
       const student=await studentSessionForRequest(context,request);
-      if(!student)return bad('Sign in to access this programme question bank.',401);
+      if(!student)return json({ error: 'Sign in to access this programme question bank.', studentAccountRequired: true }, 401);
       const courseId=cleanText(url.searchParams.get('courseId'));
       const moduleId=cleanText(url.searchParams.get('moduleId'));
       if(!isUuid(courseId))return bad('Choose a valid Academy subject.',400);
@@ -2720,7 +2721,7 @@ async function handler(context) {
 
     if (action === 'student-programme-question-bank-answer' && request.method === 'POST') {
       const student=await studentSessionForRequest(context,request);
-      if(!student)return bad('Sign in to answer programme Question Bank questions.',401);
+      if(!student)return json({ error: 'Sign in to answer programme Question Bank questions.', studentAccountRequired: true }, 401);
       const courseId=cleanText(body.courseId),moduleId=cleanText(body.moduleId),questionId=cleanText(body.questionId);
       const selected=Number(body.selected);
       if(!isUuid(courseId)||!isUuid(questionId)||!Number.isInteger(selected)||selected<0||selected>3)return bad('Choose a valid question and answer.',400);
@@ -2754,7 +2755,7 @@ async function handler(context) {
 
     if (action === 'student-academy' && request.method === 'GET') {
       const student = await studentSessionForRequest(context, request);
-      if (!student) return bad('Your student session has expired. Please sign in again.', 401);
+      if (!student) return json({ error: 'Your student session has expired. Please sign in again.', studentAccountRequired: true }, 401);
 
       const [allStudentEnrollments, paidCourseIds, activeProgrammeIds, privateProgrammeAccessIds, programmes, allCourses, programmeSubscriptionRows, subjectAccess] = await Promise.all([
         sb(context, 'gb_academy_enrollments', { query: `select=id,course_id,status,enrolled_by,enrolled_at,completed_at&student_id=eq.${enc(student.id)}&order=enrolled_at.desc` }),
@@ -2917,7 +2918,7 @@ async function handler(context) {
     }
     if (action === 'student-academy-enrol' && request.method === 'POST') {
       const student = await studentSessionForRequest(context, request);
-      if (!student) return bad('Sign in to your student account before enrolling.', 401);
+      if (!student) return json({ error: 'Sign in to your student account before enrolling.', studentAccountRequired: true }, 401);
       const courseId = cleanText(body.courseId);
       if (!isUuid(courseId)) return bad('Choose a valid Academy course.');
       const subjectAccess = await studentAcademySubjectAccess(context, student.id);
@@ -2948,7 +2949,7 @@ async function handler(context) {
     }
     if (action === 'student-lesson-complete' && request.method === 'POST') {
       const student = await studentSessionForRequest(context, request);
-      if (!student) return bad('Sign in again to update your lesson progress.', 401);
+      if (!student) return json({ error: 'Sign in again to update your lesson progress.', studentAccountRequired: true }, 401);
       const lessonId = cleanText(body.lessonId);
       if (!isUuid(lessonId)) return bad('Choose a valid lesson.');
       const lessonRows = await sb(context, 'gb_academy_lessons', { query: `select=id,module_id,status&status=eq.published&id=eq.${enc(lessonId)}&limit=1` });
@@ -2978,7 +2979,7 @@ async function handler(context) {
     }
     if (action === 'student-assignment-submit' && request.method === 'POST') {
       const student = await studentSessionForRequest(context, request);
-      if (!student) return bad('Sign in again before submitting your assignment.', 401);
+      if (!student) return json({ error: 'Sign in again before submitting your assignment.', studentAccountRequired: true }, 401);
       const assignmentId = cleanText(body.assignmentId), responseText = String(body.responseText || '').replace(/\r\n?/g, '\n').slice(0, 20000);
       if (!isUuid(assignmentId) || !responseText.trim()) return bad('Select an assignment and enter your response.');
       const rows = await sb(context, 'gb_academy_assignments', { query: `select=id,course_id,due_at,status&status=eq.published&id=eq.${enc(assignmentId)}&limit=1` });
@@ -3892,7 +3893,7 @@ async function handler(context) {
 
     if (action === 'student-dashboard' && request.method === 'GET') {
       const student = await studentSessionForRequest(context, request);
-      if (!student) return bad('Your student session has expired. Please sign in again.', 401);
+      if (!student) return json({ error: 'Your student session has expired. Please sign in again.', studentAccountRequired: true }, 401);
       const groupIds = await studentGroupsFor(context, student.id);
       const own = await sbAll(context, 'gb_assessment_assignments', `select=id,quiz_id,group_id,student_id,assigned_at&student_id=eq.${enc(student.id)}&order=id.asc`, 500, 50000);
       const groupAssignmentChunks = [];
@@ -3995,7 +3996,7 @@ async function handler(context) {
 
     if (action === 'student-results' && request.method === 'GET') {
       const student = await studentSessionForRequest(context, request);
-      if (!student) return bad('Your student session has expired. Please sign in again.', 401);
+      if (!student) return json({ error: 'Your student session has expired. Please sign in again.', studentAccountRequired: true }, 401);
 
       const rawOffset = cleanText(url.searchParams.get('offset') || '0');
       const rawLimit = cleanText(url.searchParams.get('limit') || '20');
@@ -4886,13 +4887,13 @@ async function handler(context) {
       const attempts=await sb(context,'attempts',{query:`select=id,status,device_id,student_data&quiz_id=eq.${enc(quizId)}&id=eq.${enc(attemptId)}&limit=1`});
       if(attempts.length!==1||attempts[0].status!=='started')return bad('This study session is no longer active.',409);
       if(String(attempts[0].device_id)!==String(deviceIdForRequest(request,body)))return bad('Study session belongs to a different device.',403);
-      const quizRows=await sb(context,'quizzes',{query:`select=id,settings,access_mode&status=eq.published&id=eq.${enc(quizId)}&limit=1`});
+      const quizRows=await sb(context,'quizzes',{query:`select=id,slug,title,settings,access_mode&status=eq.published&id=eq.${enc(quizId)}&limit=1`});
       if(!quizRows.length||normalizeSettings(quizRows[0].settings).assessmentMode!=='study')return bad('Immediate feedback is unavailable for this assessment.',403);
       if(attempts[0].student_data?.__gbProgrammeLinkedAtStart!==true){
-        if(quizRows[0].access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return bad('Access to this CBT has been revoked.',403);
+        if(quizRows[0].access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return privateQuizDenied(quizRows[0],await getAdministratorWhatsAppNumber(context));
         const restrictedLibrary=await privateLibraryForQuiz(context,quizId,request);
-        if(restrictedLibrary)return bad('Access to this CBT Library has been revoked.',403);
-        if(!(await isPaidQuizAuthorized(context,quizRows[0],request)))return bad('A valid activation code is required for this CBT.',403);
+        if(restrictedLibrary)return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
+        if(!(await isPaidQuizAuthorized(context,quizRows[0],request)))return privateQuizDenied(quizRows[0],await getAdministratorWhatsAppNumber(context));
       }
       const questionRows=await sb(context,'questions',{query:`select=id,section_id,answer,explanation&quiz_id=eq.${enc(quizId)}&id=eq.${enc(questionId)}&limit=1`});
       if(!questionsForStoredChoice(questionRows,normalizeSettings(quizRows[0].settings),attempts[0].student_data).length)return bad('This question is not in your selected subjects.',403);
@@ -4917,11 +4918,12 @@ async function handler(context) {
       if(!(await verifyAttemptToken(context,body.attemptToken,attemptId,quizId)))return bad('This study session has expired. Start a new session.',401);
       const attempts=await sb(context,'attempts',{query:`select=id,status,device_id,student_data&quiz_id=eq.${enc(quizId)}&id=eq.${enc(attemptId)}&limit=1`});
       if(attempts.length!==1||attempts[0].status!=='started'||String(attempts[0].device_id)!==String(deviceId))return bad('A current CBT Study Mode session on this device is required.',403);
-      const quizzes=await sb(context,'quizzes',{query:`select=id,settings,access_mode&status=eq.published&id=eq.${enc(quizId)}&limit=1`});
+      const quizzes=await sb(context,'quizzes',{query:`select=id,slug,title,settings,access_mode&status=eq.published&id=eq.${enc(quizId)}&limit=1`});
       if(quizzes.length!==1||normalizeSettings(quizzes[0].settings).assessmentMode!=='study')return bad('Ask AI is available only in CBT Study Mode.',403);
-      if(quizzes[0].access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return bad('This CBT requires a valid resource activation code.',403);
-      if(await privateLibraryForQuiz(context,quizId,request))return bad('CBT Library access has been revoked.',403);
-      if(!(await isPaidQuizAuthorized(context,quizzes[0],request)))return bad('A valid activation code is required for this CBT.',403);
+      if(quizzes[0].access_mode==='private'&&!(await isResourceActivationCodeValid(context,'quiz',quizId,request)))return privateQuizDenied(quizzes[0],await getAdministratorWhatsAppNumber(context));
+      const restrictedLibrary=await privateLibraryForQuiz(context,quizId,request);
+      if(restrictedLibrary)return privateLibraryDenied(restrictedLibrary,await getAdministratorWhatsAppNumber(context));
+      if(!(await isPaidQuizAuthorized(context,quizzes[0],request)))return privateQuizDenied(quizzes[0],await getAdministratorWhatsAppNumber(context));
       const selected=Number(body.selectedAnswer??body.aiSelectedAnswer);
       // The signed token carries the actual submitted choice; the selected
       // answer is not trusted until the server validates the signature.
@@ -5091,7 +5093,7 @@ async function handler(context) {
       if (!quizRows.length) return bad('Quiz not found.', 404);
       const quiz = quizRows[0];
       const submitter = await studentSessionForRequest(context, request);
-      if(existingAttempt.student_id && String(existingAttempt.student_id)!==String(submitter?.id||''))return bad('This attempt belongs to a different student account. Sign in with the account that started it.',403);
+      if(existingAttempt.student_id && String(existingAttempt.student_id)!==String(submitter?.id||''))return json({ error: 'This attempt belongs to a different student account. Sign in with the account that started it.', studentAccountRequired: true }, 403);
       const settingsForScoring = normalizeSettings(quiz.settings);
       const submissionDeviceId = deviceIdForRequest(request, body);
       // The signed attempt token is a bearer credential. Bind it to the browser
@@ -5388,9 +5390,9 @@ async function handler(context) {
           // has expired. Rechecking the quiz-taking gate here would strand students
           // outside their own Results Centre after an exam closes.
           const resultOwner = await studentSessionForRequest(context, request);
-          if (!resultOwner) return bad('Sign in with the Gifted Brainz account that completed this assessment to view its result.', 401);
+          if (!resultOwner) return json({ error: 'Sign in with the Gifted Brainz account that completed this assessment to view its result.', studentAccountRequired: true }, 401);
           if (String(resultOwner.id) !== String(tokenAttempt.student_id)) {
-            return bad('This personal result belongs to a different student account. Sign in with the account that completed the CBT.', 403);
+            return json({ error: 'This personal result belongs to a different student account. Sign in with the account that completed the CBT.', studentAccountRequired: true }, 403);
           }
         } else {
           const studentGate = await checkStudentQuizAccess(context, request, quiz.id);

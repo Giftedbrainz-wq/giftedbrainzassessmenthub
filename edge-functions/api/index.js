@@ -2903,13 +2903,14 @@ async function handler(context) {
           assessment:r.resource_type==='assessment'?resourceQuizMap.get(String(r.resource_id))||null:null,
           theoryQuestion:r.resource_type==='theory_question'?theoryQuestionMap.get(String(r.resource_id))||null:null
         })).filter(r=>(r.resource_type!=='assessment'||r.assessment)&&(r.resource_type!=='question_pool'||r.questionPool)&&(r.resource_type!=='theory_question'||r.theoryQuestion));
+        const modulesWithProgrammeResources=modules.map(module=>({...module,programmeResources:subjectResources.filter(resource=>String(resource.module_id||'')===String(module.id))}));
         const totalLessons=modules.reduce((n,m)=>n+m.lessons.length,0);
         const completedLessons=modules.reduce((n,m)=>n+m.lessons.filter(l=>l.progress?.status==='completed').length,0);
         const totalTopics=modules.length;
         const completedTopics=modules.filter(m=>m.is_completed===true).length;
         return {
           ...course,programme:programme?{...programme,price_ngn:Number(programme.price_kobo||0)/100}:null,
-          enrollment,modules,assignments:courseAssignments,programmeResources:subjectResources,
+          enrollment,modules:modulesWithProgrammeResources,assignments:courseAssignments,programmeResources:subjectResources,
           totalLessons,completedLessons,totalTopics,completedTopics,
           progressPercent:totalLessons?Math.round(completedLessons/totalLessons*100):0
         };

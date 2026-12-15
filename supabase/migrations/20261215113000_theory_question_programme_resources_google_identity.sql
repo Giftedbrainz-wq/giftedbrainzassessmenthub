@@ -1,5 +1,5 @@
--- Gifted Brainz Assessment Hub: assign Theory Questions to Academy programmes and retain Google student ownership on submissions.
--- Additive migration. Existing programmes, assigned resources and challenge submissions are preserved.
+-- Gifted Brainz Assessment Hub: Academy Theory Question resources and Google student ownership.
+-- Additive migration; existing programme links and submissions are preserved.
 
 ALTER TABLE public.daily_challenge_submissions
   ADD COLUMN IF NOT EXISTS student_id uuid NULL
@@ -8,9 +8,8 @@ ALTER TABLE public.daily_challenge_submissions
 CREATE INDEX IF NOT EXISTS daily_challenge_submissions_student_idx
   ON public.daily_challenge_submissions(student_id) WHERE student_id IS NOT NULL;
 
--- Extend the existing secured assignment RPC. It still validates the entire
--- resource list before replacing programme links; existing assignment semantics
--- and topic-level restrictions remain unchanged.
+-- Extend the established RPC while retaining its existing validation, full-list
+-- replacement semantics, and security/permission attributes.
 CREATE OR REPLACE FUNCTION public.gb_admin_save_academy_programme_resources(
   p_programme_id text,
   p_resources jsonb
@@ -120,7 +119,6 @@ BEGIN
   RETURN jsonb_build_object('ok',true,'resource_count',v_count);
 END;
 $function$;
-
       OR NOT EXISTS (
         SELECT 1 FROM public.daily_challenges q
         WHERE q.id=v_resource_id::uuid AND q.status IN ('draft','published')

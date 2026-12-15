@@ -45,12 +45,18 @@ assert.match(api, /renewalScheduled/);
 assert.match(api, /current access remains active until then/);
 assert.match(html, /academy-lms-v54\.css\?v=65\.6\.0/);
 assert.match(html, /student-workspace-v59\.js\?v=65\.9\.11/);
-const migrationStart = api.indexOf("if (action === 'admin-academy-library-migrate'");
-const migrationEnd = api.indexOf("if (action === 'admin-academy-programme-delete'", migrationStart);
-assert.ok(migrationStart >= 0 && migrationEnd > migrationStart);
-const libraryMigration = api.slice(migrationStart, migrationEnd);
-assert.match(adminApp, /Import CBT Library assessments/);
-assert.match(adminApp, /admin-academy-library-migrate/);
+assert.doesNotMatch(adminApp, /Import CBT Library assessments|programme-library-migrate|admin-academy-library-migrate/,
+  'Whole-library CBT imports must be removed from the Academy topic workflow.');
+assert.doesNotMatch(api, /admin-academy-library-migrate/,
+  'The API must not expose a whole-library import route.');
+assert.match(adminApp, /academyOpenTopicResourceMenu/,
+  'Topics must expose a single Add Resource entry point.');
+assert.match(adminApp, /idsByQuiz\.has\(String\(row\.id\)\)/,
+  'CBT selection must list individual tests connected to a CBT Library.');
+assert.match(adminApp, /Select assignments from Theory Questions/,
+  'Assignments must be selected from individual Theory Questions.');
+assert.match(adminApp, /data-programme-resource="assignment"/,
+  'A selected Theory Question must be stored as a topic assignment.');
 assert.match(api, /action\.startsWith\('admin-academy'\)[\s\S]{0,180}isAdmin\(context, request\)/);
 assert.match(libraryMigration, /cbt_library_items/);
 assert.match(libraryMigration, /status=eq\.published/);
@@ -68,7 +74,7 @@ assert.match(libraryMigration, /subjectCourseId/);
 assert.match(libraryMigration, /source library were preserved/);
 assert.match(html, /app\.js\?v=65\.9\.15/);
 const adminBootstrapStart = api.indexOf("if (action === 'admin-academy' && request.method === 'GET')");
-const adminBootstrapEnd = api.indexOf("if (action === 'admin-academy-library-migrate'", adminBootstrapStart);
+const adminBootstrapEnd = api.indexOf("if (action === 'admin-academy-programme-delete'", adminBootstrapStart);
 assert.ok(adminBootstrapStart >= 0 && adminBootstrapEnd > adminBootstrapStart);
 const adminBootstrap = api.slice(adminBootstrapStart, adminBootstrapEnd);
 assert.match(adminBootstrap, /gb_student_group_members', 'select=group_id,student_id'/);
@@ -77,4 +83,4 @@ assert.match(app, /p==='academy'&&!state\.academyAdminLoaded\)loadAcademyAdminDa
 assert.match(app, /Academy could not be displayed/);
 assert.match(html, /gb-page-loading/);
 assert.match(html, /Loading\.\.\./);
-console.log('Portal entry loading, Academy, authentication, subscriptions and CBT Library migration regression checks passed.');
+console.log('Portal entry loading, Academy, authentication, subscriptions and selective CBT resource regression checks passed.');

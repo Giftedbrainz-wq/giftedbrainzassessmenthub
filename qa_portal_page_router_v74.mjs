@@ -56,7 +56,7 @@ assert.ok(html.includes('portal-v52.css?v=65.9.6'));
 
 assert.match(html, /app\.js\?v=65\.9\.13/,
   'The repaired app must use a new cache key.');
-assert.equal(pkg.version, '65.9.13');
+assert.equal(pkg.version, '65.9.14');
 assert.match(pkg.scripts.check, /qa_portal_page_router_v74\.mjs/,
   'The portal router regression test must run in the full verification suite.');
 

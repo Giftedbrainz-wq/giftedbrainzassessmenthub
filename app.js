@@ -781,30 +781,15 @@ function studentAccountOpenTheoryQuestion(slug){
 }
 function studentProgrammeResourcesPanel(course,resources=course.programmeResources||[],moduleId=''){
   const assessments=resources.filter(r=>r.resource_type==='assessment'&&r.assessment);
+  const assignments=resources.filter(r=>r.resource_type==='assignment'&&r.assignment);
   const pools=resources.filter(r=>r.resource_type==='question_pool'&&r.questionPool);
   const theoryQuestions=resources.filter(r=>r.resource_type==='theory_question'&&r.theoryQuestion);
-  const hasBank=resources.some(r=>r.resource_type==='question_bank');
-  if(!assessments.length&&!pools.length&&!theoryQuestions.length&&!hasBank)return '';
+  if(!assessments.length&&!assignments.length&&!pools.length&&!theoryQuestions.length)return '';
   let html='';
   html+=assessments.map(r=>'<article class="gb-learning-link-card"><span>'+(window.gb62Icon?window.gb62Icon('clipboard',17):'')+'</span><div><strong>'+esc(r.assessment.title)+'</strong><small>CBT assessment'+(r.moduleTitle?' · '+esc(r.moduleTitle):'')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenAssessment(&quot;'+escAttr(r.assessment.slug)+'&quot;)">Open CBT</button></article>').join('');
+  html+=assignments.map(r=>'<article class="gb-learning-link-card gb-learning-assignment-resource"><span>'+(window.gb62Icon?window.gb62Icon('file-text',17):'')+'</span><div><strong>'+esc(r.assignment.title)+'</strong><small>Assignment from Theory Questions'+(r.moduleTitle?' · '+esc(r.moduleTitle):'')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenTheoryQuestion(&quot;'+escAttr(r.assignment.slug)+'&quot;)">Open assignment</button></article>').join('');
   html+=pools.map(r=>'<article class="gb-learning-link-card"><span>'+(window.gb62Icon?window.gb62Icon('brain',17):'')+'</span><div><strong>'+esc(r.questionPool.name)+'</strong><small>Question Pool'+(r.moduleTitle?' · '+esc(r.moduleTitle):'')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenPool(&quot;'+escAttr(r.questionPool.slug)+'&quot;)">Open</button></article>').join('');
   html+=theoryQuestions.map(r=>'<article class="gb-learning-link-card gb-learning-theory-resource"><span>'+(window.gb62Icon?window.gb62Icon('file-text',17):'')+'</span><div><strong>'+esc(r.theoryQuestion.title)+'</strong><small>Theory Question · '+esc([r.theoryQuestion.subject,r.theoryQuestion.topic].filter(Boolean).join(' · ')||'Written response')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenTheoryQuestion(&quot;'+escAttr(r.theoryQuestion.slug)+'&quot;)">Open question</button></article>').join('');
-  if(hasBank){
-    const sameBank=String(state.studentProgrammeQuestionBankCourseId||'')===String(course.id)&&String(state.studentProgrammeQuestionBankModuleId||'')===String(moduleId||'');
-    html+='<article class="gb-learning-link-card"><span>'+(window.gb62Icon?window.gb62Icon('book-open',17):'')+'</span><div><strong>Question Bank</strong><small>Practice questions for '+esc(moduleId?'this topic':course.title)+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentOpenProgrammeQuestionBank(&quot;'+escAttr(course.id)+'&quot;,&quot;'+escAttr(moduleId||'')+'&quot;)">'+(sameBank&&state.studentProgrammeQuestionBankLoading?'<span class="gb63-small-loading" aria-hidden="true"></span> Loading...':sameBank&&Array.isArray(state.studentProgrammeQuestionBank)?'Refresh':'Open Question Bank')+'</button></article>';
-    if(sameBank&&state.studentProgrammeQuestionBankError)html+='<div class="system-warning">'+esc(state.studentProgrammeQuestionBankError)+'</div>';
-    if(sameBank&&Array.isArray(state.studentProgrammeQuestionBank)){
-      const answers=state.studentProgrammeQuestionBankFeedback||{};
-      html+='<div class="gb-programme-bank-questions">'+(state.studentProgrammeQuestionBank.length?state.studentProgrammeQuestionBank.map((q,index)=>{
-        const answer=answers[q.id];
-        const options=(q.options||[]).map((option,optionIndex)=>'<button type="button" '+(answer?'disabled':'')+' onclick="studentAnswerProgrammeQuestionBank(&quot;'+escAttr(course.id)+'&quot;,&quot;'+escAttr(q.id)+'&quot;,'+optionIndex+','+JSON.stringify(String(moduleId||''))+')"><b>'+String.fromCharCode(65+optionIndex)+'.</b> '+esc(option)+'</button>').join('');
-        let feedback='';
-        if(answer?.loading)feedback='<small><span class="gb63-small-loading" aria-hidden="true"></span> Checking answer…</small>';
-        else if(answer&&!answer.error)feedback='<div class="gb-programme-bank-feedback '+(answer.isCorrect?'correct':'incorrect')+'">'+(answer.isCorrect?'Correct.':'Not quite.')+' Correct answer: '+String.fromCharCode(65+Number(answer.correctAnswer))+'. '+esc(answer.explanation||'')+'</div>';
-        return '<article class="gb-programme-bank-question"><span class="gb-portal-kicker">QUESTION '+(index+1)+' · '+esc(q.topic||course.title)+'</span><h3>'+esc(q.text)+'</h3><div class="gb-programme-bank-options">'+options+'</div>'+feedback+'</article>';
-      }).join(''):'<div class="gb-learning-empty">No suitable practice questions are currently available for this topic.</div>')+'</div>';
-    }
-  }
   return html;
 }
 function studentModuleLearningResources(course,module){
@@ -875,8 +860,8 @@ function academyProgrammeCourses(programmeId){
   return (academyAdminData().courses||[]).filter(c=>String(c.portal_programme_id||'')===String(programmeId||''));
 }
 function academyFilterProgrammeResourcePicker(type){
-  if(!['assessment','question_pool','theory_question'].includes(type))return;
-  const searchId=type==='assessment'?'gbAcAssessmentSearch':type==='question_pool'?'gbAcPoolSearch':'gbAcTheorySearch';
+  if(!['assessment','assignment','question_pool','theory_question'].includes(type))return;
+  const searchId=type==='assessment'?'gbAcAssessmentSearch':type==='assignment'?'gbAcAssignmentSearch':type==='question_pool'?'gbAcPoolSearch':'gbAcTheorySearch';
   const query=String(document.getElementById(searchId)?.value||'').trim().toLowerCase();
   const selectedLibrary=type==='assessment'?String(document.getElementById('gbAcResourceLibraryFilter')?.value||''):'';
   document.querySelectorAll('[data-programme-resource-item="'+type+'"]').forEach(label=>{
@@ -887,7 +872,7 @@ function academyFilterProgrammeResourcePicker(type){
   });
 }
 function academySetVisibleProgrammeResources(type,checked){
-  if(!['assessment','question_pool','theory_question'].includes(type))return;
+  if(!['assessment','assignment','question_pool','theory_question'].includes(type))return;
   document.querySelectorAll('[data-programme-resource-item="'+type+'"]').forEach(label=>{
     if(label.hidden)return;
     const input=label.querySelector('input[data-programme-resource="'+type+'"]');
@@ -964,11 +949,11 @@ function academyTopicCard(topic,index,lessons,assignedResources=[]){
     const type=resource.resource_type;
     const quiz=type==='assessment'?quizById.get(String(resource.resource_id)):null;
     const pool=type==='question_pool'?poolById.get(String(resource.resource_id)):null;
-    const theory=type==='theory_question'?theoryById.get(String(resource.resource_id)):null;
-    const title=type==='assessment'?(quiz?.title||'CBT assessment'):type==='question_pool'?(pool?.name||'Question Pool'):type==='theory_question'?(theory?.title||'Theory Question'):'Question Bank';
-    const label=type==='assessment'?'CBT assessment':type==='question_pool'?'Question Pool':type==='theory_question'?'Theory Question':'Question Bank';
-    const icon=type==='assessment'?'clipboard':type==='question_pool'?'brain':type==='theory_question'?'file-text':'book-open';
-    return '<div class="gb-academy-lesson-row gb-academy-assigned-resource-row"><span class="gb-academy-admin-resource-icon">'+(window.gb62Icon?window.gb62Icon(icon,17):'')+'</span><div><strong>'+esc(title)+'</strong><small>'+label+' · Learning resource</small></div><span class="gb-academy-resource-type-label">Assigned</span></div>';
+    const theory=(type==='theory_question'||type==='assignment')?theoryById.get(String(resource.resource_id)):null;
+    const title=type==='assessment'?(quiz?.title||'CBT assessment'):type==='question_pool'?(pool?.name||'Question Pool'):(type==='assignment'?(theory?.title||'Assignment'):(theory?.title||'Theory Question'));
+    const label=type==='assessment'?'CBT assessment':type==='question_pool'?'Question Pool':type==='assignment'?'Assignment':'Theory Question';
+    const icon=type==='assessment'?'clipboard':type==='question_pool'?'brain':'file-text';
+    return '<div class="gb-academy-lesson-row gb-academy-assigned-resource-row"><span class="gb-academy-admin-resource-icon">'+(window.gb62Icon?window.gb62Icon(icon,17):'')+'</span><div><strong>'+esc(title)+'</strong><small>'+label+(type==='assignment'?' · From Theory Questions':' · Learning resource')+'</small></div><span class="gb-academy-resource-type-label">Assigned</span></div>';
   }).join('');
   const count=lessons.length+assignedResources.length;
   const allRows=lessonRows+assignedRows;
@@ -977,10 +962,7 @@ function academyTopicCard(topic,index,lessons,assignedResources=[]){
     '<div class="gb-academy-topic-admin-status '+(topic.is_completed?'completed':'pending')+'">'+(topic.is_completed?'✓ Topic completed':'Topic not yet completed')+'</div></div>'+
     '<div class="gb-academy-inline-actions">'+buttons+'</div></div><div class="gb-academy-module-lessons"><div class="gb-academy-learning-resource-heading"><strong>Learning Resources</strong><small>'+count+' item(s)</small></div>'+
     (allRows||'<small class="gb-academy-muted">No learning resources under this topic yet.</small>')+
-    '</div><div class="gb-academy-topic-resource-actions"><button class="gb-academy-add-lesson" onclick="academyOpenModal(&quot;lesson&quot;,&quot;&quot;,&quot;'+escAttr(topic.id)+'&quot;)">Add lesson / video / live class</button>'+
-    '<button class="gb-academy-add-lesson gb-academy-add-assessment-resource" onclick="academyOpenModal(&quot;programme-resources&quot;,&quot;&quot;,&quot;'+escAttr(topic.id)+'&quot;)">Add CBT / Question Bank / other resources</button>'+
-    (data.libraries?.length?'<button class="gb-academy-add-lesson gb-academy-import-resource" onclick="academyOpenModal(&quot;programme-library-migrate&quot;,&quot;&quot;,&quot;'+escAttr(topic.id)+'&quot;)">Import CBTs to this topic</button>':'')+
-    '</div></article>';
+    '</div><div class="gb-academy-topic-resource-actions"><button class="gb-academy-add-lesson gb-academy-add-resource-button" onclick="academyOpenTopicResourceMenu(&quot;'+escAttr(topic.id)+'&quot;)">+ Add Resource</button></div></article>';
 }
 function academyAdminCoursePanel(course){
   const data=academyAdminData();
@@ -1002,7 +984,7 @@ function academyAdminCoursePanel(course){
     content='<div class="gb-academy-list-head"><div><h3>Assignment submissions</h3><p>Read submitted work and enter marks with feedback.</p></div></div>'+
       (submissions.map(sub=>{const assignment=assignments.find(x=>String(x.id)===String(sub.assignment_id));const st=data.students.find(x=>String(x.id)===String(sub.student_id));return '<article class="gb-academy-submission-row"><span class="gb-academy-row-icon">'+(window.gb62Icon?window.gb62Icon('clipboard',18):'')+'</span><div><strong>'+esc(st?.full_name||'Student')+' · '+esc(assignment?.title||'Assignment')+'</strong><small>'+esc(formatDateTime(sub.submitted_at))+' · '+esc(sub.status)+'</small><p>'+esc((sub.response_text||'').slice(0,350))+'</p></div><button class="mini" onclick="academyOpenModal(&quot;grade&quot;,&quot;'+escAttr(sub.id)+'&quot;)">Mark / edit</button></article>';}).join('')||'<div class="empty">No assignment submissions.</div>');
   }else{
-    content='<div class="gb-academy-list-head"><div><h3>Topics & learning resources</h3><p>Keep live classes, video lessons, documents, CBTs and Question Bank practice together under the topic where students will use them.</p></div><div class="toolbar"><button class="btn btn-secondary" onclick="academyOpenModal(&quot;programme-resources&quot;)">Manage general subject resources</button><button class="btn btn-primary" onclick="academyOpenModal(&quot;module&quot;)">➕ Add topic</button></div></div>'+
+    content='<div class="gb-academy-list-head"><div><h3>Topics & learning resources</h3><p>Add videos, live classes, learning materials, selected CBT tests, assignments and question practice directly to each topic.</p></div><div class="toolbar"><button class="btn btn-primary" onclick="academyOpenModal(&quot;module&quot;)">➕ Add topic</button></div></div>'+
       (topics.map((topic,index)=>academyTopicCard(topic,index,lessons.filter(l=>String(l.module_id)===String(topic.id)),(data.programmeResources||[]).filter(r=>String(r.programme_id)===String(academySelectedProgramme()?.id||'')&&String(r.subject_course_id||'')===String(course.id)&&String(r.module_id||'')===String(topic.id)))).join('')||'<div class="empty">Create the first topic for this subject.</div>');
   }
   const tabButtons=tabs.map(([key,label])=>'<button class="'+(state.academyAdminTab===key?'active':'')+'" onclick="state.academyAdminTab=&quot;'+key+'&quot;;render()">'+label+'</button>').join('');
@@ -1078,22 +1060,105 @@ async function academyToggleTopicCompletion(topicId,isCompleted){
     toast(isCompleted?'Topic marked completed.':'Topic completion removed.');
   }catch(error){toast(error.message||'Topic completion could not be updated.');}
 }
-function academyOpenModal(type,id='',moduleId=''){
+function academyOpenModal(type,id='',moduleId='',resourceKind=''){
   const d=academyAdminData(),course=academySelectedCourse(),programme=academySelectedProgramme();let item={};
   if(type==='programme')item=id?d.programmes.find(x=>String(x.id)===String(id))||{}:{name:'',description:'',details:'',image_url:'',status:'draft',access_mode:'public',price_kobo:0,subscription_days:30,duration_label:'',cta_label:'Enrolment information',cta_url:'',outline:[]};
-  if(type==='programme-resources'||type==='programme-library-migrate'){
+  if(type==='programme-resources'){
     const selectedTopic=(d.modules||[]).find(x=>String(x.id)===String(moduleId||''));
-    item={programmeId:programme?.id||'',subjectCourseId:selectedTopic?.course_id||course?.id||'',moduleId:selectedTopic?.id||''};
+    item={programmeId:programme?.id||'',subjectCourseId:selectedTopic?.course_id||course?.id||'',moduleId:selectedTopic?.id||'',resourceKind:resourceKind||'question-practice'};
   }
   if(type==='programme-enrolment')item={programmeId:programme?.id||'',planId:programme?.plan_id||''};
   if(type==='course')item=id?d.courses.find(x=>String(x.id)===String(id))||{}:{title:'',icon_emoji:'📘',description:'',cover_image_url:'',portal_programme_id:programme?.id||'',enrollment_mode:'assigned_only',status:'draft'};
   if(type==='module')item=id?d.modules.find(x=>String(x.id)===String(id))||{}:{course_id:course?.id||'',title:'',description:'',sort_order:(d.modules||[]).filter(m=>String(m.course_id)===String(course?.id)).length+1,status:'published'};
-  if(type==='lesson')item=id?d.lessons.find(x=>String(x.id)===String(id))||{}:{module_id:moduleId||d.modules.find(m=>String(m.course_id)===String(course?.id))?.id||'',title:'',description:'',lesson_type:'article',content:'',media_url:'',resource_url:'',duration_minutes:0,linked_quiz_id:'',sort_order:1,status:'published'};
+  if(type==='lesson')item=id?d.lessons.find(x=>String(x.id)===String(id))||{}:{module_id:moduleId||d.modules.find(m=>String(m.course_id)===String(course?.id))?.id||'',title:'',description:'',lesson_type:['video','live','resource'].includes(resourceKind)?resourceKind:'article',content:'',media_url:'',resource_url:'',duration_minutes:0,linked_quiz_id:'',sort_order:1,status:'published'};
   if(type==='assignment')item=id?d.assignments.find(x=>String(x.id)===String(id))||{}:{course_id:course?.id||'',module_id:'',title:'',instructions:'',due_at:'',max_score:100,status:'published'};
   if(type==='grade')item=d.submissions.find(x=>String(x.id)===String(id))||{};
   if(type==='enrolment')item={courseId:course?.id||''};
   state.academyModal={type,id,item};render();
 }
+
+function academyOpenTopicResourceMenu(moduleId=''){
+  const topic=(academyAdminData().modules||[]).find(row=>String(row.id)===String(moduleId||''));
+  if(!topic){toast('Choose a topic before adding a resource.');return;}
+  state.academyModal={type:'topic-resource-menu',id:'',item:{moduleId:String(topic.id),subjectCourseId:String(topic.course_id||'')}};
+  render();
+}
+function academyChooseTopicResource(kind){
+  const item=state.academyModal?.item||{},moduleId=String(item.moduleId||'');
+  if(!moduleId){toast('Choose a topic before adding a resource.');return;}
+  if(['video','live','resource'].includes(kind)){academyOpenModal('lesson','',moduleId,kind);return;}
+  if(['assessment','assignment','question-practice'].includes(kind)){academyOpenModal('programme-resources','',moduleId,kind);return;}
+  toast('Choose one of the available learning resource types.');
+}
+function academyResourceTypeMenuHtml(item,data){
+  const topic=(data.modules||[]).find(row=>String(row.id)===String(item.moduleId||''));
+  const choices=[
+    ['video','Video lessons','play-circle','Add a recorded video lesson.'],
+    ['live','Live class links','radio-tower','Add a link for a scheduled live class.'],
+    ['resource','Documents and learning materials','file-text','Add notes, documents or downloadable materials.'],
+    ['assessment','CBT assessments','clipboard-check','Choose individual published tests from a CBT Library.'],
+    ['assignment','Assignments','file-pen-line','Choose individual assignments from Theory Questions.'],
+    ['question-practice','Question Pools and Theory Questions','brain','Choose specific question pools or theory questions.']
+  ];
+  return '<div class="gb-academy-resource-menu-context">Add a resource to <strong>'+esc(topic?.title||'this topic')+'</strong>.</div>'+
+    '<div class="gb-academy-resource-choice-list">'+choices.map(choice=>
+      '<button type="button" class="gb-academy-resource-choice" onclick="academyChooseTopicResource(&quot;'+choice[0]+'&quot;)">'+
+      '<span class="gb-academy-resource-choice-icon">'+(window.gb62Icon?window.gb62Icon(choice[2],19):'')+'</span>'+
+      '<span class="gb-academy-resource-choice-copy"><strong>'+choice[1]+'</strong><small>'+choice[3]+'</small></span>'+
+      '<span class="gb-academy-resource-choice-arrow">›</span></button>'
+    ).join('')+'</div>';
+}
+function academyProgrammeResourcePickerHtml(item,data,programme){
+  const moduleId=String(item.moduleId||''),subjectId=String(item.subjectCourseId||''),kind=String(item.resourceKind||'');
+  const topic=(data.modules||[]).find(row=>String(row.id)===moduleId);
+  const links=(data.programmeResources||[]).filter(row=>String(row.programme_id)===String(programme?.id||''));
+  const selected=(type,id)=>links.some(row=>String(row.subject_course_id||'')===subjectId&&String(row.module_id||'')===moduleId&&row.resource_type===type&&String(row.resource_id)===String(id));
+  const searchHeader=(inputId,placeholder,filterType)=>'<input id="'+inputId+'" type="search" placeholder="'+placeholder+'" aria-label="'+placeholder+'" oninput="academyFilterProgrammeResourcePicker(&quot;'+filterType+'&quot;)">';
+  const selectButtons=(type)=>'<div class="gb-academy-resource-picker-actions"><button type="button" class="btn btn-secondary" onclick="academySetVisibleProgrammeResources(&quot;'+type+'&quot;,true)">Select visible</button><button type="button" class="btn btn-secondary" onclick="academySetVisibleProgrammeResources(&quot;'+type+'&quot;,false)">Clear visible</button></div>';
+  let section='';
+  if(kind==='assessment'){
+    const libraryRows=data.libraries||[],libraryItems=data.libraryItems||[];
+    const idsByQuiz=new Map();
+    libraryItems.forEach(row=>{
+      const quizId=String(row.quiz_id||''),libraryId=String(row.library_id||'');
+      if(!quizId||!libraryId)return;
+      const ids=idsByQuiz.get(quizId)||[];
+      if(!ids.includes(libraryId))ids.push(libraryId);
+      idsByQuiz.set(quizId,ids);
+    });
+    const libraryById=new Map(libraryRows.map(row=>[String(row.id),row]));
+    const quizzes=(data.quizzes||[]).filter(row=>row.status==='published'&&idsByQuiz.has(String(row.id)));
+    section='<div class="field gb-academy-span"><label>Choose CBT tests from a library</label>'+
+      '<small class="sub">Select only the individual published CBT test or tests you want to attach to this topic. The complete library will not be added.</small>'+
+      '<select id="gbAcResourceLibraryFilter" aria-label="Filter by CBT Library" onchange="academyFilterProgrammeResourcePicker(&quot;assessment&quot;)"><option value="">All CBT Libraries</option>'+
+      libraryRows.map(row=>'<option value="'+escAttr(row.id)+'">'+esc(row.name)+'</option>').join('')+'</select>'+
+      searchHeader('gbAcAssessmentSearch','Search CBT tests or library names…','assessment')+
+      selectButtons('assessment')+'<div class="gb-academy-check-grid">'+
+      (quizzes.map(q=>{
+        const ids=idsByQuiz.get(String(q.id))||[];
+        const names=ids.map(id=>libraryById.get(id)?.name||'').filter(Boolean);
+        return '<label data-programme-resource-item="assessment" data-library-ids="'+escAttr(ids.join(','))+'"><input type="checkbox" data-programme-resource="assessment" data-resource-id="'+escAttr(q.id)+'" '+(selected('assessment',q.id)?'checked':'')+'><span>'+esc(q.title)+'<small>'+esc(names.join(' · '))+'</small></span></label>';
+      }).join('')||'<small>No published CBT tests are available in the CBT Libraries.</small>')+'</div></div>';
+  }else if(kind==='assignment'){
+    const assignments=(data.theoryQuestions||[]).filter(row=>row.status==='published');
+    section='<div class="field gb-academy-span"><label>Select assignments from Theory Questions</label>'+
+      '<small class="sub">Choose the specific published Theory Question or questions to use as assignments for this topic. The whole Question Bank is never attached.</small>'+
+      searchHeader('gbAcAssignmentSearch','Search Theory Questions by title, subject or topic…','assignment')+
+      selectButtons('assignment')+'<div class="gb-academy-check-grid">'+
+      (assignments.map(row=>'<label data-programme-resource-item="assignment"><input type="checkbox" data-programme-resource="assignment" data-resource-id="'+escAttr(row.id)+'" '+(selected('assignment',row.id)?'checked':'')+'><span>'+esc(row.title)+'<small>'+esc([row.subject,row.topic].filter(Boolean).join(' · ')||'Theory Question')+'</small></span></label>').join('')||'<small>No published Theory Questions are available to assign.</small>')+'</div></div>';
+  }else if(kind==='question-practice'){
+    const pools=data.pools||[],questions=(data.theoryQuestions||[]).filter(row=>row.status==='published');
+    section='<div class="field gb-academy-span"><label>Question Pools</label><small class="sub">Select individual question pools for this topic.</small>'+
+      searchHeader('gbAcPoolSearch','Search Question Pools…','question_pool')+selectButtons('question_pool')+
+      '<div class="gb-academy-check-grid">'+(pools.map(row=>'<label data-programme-resource-item="question_pool"><input type="checkbox" data-programme-resource="question_pool" data-resource-id="'+escAttr(row.id)+'" '+(selected('question_pool',row.id)?'checked':'')+'><span>'+esc(row.name)+'</span></label>').join('')||'<small>No Question Pools are available.</small>')+'</div></div>'+
+      '<div class="field gb-academy-span"><label>Theory Questions</label><small class="sub">Select individual theory questions to make available as learning practice.</small>'+
+      searchHeader('gbAcTheorySearch','Search Theory Questions…','theory_question')+selectButtons('theory_question')+
+      '<div class="gb-academy-check-grid">'+(questions.map(row=>'<label data-programme-resource-item="theory_question"><input type="checkbox" data-programme-resource="theory_question" data-resource-id="'+escAttr(row.id)+'" '+(selected('theory_question',row.id)?'checked':'')+'><span>'+esc(row.title)+'<small>'+esc([row.subject,row.topic].filter(Boolean).join(' · '))+'</small></span></label>').join('')||'<small>No published Theory Questions are available.</small>')+'</div></div>';
+  }
+  return '<div class="gb-academy-resource-picker-context"><span>TOPIC</span><strong>'+esc(topic?.title||'Selected topic')+'</strong></div>'+section+
+    '<p class="gb-academy-modal-help">Only the items you select will be added to this topic. The original CBT Library, Question Pools and Theory Questions remain in their respective libraries.</p>';
+}
+
 function academyLocalDateTime(value){if(!value)return '';try{const d=new Date(value);const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d);const get=k=>p.find(x=>x.type===k)?.value||'00';return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;}catch{return '';}}
 function academyModalHtml(){
   const m=state.academyModal||{},i=m.item||{},d=academyAdminData(),programme=academySelectedProgramme(),course=academySelectedCourse();
@@ -1114,67 +1179,14 @@ function academyModalHtml(){
       ${field('Contact button label','gbAcCtaLabel',i.cta_label||'Enrolment information')}${field('Contact / enrolment link (optional)','gbAcCtaUrl',i.cta_url||'')}
       <div class="field"><label>Publication status</label><select id="gbAcStatus"><option value="draft" ${i.status==='draft'?'selected':''}>Draft</option><option value="published" ${i.status==='published'?'selected':''}>Published</option><option value="archived" ${i.status==='archived'?'selected':''}>Archived</option></select></div>
       <p class="gb-academy-modal-help">Public programmes appear in the Academy catalogue. Private programmes are hidden there and use their shareable programme link. Price is optional and does not determine whether a programme is private. Any paid price requires a subscription duration.</p>`;
+  }else if(m.type==='topic-resource-menu'){
+    title='Add Resource';
+    body=academyResourceTypeMenuHtml(i,d);
   }else if(m.type==='programme-resources'){
-    const links=(d.programmeResources||[]).filter(r=>String(r.programme_id)===String(programme?.id)),subjectId=String(i.subjectCourseId||''),moduleId=String(i.moduleId||'');
-    const selected=(type,id)=>links.some(r=>String(r.subject_course_id||'')===subjectId&&String(r.module_id||'')===moduleId&&r.resource_type===type&&String(r.resource_id)===String(id));
-    const topicOptions=(d.modules||[]).filter(topic=>String(topic.course_id)===subjectId).sort((x,y)=>Number(x.sort_order)-Number(y.sort_order));
-    const libraryRows=d.libraries||[],libraryItems=d.libraryItems||[];
-    const libraryById=new Map(libraryRows.map(row=>[String(row.id),row]));
-    const libraryIdsByQuiz=new Map();
-    libraryItems.forEach(item=>{
-      const quizId=String(item.quiz_id||''),libraryId=String(item.library_id||'');
-      if(!quizId||!libraryId)return;
-      const ids=libraryIdsByQuiz.get(quizId)||[];
-      if(!ids.includes(libraryId))ids.push(libraryId);
-      libraryIdsByQuiz.set(quizId,ids);
-    });
-    const libraryQuizzes=(d.quizzes||[]).filter(q=>q.status==='published');
-    const libraryNamesForQuiz=q=>(libraryIdsByQuiz.get(String(q.id))||[]).map(id=>libraryById.get(id)?.name||'').filter(Boolean);
-    title=moduleId?'Manage topic learning resources':'Manage subject learning resources';saveLabel='Save learning resources';
-    body=`<div class="field"><label>Programme</label><strong>${esc(programme?.name||'')}</strong></div>
-      <div class="field"><label>Apply assignments to</label><select id="gbAcResourceSubject" onchange="state.academyModal.item.subjectCourseId=this.value;state.academyModal.item.moduleId='';render()"><option value="">All programme subjects</option>${academyProgrammeCourses(programme?.id).map(c=>`<option value="${escAttr(c.id)}" ${String(c.id)===subjectId?'selected':''}>${esc(c.title)}</option>`).join('')}</select></div>
-      <div class="field"><label>Topic</label><select id="gbAcResourceTopic" ${subjectId?'':'disabled'} onchange="state.academyModal.item.moduleId=this.value;render()"><option value="">General subject resources</option>${topicOptions.map(topic=>`<option value="${escAttr(topic.id)}" ${String(topic.id)===moduleId?'selected':''}>${esc(topic.title)}</option>`).join('')}</select><small class="sub">${subjectId?'Choose the topic that should display these resources.':'Choose a subject first, then choose one of its topics.'}</small></div>
-      <div class="field gb-academy-span">
-        <label>CBT assessments — select one or more</label>
-        <small class="sub">Choose published CBTs from the assessment hub. You may filter by CBT Library or select any published assessment.</small>
-        <select id="gbAcResourceLibraryFilter" aria-label="Filter by CBT Library" onchange="academyFilterProgrammeResourcePicker('assessment')"><option value="">All CBT Libraries</option>${libraryRows.map(l=>`<option value="${escAttr(l.id)}">${esc(l.name)}</option>`).join('')}</select>
-        <input id="gbAcAssessmentSearch" type="search" placeholder="Search mock tests or library names…" aria-label="Search CBT Library mock tests" oninput="academyFilterProgrammeResourcePicker('assessment')">
-        <div class="gb-academy-resource-picker-actions"><button type="button" class="btn btn-secondary" onclick="academySetVisibleProgrammeResources('assessment',true)">Select visible</button><button type="button" class="btn btn-secondary" onclick="academySetVisibleProgrammeResources('assessment',false)">Clear visible</button></div>
-        <div class="gb-academy-check-grid">${libraryQuizzes.map(q=>{
-          const ids=libraryIdsByQuiz.get(String(q.id))||[],names=libraryNamesForQuiz(q);
-          return `<label data-programme-resource-item="assessment" data-library-ids="${escAttr(ids.join(','))}"><input type="checkbox" data-programme-resource="assessment" data-resource-id="${escAttr(q.id)}" ${selected('assessment',q.id)?'checked':''}><span>${esc(q.title)}<small>${esc(names.join(' · '))}</small></span></label>`;
-        }).join('')||'<small>No published CBT assessments are currently available.</small>'}</div>
-      </div>
-             <div class="field gb-academy-span">
-         <label>Theory Questions — select one or more</label>
-         <small class="sub">Assign written-response Theory Questions to this programme subject or topic. Students open the original question; the questions and submissions are not copied.</small>
-         <input id="gbAcTheorySearch" type="search" placeholder="Search Theory Questions…" aria-label="Search Theory Questions" oninput="academyFilterProgrammeResourcePicker('theory_question')">
-         <div class="gb-academy-resource-picker-actions"><button type="button" class="btn btn-secondary" onclick="academySetVisibleProgrammeResources('theory_question',true)">Select visible</button><button type="button" class="btn btn-secondary" onclick="academySetVisibleProgrammeResources('theory_question',false)">Clear visible</button></div>
-         <div class="gb-academy-check-grid">${(d.theoryQuestions||[]).filter(q=>q.status!=='archived').map(q=>`<label data-programme-resource-item="theory_question"><input type="checkbox" data-programme-resource="theory_question" data-resource-id="${escAttr(q.id)}" ${selected('theory_question',q.id)?'checked':''}><span>${esc(q.title)}<small>${esc([q.subject,q.topic,q.status].filter(Boolean).join(' · '))}</small></span></label>`).join('')||'<small>No Theory Questions have been created yet.</small>'}</div>
-       </div>
-<div class="field gb-academy-span">
-        <label>Question Pool — select one or more</label>
-        <small class="sub">Choose the existing Question Pool resource(s) that students should open from this topic.</small>
-        <input id="gbAcPoolSearch" type="search" placeholder="Search Question Pools…" aria-label="Search Question Pools" oninput="academyFilterProgrammeResourcePicker('question_pool')">
-        <div class="gb-academy-resource-picker-actions"><button type="button" class="btn btn-secondary" onclick="academySetVisibleProgrammeResources('question_pool',true)">Select visible</button><button type="button" class="btn btn-secondary" onclick="academySetVisibleProgrammeResources('question_pool',false)">Clear visible</button></div>
-        <div class="gb-academy-check-grid">${(d.pools||[]).map(q=>`<label data-programme-resource-item="question_pool"><input type="checkbox" data-programme-resource="question_pool" data-resource-id="${escAttr(q.id)}" ${selected('question_pool',q.id)?'checked':''}><span>${esc(q.name)}</span></label>`).join('')||'<small>No Question Pools available.</small>'}</div>
-      </div>
-      <div class="field gb-academy-span"><label>Question Bank</label><label class="gb56-check-label"><input type="checkbox" data-programme-resource="question_bank" data-resource-id="all" ${selected('question_bank','all')?'checked':''}> Give this programme access to the Question Bank.</label></div>
-      <p class="gb-academy-modal-help">These are assignments to existing central resources — the tests and question pools are not copied into the topic. Students will see the selected resources on the topic page and can open them directly. Existing assignments for other subjects and topics remain unchanged.</p>`;
-  }else if(m.type==='programme-library-migrate'){
-    title='Import CBT Library assessments';saveLabel='Import published CBTs';
-    const libraries=d.libraries||[];
-    body='<div class="field"><label>Destination programme</label><strong>'+esc(programme?.name||'')+'</strong></div>'+
-      '<div class="field"><label>Source CBT Library</label><select id="gbAcLibrary" required><option value="">Choose a CBT Library</option>'+
-      libraries.map(l=>'<option value="'+escAttr(l.id)+'">'+esc(l.name)+' · '+(Number(l.item_count)||0)+' item(s)</option>').join('')+
-      '</select></div>'+
-      '<div class="field"><label>Assign imported assessments to</label><select id="gbAcLibrarySubject" onchange="state.academyModal.item.subjectCourseId=this.value;state.academyModal.item.moduleId=\'\';render()"><option value="">Whole programme · no subject restriction</option>'+
-      academyProgrammeCourses(programme?.id).map(c=>'<option value="'+escAttr(c.id)+'" '+(String(c.id)===String(i.subjectCourseId||'')?'selected':'')+'>'+esc(c.title)+'</option>').join('')+
-      '</select></div>'+
-      '<div class="field"><label>Topic (optional)</label><select id="gbAcLibraryTopic" '+(i.subjectCourseId?'':'disabled')+' onchange="state.academyModal.item.moduleId=this.value;render()"><option value="">General subject resources</option>'+
-      d.modules.filter(topic=>String(topic.course_id)===String(i.subjectCourseId||'')).map(topic=>'<option value="'+escAttr(topic.id)+'" '+(String(topic.id)===String(i.moduleId||'')?'selected':'')+'>'+esc(topic.title)+'</option>').join('')+
-      '</select><small class="sub">Choose a topic to place the imported CBTs on that topic page. Leave blank for general subject resources.</small></div>'+
-      '<p class="gb-academy-modal-help">Only published CBT assessments will be imported. Existing programme CBTs, Question Pools and Question Bank assignments will be retained. The original CBT Library and its items will not be deleted or modified.</p>';
+    const kind=String(i.resourceKind||'question-practice');
+    title=kind==='assessment'?'Add CBT assessments':kind==='assignment'?'Add assignments':'Add Question Pools and Theory Questions';
+    saveLabel='Add selected resources';
+    body=academyProgrammeResourcePickerHtml(i,d,programme);
   }else if(m.type==='programme-enrolment'){
     title='Enrol student in private programme';saveLabel='Create enrolment / payment';
     body=`<div class="field"><label>Programme</label><strong>${esc(programme?.name||'')}</strong><small>₦${(Number(programme?.price_kobo||0)/100).toLocaleString('en-NG')} · ${Number(programme?.subscription_days)||0} days</small></div>
@@ -1228,7 +1240,11 @@ function academyModalHtml(){
       <div class="field"><label>Score (maximum ${Number(assignment?.max_score)||100})</label><input id="gbAcScore" type="number" min="0" max="${Number(assignment?.max_score)||100}" step="0.01" value="${i.score??''}"></div>
       <div class="field"><label>Feedback for student</label><textarea id="gbAcFeedback" rows="5" maxlength="5000">${esc(i.feedback||'')}</textarea></div>`;
   }
-  return `<div class="modal-backdrop gb-academy-modal-backdrop" onclick="if(event.target===this){state.academyModal=null;render()}"><div class="modal modal-wide gb-academy-modal"><div class="modal-head"><div><h2>${title}</h2><div class="sub">Changes are saved securely to the Academy database.</div></div><button class="close" onclick="${close}" aria-label="Close">❌</button></div><div class="gb-academy-modal-body"><div class="gb-academy-form-grid">${body}</div></div><div class="modal-actions"><button class="btn btn-ghost" onclick="${close}">Cancel</button><button class="btn btn-primary" onclick="academySaveModal()">${saveLabel}</button></div></div></div>`;
+  const modalSub=m.type==='topic-resource-menu'?'Choose the kind of learning resource to add to this topic.':'Only selected items are attached to the topic.';
+  const footer=m.type==='topic-resource-menu'
+    ?'<div class="modal-actions"><button class="btn btn-ghost" onclick="'+close+'">Close</button></div>'
+    :'<div class="modal-actions"><button class="btn btn-ghost" onclick="'+close+'">Cancel</button><button class="btn btn-primary" onclick="academySaveModal()">'+saveLabel+'</button></div>';
+  return '<div class="modal-backdrop gb-academy-modal-backdrop" onclick="if(event.target===this){state.academyModal=null;render()}"><div class="modal modal-wide gb-academy-modal"><div class="modal-head"><div><h2>'+title+'</h2><div class="sub">'+modalSub+'</div></div><button class="close" onclick="'+close+'" aria-label="Close">×</button></div><div class="gb-academy-modal-body"><div class="gb-academy-form-grid">'+body+'</div></div>'+footer+'</div></div>';
 }
 async function academySaveModal(){
   const m=state.academyModal||{},i=m.item||{};
@@ -1250,10 +1266,12 @@ async function academySaveModal(){
     }
     if(m.type==='programme-resources'){
       const programme=academySelectedProgramme();if(!programme)throw new Error('Choose an Academy programme first.');
-      const subjectCourseId=$('#gbAcResourceSubject')?.value||'';
-      const moduleId=$('#gbAcResourceTopic')?.value||'';
-      const preserved=(academyAdminData().programmeResources||[]).filter(r=>String(r.programme_id)===String(programme.id)&&(String(r.subject_course_id||'')!==String(subjectCourseId)||String(r.module_id||'')!==String(moduleId))).map(r=>({subjectCourseId:r.subject_course_id||'',moduleId:r.module_id||'',resourceType:r.resource_type,resourceId:String(r.resource_id)}));
+      const subjectCourseId=String(i.subjectCourseId||'');
+      const moduleId=String(i.moduleId||'');
+      if(!subjectCourseId||!moduleId)throw new Error('Select a topic before adding a resource.');
+      const preserved=(academyAdminData().programmeResources||[]).filter(r=>String(r.programme_id)===String(programme.id)&&(String(r.subject_course_id||'')!==subjectCourseId||String(r.module_id||'')!==moduleId)).map(r=>({subjectCourseId:r.subject_course_id||'',moduleId:r.module_id||'',resourceType:r.resource_type,resourceId:String(r.resource_id)}));
       const selected=$('[data-programme-resource]:checked').map(el=>({subjectCourseId,moduleId,resourceType:el.dataset.programmeResource,resourceId:el.dataset.resourceId}));
+      if(!selected.length)throw new Error('Select at least one item to add to this topic.');
       action='admin-academy-programme-resources-save';body={programmeId:programme.id,resources:[...preserved,...selected]};
     }
     if(m.type==='programme-enrolment'){
@@ -1271,16 +1289,6 @@ async function academySaveModal(){
         notes:$('#gbAcPaymentNotes')?.value||('Academy programme: '+programme.name)
       };
     }
-    if(m.type==='programme-library-migrate'){
-      const programme=academySelectedProgramme();
-      if(!programme)throw new Error('Choose an Academy programme first.');
-      const libraryId=$('#gbAcLibrary')?.value||'';
-      if(!libraryId)throw new Error('Choose the CBT Library to import.');
-      const subjectCourseId=$('#gbAcLibrarySubject')?.value||'';
-      const moduleId=$('#gbAcLibraryTopic')?.value||'';
-      action='admin-academy-library-migrate';
-      body={programmeId:programme.id,libraryId,subjectCourseId,moduleId};
-    }
     if(m.type==='course'){
       action='admin-academy-course-save';
       const programmeId=$('#gbAcProgramme')?.value||'';if(!programmeId)throw new Error('Choose the programme that will contain this subject.');
@@ -1295,7 +1303,7 @@ async function academySaveModal(){
     if(m.type==='programme'&&result?.programme){state.academySelectedProgrammeId=result.programme.id;state.academySelectedCourseId='';state.academyAdminView='programme';}
     if(m.type==='course'&&result?.course){state.academySelectedProgrammeId=result.course.portal_programme_id;state.academySelectedCourseId=result.course.id;state.academyAdminView='subject';}
     state.academyModal=null;await loadAcademyAdminData(true);
-    toast(m.type==='grade'?'Assignment mark released.':m.type==='programme-enrolment'?'Programme enrolment/payment record created.':m.type==='programme-resources'?'Programme resources saved.':m.type==='programme-library-migrate'?(result?.message||'CBT Library assessments imported.'):'Academy changes saved.');
+    toast(m.type==='grade'?'Assignment mark released.':m.type==='programme-enrolment'?'Programme enrolment/payment record created.':m.type==='programme-resources'?'Topic resources saved.':'Academy changes saved.');
   }catch(error){toast(error.message||'The Academy change could not be saved.');}
   finally{state.academySaving=false;if(saveButton?.isConnected){saveButton.disabled=false;saveButton.textContent=saveButtonLabel;}}
 }

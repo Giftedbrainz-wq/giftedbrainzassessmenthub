@@ -6,54 +6,43 @@ const app = read('./app.js');
 const api = read('./edge-functions/api/index.js');
 const html = read('./index.html');
 const css = read('./academy-learning-resources-v81.css');
+const migration = read('./supabase/migrations/20261215090000_academy_topic_resource_selection_v82.sql');
 
-assert.match(app, /function academyTopicCard\(topic,index,lessons,assignedResources=\[\]\)/,
-  'The administrator topic card must combine lesson and assigned-resource rows.');
-for (const label of ['Live class link','Video lesson','Learning material','CBT assessment','Question Pool','Theory Question','Question Bank']) {
-  assert.ok(app.includes(label), 'Module learning resources should include: ' + label);
+assert.match(app, /function academyTopicCard\(topic,index,lessons,assignedResources=\[\]\)/);
+assert.match(app, /academyOpenTopicResourceMenu\(&quot;'/);
+assert.match(app, />\+ Add Resource<\/button>/);
+for (const label of ['Video lessons','Live class links','Documents and learning materials','CBT assessments','Assignments','Question Pools and Theory Questions']) {
+  assert.ok(app.includes(label), 'Add Resource menu must include: ' + label);
 }
-assert.match(app, /Add CBT \/ Question Bank \/ other resources/,
-  'The administrator must be able to add assessment resources from the topic itself.');
-assert.match(app, /Import CBTs to this topic/,
-  'CBT Library import must be available at the topic level.');
-assert.match(app, /Manage general subject resources/,
-  'Subject-wide resources must remain available without creating a separate programme-level assessment area.');
-assert.doesNotMatch(app, /Assign CBTs \/ Question Pools \/ Question Bank/,
-  'There must not be a standalone programme-level assignment control for CBT and Question Bank.');
-assert.match(app, /selectedTopic\?\.course_id\|\|course\?\.id/,
-  'Topic resource manager must inherit the selected topic subject.');
-assert.match(app, /selectedTopic\?\.id\|\|''/,
-  'Topic resource manager must inherit the selected module ID.');
-assert.match(app, /const libraryQuizzes=\(d\.quizzes\|\|\[\]\)\.filter\(q=>q\.status==='published'\)/,
-  'The module picker must include published CBTs, not only CBTs already in a library.');
-
-assert.match(app, /function studentModuleLearningResources\(course,module\)/,
-  'Student resources must be grouped by the active topic.');
-assert.match(app, /studentModuleLearningResources\(course,activeModule\)/,
-  'The student course view must display resources for the active module.');
-assert.match(app, /studentProgrammeResourcesPanel\(course,assigned,module\.id\)/,
-  'Topic-level CBT and Question Bank resources must be rendered in the module resource area.');
-assert.match(app, /studentOpenProgrammeQuestionBank\(&quot;'\+escAttr\(course\.id\)\+'&quot;,&quot;'\+escAttr\(moduleId\|\|''\)/,
-  'Question Bank launch must preserve the selected topic ID.');
-assert.match(app, /studentAnswerProgrammeQuestionBank\(&quot;'\+escAttr\(course\.id\)\+'&quot;,&quot;'\+escAttr\(q\.id\)\+'&quot;,'\+optionIndex\+','\+JSON\.stringify\(String\(moduleId\|\|''\)\)/,
-  'Question Bank answers must be checked against the same selected topic.');
-assert.match(app, /state\.studentActiveModuleId/,
-  'Students must be able to navigate to a topic containing resources but no lesson record.');
-assert.match(app, /CBT knowledge check/,
-  'A CBT linked to an individual lesson must also appear within Learning Resources.');
-
-assert.ok(api.includes("const modulesWithProgrammeResources=modules.map(module=>({...module,programmeResources:subjectResources.filter(resource=>String(resource.module_id||'')===String(module.id))}));"),
-  'The student Academy API must attach assigned resource records to each topic.');
-assert.match(api, /modules:modulesWithProgrammeResources/,
-  'Student Academy responses must return topic-linked resources.');
-assert.match(api, /module_id,resource_type,resource_id/,
-  'Topic assignment must continue to use the existing module-scoped resource links.');
-
-assert.match(html, /academy-learning-resources-v81\.css/,
-  'The new module resource styles must be loaded.');
-assert.match(html, /academy-learning-resources=1/,
-  'The updated application bundle must have a fresh cache key.');
-for (const selector of ['.gb-academy-topic-resource-actions','.gb-module-learning-resources','.gb-learning-module-select','.gb-learning-linked-quiz']) {
-  assert.ok(css.includes(selector), 'Responsive module resource styling missing: ' + selector);
+assert.match(app, /academyChooseTopicResource\(kind\)/);
+assert.match(app, /academyOpenModal\('lesson','',moduleId,kind\)/);
+assert.match(app, /resourceKind:resourceKind\|\|'question-practice'/);
+for (const type of ['assessment','assignment','question_pool','theory_question']) {
+  assert.ok(app.includes('data-programme-resource="'+type+'"'), 'Specific selector missing: '+type);
 }
-console.log('Academy module Learning Resources integration checks passed.');
+assert.match(app, /idsByQuiz\.has\(String\(row\.id\)\)/);
+assert.match(app, /Select assignments from Theory Questions/);
+assert.match(app, /Only the items you select will be added to this topic/);
+assert.doesNotMatch(app, /data-programme-resource="question_bank"/);
+assert.doesNotMatch(app, /Manage general subject resources|Add CBT \/ Question Bank \/ other resources|Import CBTs to this topic|programme-library-migrate/);
+assert.match(app, /const assignments=resources\.filter\(r=>r\.resource_type==='assignment'&&r\.assignment\)/);
+assert.match(app, /Assignment from Theory Questions/);
+assert.match(app, /Open assignment/);
+const studentPanel=app.slice(app.indexOf('function studentProgrammeResourcesPanel'),app.indexOf('function studentModuleLearningResources'));
+assert.doesNotMatch(studentPanel,/hasBank|Open Question Bank|studentOpenProgrammeQuestionBank/);
+assert.match(api,/resource_type==='assignment'/);
+assert.match(api,/assignment:r\.resource_type==='assignment'\?theoryQuestionMap/);
+assert.match(api,/r\.resource_type!=='assignment'\|\|r\.assignment/);
+assert.doesNotMatch(api,/admin-academy-library-migrate/);
+assert.match(migration,/'assessment','question_pool','theory_question','assignment'/);
+assert.match(migration,/resource_type = 'question_bank'/);
+assert.match(migration,/v_type='assignment'/);
+assert.match(migration,/public\.daily_challenges/);
+assert.doesNotMatch(migration,/v_type='question_bank'/);
+assert.match(api,/modules:modulesWithProgrammeResources/);
+assert.match(html,/academy-learning-resources-v81\.css\?v=65\.9\.16/);
+assert.match(html,/app\.js\?v=65\.9\.15&google-only=1&academy-topic-add-resource=1/);
+for (const selector of ['.gb-academy-resource-choice-list','.gb-academy-resource-choice','.gb-academy-add-resource-button','.gb-academy-resource-picker-context']) {
+  assert.ok(css.includes(selector), 'Missing style: '+selector);
+}
+console.log('Academy single Add Resource workflow and selective CBT/assignment linking checks passed.');

@@ -82,3 +82,41 @@
   .gb-module-learning-card>.gb-btn{margin-left:48px}
   .gb-learning-resource-links,.gb-learning-linked-quiz{margin-left:48px}
 }
+
+/* Single-entry topic resource workflow. */
+.gb-academy-topic-resource-actions{display:flex;justify-content:flex-start}
+.gb-academy-topic-resource-actions .gb-academy-add-resource-button{
+  min-width:142px;padding:10px 18px;border:1px solid #d6b46b;border-radius:9px;
+  background:#fff8e8;color:#76571b;font-size:11px;font-weight:900;
+}
+.gb-academy-topic-resource-actions .gb-academy-add-resource-button:hover{
+  background:#fdf0cf;border-color:#bd943e;
+}
+.gb-academy-resource-menu-context,.gb-academy-resource-picker-context{
+  display:flex;flex-direction:column;gap:4px;margin:0 0 14px;padding:11px 13px;
+  border:1px solid #e2e9f0;border-radius:10px;background:#f7f9fc;color:#53677c;
+  font-size:11px;line-height:1.5;
+}
+.gb-academy-resource-picker-context span{font-size:8px;font-weight:950;letter-spacing:.1em;color:#9a7b3d}
+.gb-academy-resource-picker-context strong{font-size:13px;color:#1b3b5f}
+.gb-academy-resource-choice-list{display:grid;grid-template-columns:1fr;gap:8px}
+.gb-academy-resource-choice{
+  width:100%;display:flex;align-items:center;gap:12px;padding:13px 14px;
+  border:1px solid #e1e8ef;border-radius:10px;background:#fff;color:#263f5d;
+  text-align:left;cursor:pointer;transition:border-color .15s,background .15s;
+}
+.gb-academy-resource-choice:hover{border-color:#d4b164;background:#fffaf0}
+.gb-academy-resource-choice-icon{
+  width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;
+  border-radius:9px;background:#edf3f8;color:#286184;
+}
+.gb-academy-resource-choice-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.gb-academy-resource-choice-copy strong{font-size:12px;font-weight:900}
+.gb-academy-resource-choice-copy small{font-size:9px;line-height:1.45;color:#7d8b9b}
+.gb-academy-resource-choice-arrow{font-size:22px;font-weight:500;color:#9aa8b5}
+.gb-academy-modal .gb-academy-check-grid label[hidden]{display:none!important}
+.gb-academy-assignment-resource{border-left:3px solid #d5aa45}
+@media(max-width:700px){
+  .gb-academy-topic-resource-actions .gb-academy-add-resource-button{width:100%}
+  .gb-academy-resource-choice{padding:12px 11px}
+}

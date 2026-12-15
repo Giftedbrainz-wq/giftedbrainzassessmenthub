@@ -40,10 +40,12 @@ assert.ok(api.includes('studentProgrammeAccessGranted(context,student.id,program
 for (const group of ['PROGRAMME SETTINGS','PROGRAMME CONTENT','STUDENT ACCESS','Preview as student']) {
   assert.ok(app.includes(group), 'Administrator Academy toolbar must include ' + group + '.');
 }
-assert.ok(app.includes('Add CBT / Question Bank / other resources'),
-  'CBT and Question Bank assignments must be added from within the relevant topic.');
-assert.ok(app.includes('Manage general subject resources'),
-  'General subject resources must remain available without a separate programme-level assessment toolbar.');
+assert.ok(app.includes('academyOpenTopicResourceMenu'),
+  'Each topic must have one Add Resource entry point.');
+assert.ok(app.includes('+ Add Resource'),
+  'The topic action must be labelled Add Resource.');
+assert.doesNotMatch(app, /Add CBT \/ Question Bank|Manage general subject resources|Import CBTs to this topic/,
+  'Separate topic add/import/manage resource actions must not remain.');
 for (const selector of ['.gb-academy-programme-action-groups','.gb-academy-learning-page','.gb-academy-learning-list','.gb-academy-resource-row']) {
   assert.ok(styles.includes(selector), 'Academy stylesheet must define ' + selector + '.');
 }
@@ -71,18 +73,18 @@ assert.ok(api.includes('select=programme_id,subject_course_id,module_id,resource
 assert.ok(api.includes('libraries:academyLibraries, libraryItems, theoryQuestions, programmeSubscriptions'));
 assert.ok(app.includes('gbAcResourceLibraryFilter'));
 assert.ok(app.includes('gbAcAssessmentSearch'));
+assert.ok(app.includes('gbAcAssignmentSearch'));
 assert.ok(app.includes('gbAcPoolSearch'));
-assert.ok(app.includes("academyFilterProgrammeResourcePicker('assessment')"));
-assert.ok(app.includes("academySetVisibleProgrammeResources('assessment',true)"));
 assert.ok(app.includes('data-programme-resource-item="assessment"'));
-assert.ok(app.includes('CBT assessments — select one or more'));
-assert.ok(app.includes('These are assignments to existing central resources'));
+assert.ok(app.includes('Select assignments from Theory Questions'));
+assert.ok(app.includes('data-programme-resource="assignment"'));
+assert.ok(app.includes('Only the items you select will be added to this topic'));
+assert.ok(app.includes('idsByQuiz.has(String(row.id))'));
+assert.ok(!app.includes('data-programme-resource="question_bank"'));
 assert.ok(api.includes('moduleId=cleanText(body.moduleId)'));
 assert.ok(topicMigration.includes('A selected topic must belong to the selected subject and programme.'));
 assert.ok(api.includes("moduleId?String(r.module_id||'')===moduleId:!r.module_id"));
 assert.ok(api.includes('The selected topic is not available in this subject.'));
-assert.ok(app.includes('gbAcResourceTopic'));
-assert.ok(app.includes('gbAcLibraryTopic'));
 assert.ok(app.includes('{subjectCourseId,moduleId,resourceType:'));
 assert.ok(workspace.includes("String(row.module_id||'')===String(topic.id)"));
 

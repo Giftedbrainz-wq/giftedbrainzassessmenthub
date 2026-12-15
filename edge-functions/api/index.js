@@ -2869,11 +2869,13 @@ async function handler(context) {
       const resourceRows = programmeResourceRows||[];
       const poolResourceIds=[...new Set(resourceRows.filter(r=>r.resource_type==='question_pool').map(r=>String(r.resource_id)).filter(isUuid))];
       const assessmentResourceIds=[...new Set(resourceRows.filter(r=>r.resource_type==='assessment').map(r=>String(r.resource_id)).filter(isUuid))];
+      const assignmentIds=[...new Set(resourceRows.filter(r=>r.resource_type==='assignment').map(r=>String(r.resource_id)).filter(isUuid))];
       const theoryQuestionIds=[...new Set(resourceRows.filter(r=>r.resource_type==='theory_question').map(r=>String(r.resource_id)).filter(isUuid))];
+      const challengeIds=[...new Set([...assignmentIds,...theoryQuestionIds])];
       const [poolRows,resourceQuizRows,theoryQuestionRows]=await Promise.all([
         poolResourceIds.length?sb(context,'question_pools',{query:`select=id,slug,name,description,access_mode&id=in.(${poolResourceIds.map(enc).join(',')})`}):Promise.resolve([]),
         assessmentResourceIds.length?sb(context,'quizzes',{query:`select=id,slug,title,description,duration,status&id=in.(${assessmentResourceIds.map(enc).join(',')})&status=eq.published`}):Promise.resolve([]),
-        theoryQuestionIds.length?sb(context,'daily_challenges',{query:`select=id,slug,title,subject,topic,difficulty,image_url,max_marks,release_at,close_at,status&id=in.(${theoryQuestionIds.map(enc).join(',')})&status=eq.published`}):Promise.resolve([])
+        challengeIds.length?sb(context,'daily_challenges',{query:`select=id,slug,title,subject,topic,difficulty,image_url,max_marks,release_at,close_at,status&id=in.(${challengeIds.map(enc).join(',')})&status=eq.published`}):Promise.resolve([])
       ]);
       const poolMap=new Map((poolRows||[]).map(pool=>[String(pool.id),pool]));
       const resourceQuizMap=new Map((resourceQuizRows||[]).map(quiz=>[String(quiz.id),quiz]));
@@ -2901,8 +2903,9 @@ async function handler(context) {
           moduleTitle:r.module_id?moduleRows.find(module=>String(module.id)===String(r.module_id))?.title||'':'',
           questionPool:r.resource_type==='question_pool'?poolMap.get(String(r.resource_id))||null:null,
           assessment:r.resource_type==='assessment'?resourceQuizMap.get(String(r.resource_id))||null:null,
+          assignment:r.resource_type==='assignment'?theoryQuestionMap.get(String(r.resource_id))||null:null,
           theoryQuestion:r.resource_type==='theory_question'?theoryQuestionMap.get(String(r.resource_id))||null:null
-        })).filter(r=>(r.resource_type!=='assessment'||r.assessment)&&(r.resource_type!=='question_pool'||r.questionPool)&&(r.resource_type!=='theory_question'||r.theoryQuestion));
+        })).filter(r=>(r.resource_type!=='assessment'||r.assessment)&&(r.resource_type!=='question_pool'||r.questionPool)&&(r.resource_type!=='assignment'||r.assignment)&&(r.resource_type!=='theory_question'||r.theoryQuestion));
         const modulesWithProgrammeResources=modules.map(module=>({...module,programmeResources:subjectResources.filter(resource=>String(resource.module_id||'')===String(module.id))}));
         const totalLessons=modules.reduce((n,m)=>n+m.lessons.length,0);
         const completedLessons=modules.reduce((n,m)=>n+m.lessons.filter(l=>l.progress?.status==='completed').length,0);
@@ -3530,100 +3533,6 @@ async function handler(context) {
         const academyLibraries=(libraries||[]).map(library=>({...library,item_count:libraryItemCounts.get(String(library.id))||0}));
         return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, libraries:academyLibraries, libraryItems, theoryQuestions, programmeSubscriptions });
       }
-      if (action === 'admin-academy-library-migrate' && request.method === 'POST') {
-        const programmeId=cleanText(body.programmeId).slice(0,100);
-        const libraryId=cleanText(body.libraryId);
-        const subjectCourseId=cleanText(body.subjectCourseId);
-        const moduleId=cleanText(body.moduleId);
-        if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,99}$/.test(programmeId))return bad('Choose a valid Academy programme.');
-        if(!isUuid(libraryId))return bad('Choose a valid CBT Library.');
-        if(subjectCourseId&&!isUuid(subjectCourseId))return bad('Choose a valid programme subject.');
-        if(moduleId&&!isUuid(moduleId))return bad('Choose a valid subject topic.');
-        if(moduleId&&!subjectCourseId)return bad('Choose a subject before assigning imported CBTs to a topic.');
-
-        const [programmeRows,libraryRows,existingResources]=await Promise.all([
-          sb(context,'gb_academy_programmes',{query:'select=id,name,status,access_mode&id=eq.'+enc(programmeId)+'&limit=1'}),
-          sb(context,'cbt_libraries',{query:'select=id,name,access_mode&id=eq.'+enc(libraryId)+'&limit=1'}),
-          sbAll(context,'gb_academy_programme_resources','select=subject_course_id,module_id,resource_type,resource_id&programme_id=eq.'+enc(programmeId)+'&order=created_at.asc',800,40000)
-        ]);
-        const programme=programmeRows&&programmeRows[0],library=libraryRows&&libraryRows[0];
-        if(!programme||programme.status==='archived')return bad('Choose an existing, non-archived Academy programme.',404);
-        if(!library)return bad('The selected CBT Library could not be found.',404);
-        if(library.access_mode==='private'&&programme.access_mode!=='private'){
-          return bad('This private CBT Library can only be imported into a private Academy programme. Set the programme access type to Private before importing.',409);
-        }
-        if(subjectCourseId){
-          const subjectRows=await sb(context,'gb_academy_courses',{query:'select=id,portal_programme_id,title&id=eq.'+enc(subjectCourseId)+'&limit=1'});
-          if(!subjectRows||!subjectRows[0]||String(subjectRows[0].portal_programme_id)!==String(programmeId)){
-            return bad('The selected subject does not belong to this programme.',400);
-          }
-        }
-        if(moduleId){
-          const topicRows=await sb(context,'gb_academy_modules',{query:'select=id,course_id&id=eq.'+enc(moduleId)+'&limit=1'});
-          if(!topicRows?.[0]||String(topicRows[0].course_id)!==String(subjectCourseId)){
-            return bad('The selected topic does not belong to the chosen subject.',400);
-          }
-        }
-
-        const libraryItems=await sbAll(context,'cbt_library_items','select=quiz_id,position&library_id=eq.'+enc(libraryId)+'&order=position.asc,created_at.asc',500,50000);
-        const rawQuizIds=(libraryItems||[]).map(item=>String(item.quiz_id||'').trim());
-        const uniqueQuizIds=[...new Set(rawQuizIds.filter(isUuid))];
-        if(!uniqueQuizIds.length){
-          return json({ok:true,libraryName:library.name,totalLibraryItems:(libraryItems||[]).length,uniqueQuizCount:0,
-            publishedQuizCount:0,importedCount:0,alreadyAssignedCount:0,unpublishedOrMissingCount:0,
-            duplicateLibraryItemCount:0,invalidItemCount:rawQuizIds.length,
-            message:'This library does not contain any valid CBT assessment links to import.'});
-        }
-
-        const publishedIds=new Set();
-        let publishedQuizCount=0,privateCbtSkippedCount=0;
-        for(let offset=0;offset<uniqueQuizIds.length;offset+=100){
-          const chunk=uniqueQuizIds.slice(offset,offset+100);
-          const publishedRows=await sb(context,'quizzes',{query:'select=id,access_mode&status=eq.published&id=in.('+chunk.map(enc).join(',')+')&limit=100'});
-          for(const row of publishedRows||[]){
-            publishedQuizCount++;
-            if(row.access_mode==='private'&&programme.access_mode!=='private'){
-              privateCbtSkippedCount++;
-              continue;
-            }
-            publishedIds.add(String(row.id));
-          }
-        }
-
-        const subjectKey=subjectCourseId||'';
-        const moduleKey=moduleId||'';
-        const keyFor=(subject,module,type,id)=>String(subject||'')+'|'+String(module||'')+'|'+String(type||'')+'|'+String(id||'');
-        // PostgREST rows use snake_case; the resource-save RPC expects camelCase JSON keys.
-        const resources=(existingResources||[]).map(row=>({
-          subjectCourseId:String(row.subject_course_id||''),
-          moduleId:String(row.module_id||''),
-          resourceType:String(row.resource_type||''),
-          resourceId:String(row.resource_id||'')
-        }));
-        const existingKeys=new Set(resources.filter(row=>row.resourceType==='assessment')
-          .map(row=>keyFor(row.subjectCourseId,row.moduleId,row.resourceType,row.resourceId)));
-        let importedCount=0,alreadyAssignedCount=0;
-        for(const quizId of publishedIds){
-          const key=keyFor(subjectKey,moduleKey,'assessment',quizId);
-          if(existingKeys.has(key)){alreadyAssignedCount++;continue;}
-          resources.push({subjectCourseId:subjectKey,moduleId:moduleKey,resourceType:'assessment',resourceId:quizId});
-          existingKeys.add(key);
-          importedCount++;
-        }
-        if(resources.length>800)return bad('This programme already has too many assigned resources for a safe import. Import a smaller library or review obsolete assignments.',413);
-        const saved=await sbRpc(context,'gb_admin_save_academy_programme_resources',{p_programme_id:programmeId,p_resources:resources});
-        const validItemCount=rawQuizIds.filter(isUuid).length;
-        return json({
-          ok:true,programmeId:programmeId,programmeName:programme.name,libraryId:libraryId,libraryName:library.name,
-          totalLibraryItems:(libraryItems||[]).length,uniqueQuizCount:uniqueQuizIds.length,publishedQuizCount:publishedQuizCount,
-          importedCount:importedCount,alreadyAssignedCount:alreadyAssignedCount,privateCbtSkippedCount:privateCbtSkippedCount,
-          unpublishedOrMissingCount:uniqueQuizIds.length-publishedQuizCount,
-          duplicateLibraryItemCount:validItemCount-uniqueQuizIds.length,invalidItemCount:rawQuizIds.length-validItemCount,
-          resourceCount:Number(saved&&saved.resource_count)||resources.length,
-          message:'Imported '+importedCount+' CBT assessment(s) from "'+library.name+'"; '+alreadyAssignedCount+' were already assigned, '+privateCbtSkippedCount+' private CBT(s) were skipped for public-programme safety, and '+(uniqueQuizIds.length-publishedQuizCount)+' unpublished or missing CBT(s) were skipped. Existing programme assignments and the source library were preserved.'
-        });
-      }
-
       if (action === 'admin-academy-programme-delete' && request.method === 'POST') {
         const id = cleanText(body.id || body.programmeId).slice(0,100);
         if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,99}$/.test(id)) return bad('Choose a valid Academy programme.');

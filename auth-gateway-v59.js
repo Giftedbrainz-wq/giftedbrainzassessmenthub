@@ -3,12 +3,15 @@ var gb59GoogleScriptWaitAttempts=0;
 var gb59GoogleScriptRetryTimer=null;
 function gb59LoginMarkup(){
   var params=new URLSearchParams(location.search);
-  var cbtRoute=params.has('quiz')||params.has('launch');
+  var challengeRoute=params.has('challenge');
+  var cbtRoute=params.has('quiz')||params.has('launch')||challengeRoute;
   var errorHtml=state.studentPortalError?'<div class="gb60-login-error" role="alert">'+esc(state.studentPortalError)+'</div>':'';
   var noticeHtml=state.studentPortalNotice?'<div class="gb63-login-notice" role="status">'+esc(state.studentPortalNotice)+'</div>':'';
-  var intro=cbtRoute
-    ?'Sign in with your Google account to access this CBT. After signing in, you will be taken straight to the assessment.'
-    :'Continue with your Google account to access the Student Portal. New students are registered automatically.';
+  var intro=challengeRoute
+    ?'Sign in with your Google account to enter this Theory Question. After signing in, you will return to the same question.'
+    :cbtRoute
+      ?'Sign in with your Google account to access this CBT. After signing in, you will be taken straight to the assessment.'
+      :'Continue with your Google account to access the Student Portal. New students are registered automatically.';
   var form='<div class="gb63-auth-pane">'+
     '<p class="gb63-auth-intro">'+intro+'</p>'+
     '<div id="gbGoogleButton" class="gb59-google-button gb60-google-button"></div>'+
@@ -20,8 +23,8 @@ function gb59LoginMarkup(){
     '</header>'+
     '<section class="gb60-login-main"><div class="gb60-login-card gb63-login-card">'+
       '<div class="gb60-login-emblem"><img src="assets/icon.png" alt="Gifted Brainz"></div>'+
-      '<span class="gb60-login-kicker">'+(cbtRoute?'CBT ACCESS':'STUDENT PORTAL')+'</span>'+
-      '<h1>'+(cbtRoute?'Sign in to continue':'Student Login')+'</h1>'+
+      '<span class="gb60-login-kicker">'+(challengeRoute?'THEORY QUESTION ACCESS':(cbtRoute?'CBT ACCESS':'STUDENT PORTAL'))+'</span>'+
+      '<h1>'+(challengeRoute?'Sign in to enter the question':(cbtRoute?'Sign in to continue':'Student Login'))+'</h1>'+
       errorHtml+noticeHtml+form+
       '<a class="gb60-back-home" href="'+location.pathname+'"> Back to homepage</a>'+
     '</div></section>'+

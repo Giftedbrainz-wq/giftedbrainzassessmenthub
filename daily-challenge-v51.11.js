@@ -167,14 +167,20 @@ function dailyGuardRemember(){
  const q=dailyUi.challenge;if(!q)return;
  dailyStore(dailyGuardKey(q),JSON.stringify({started:dailyUi.guardActive,violations:dailyUi.guardViolations,locked:dailyUi.guardLocked}));
 }
-function dailyConfirmIdentityThenBegin(){
- if(typeof candidateSavedEmail==='function'&&candidateSavedEmail()){dailyBeginChallenge();return;}
- const input=document.getElementById('dailySignInEmail');
- const email=(input?.value||'').trim();
- if(typeof isLikelyEmail==='function'&&!isLikelyEmail(email))return toast('Enter a valid email address.');
- if(typeof storage!=='undefined'&&typeof CANDIDATE_EMAIL_KEY!=='undefined')storage.set(CANDIDATE_EMAIL_KEY,email);
- dailyUi.studentName=typeof emailDisplayName==='function'?emailDisplayName(email):email;
- dailyBeginChallenge();
+async function dailyConfirmIdentityThenBegin(){
+ if(!studentAuth?.token){
+  showStudentGoogleSignInForProtectedResource('Sign in with your Google account to continue to this Theory Question. You will return to the same question automatically.');
+  return;
+ }
+ try{
+  const profile=await candidateLoadGoogleStudent();
+  if(!profile?.authenticated)throw new Error('Your Google account could not be verified. Please sign in again.');
+  dailyUi.studentName=profile.fullName||emailDisplayName(profile.email);
+  dailyBeginChallenge();
+ }catch(error){
+  toast(error.message||'Google sign-in is required before you begin.');
+  showStudentGoogleSignInForProtectedResource('Sign in with your Google account to continue to this Theory Question.');
+ }
 }
 function dailyBeginChallenge(){
  const q=dailyUi.challenge;if(!q||dailyLocal(`gb:challenge-result:${q.id}`))return;

@@ -8,8 +8,8 @@ ALTER TABLE public.daily_challenge_submissions
 CREATE INDEX IF NOT EXISTS daily_challenge_submissions_student_idx
   ON public.daily_challenge_submissions(student_id) WHERE student_id IS NOT NULL;
 
--- Extend the established RPC while retaining its existing validation, full-list
--- replacement semantics, and security/permission attributes.
+-- Extend the established RPC while retaining its current validation and
+-- replacement semantics for the complete programme resource list.
 CREATE OR REPLACE FUNCTION public.gb_admin_save_academy_programme_resources(
   p_programme_id text,
   p_resources jsonb
@@ -93,32 +93,7 @@ BEGIN
     ) THEN
       RAISE EXCEPTION 'A selected Question Pool could not be found.' USING ERRCODE='22023';
     ELSIF v_type='theory_question' AND (
-      v_resource_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
-      RAISE EXCEPTION 'The Question Bank resource must use the all-bank identifier.' USING ERRCODE='22023';
-    END IF;
-  END LOOP;
-
-  DELETE FROM public.gb_academy_programme_resources
-  WHERE programme_id=p_programme_id;
-
-  FOR v_item IN SELECT value FROM jsonb_array_elements(coalesce(p_resources,'[]'::jsonb))
-  LOOP
-    v_type := v_item->>'resourceType';
-    v_resource_id := v_item->>'resourceId';
-    v_subject_id := nullif(v_item->>'subjectCourseId','')::uuid;
-    v_module_id := nullif(v_item->>'moduleId','')::uuid;
-
-    INSERT INTO public.gb_academy_programme_resources
-      (programme_id,subject_course_id,module_id,resource_type,resource_id)
-    VALUES
-      (p_programme_id,v_subject_id,v_module_id,v_type,v_resource_id);
-
-    v_count := v_count + 1;
-  END LOOP;
-
-  RETURN jsonb_build_object('ok',true,'resource_count',v_count);
-END;
-$function$;
+      v_resource_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
       OR NOT EXISTS (
         SELECT 1 FROM public.daily_challenges q
         WHERE q.id=v_resource_id::uuid AND q.status IN ('draft','published')

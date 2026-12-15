@@ -34,5 +34,5 @@ assert.match(html, /auth-gateway-v59\.js\?v=65\.9\.12/);
 assert.match(html, /app\.js\?v=65\.9\.12/);
 assert.match(html, /student-workspace-v59\.js\?v=65\.9\.11/);
 assert.match(html, /mobile-polish-v77\.css\?v=65\.9\.11/);
-assert.equal(pkg.version, '65.9.12');
+assert.equal(pkg.version, '65.9.13');
 console.log('PASS: SVG system icons, Unicode arrows, preserved Academy subject emoji, mobile programme header and Google-profile CBT identity.');

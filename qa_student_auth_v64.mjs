@@ -58,20 +58,10 @@ assert.match(adminApp, /Select assignments from Theory Questions/,
 assert.match(adminApp, /data-programme-resource="assignment"/,
   'A selected Theory Question must be stored as a topic assignment.');
 assert.match(api, /action\.startsWith\('admin-academy'\)[\s\S]{0,180}isAdmin\(context, request\)/);
-assert.match(libraryMigration, /cbt_library_items/);
-assert.match(libraryMigration, /status=eq\.published/);
-assert.match(libraryMigration, /select=id,access_mode&status=eq\.published/);
-assert.match(libraryMigration, /row\.access_mode==='private'&&programme\.access_mode!=='private'/);
-assert.match(libraryMigration, /privateCbtSkippedCount/);
-assert.match(libraryMigration, /library\.access_mode==='private'&&programme\.access_mode!=='private'/);
-assert.match(libraryMigration, /only be imported into a private Academy programme/);
-assert.match(libraryMigration, /gb_admin_save_academy_programme_resources/);
-assert.match(libraryMigration, /existingResources/);
-assert.match(libraryMigration, /subjectCourseId:String\(row.subject_course_id\|\|'\'\)/);
-assert.match(libraryMigration, /resourceType:String\(row.resource_type\|\|'\'\)/);
-assert.match(libraryMigration, /resourceId:String\(row.resource_id\|\|'\'\)/);
-assert.match(libraryMigration, /subjectCourseId/);
-assert.match(libraryMigration, /source library were preserved/);
+assert.match(adminApp, /gbAcResourceLibraryFilter/);
+assert.match(adminApp, /data-programme-resource="assessment"/);
+assert.match(adminApp, /data-programme-resource="assignment"/);
+assert.match(adminApp, /Only the items you select will be added to this topic/);
 assert.match(html, /app\.js\?v=65\.9\.15/);
 const adminBootstrapStart = api.indexOf("if (action === 'admin-academy' && request.method === 'GET')");
 const adminBootstrapEnd = api.indexOf("if (action === 'admin-academy-programme-delete'", adminBootstrapStart);

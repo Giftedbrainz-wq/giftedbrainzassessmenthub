@@ -37,9 +37,13 @@ assert.ok(app.includes('window.studentAccountOpenSubject(courseId);return;'), 'P
 assert.ok(api.includes("p.access_mode === 'public' || privateProgrammeAccessSet.has(String(p.id))"), 'Private programmes must require a student-specific link or password grant, not a paid subscription.');
 assert.ok(api.includes('studentProgrammeAccessGranted(context,student.id,programme)'), 'Private Question Bank access must distinguish private grants from paid entitlements.');
 
-for (const group of ['PROGRAMME SETTINGS','LEARNING CONTENT','STUDENT ACCESS','Preview as student']) {
+for (const group of ['PROGRAMME SETTINGS','PROGRAMME CONTENT','STUDENT ACCESS','Preview as student']) {
   assert.ok(app.includes(group), 'Administrator Academy toolbar must include ' + group + '.');
 }
+assert.ok(app.includes('Add CBT / Question Bank / other resources'),
+  'CBT and Question Bank assignments must be added from within the relevant topic.');
+assert.ok(app.includes('Manage general subject resources'),
+  'General subject resources must remain available without a separate programme-level assessment toolbar.');
 for (const selector of ['.gb-academy-programme-action-groups','.gb-academy-learning-page','.gb-academy-learning-list','.gb-academy-resource-row']) {
   assert.ok(styles.includes(selector), 'Academy stylesheet must define ' + selector + '.');
 }

@@ -42,7 +42,7 @@ assert.match(app, /state\.studentActiveModuleId/,
 assert.match(app, /CBT knowledge check/,
   'A CBT linked to an individual lesson must also appear within Learning Resources.');
 
-assert.match(api, /const modulesWithProgrammeResources=modules\.map\(module=>\(\.\.\.module,programmeResources:subjectResources\.filter\(resource=>String\(resource\.module_id\|\|'\'')===String\(module\.id\)\)\}\)\)/,
+assert.ok(api.includes("const modulesWithProgrammeResources=modules.map(module=>({...module,programmeResources:subjectResources.filter(resource=>String(resource.module_id||'')===String(module.id))}));"),
   'The student Academy API must attach assigned resource records to each topic.');
 assert.match(api, /modules:modulesWithProgrammeResources/,
   'Student Academy responses must return topic-linked resources.');

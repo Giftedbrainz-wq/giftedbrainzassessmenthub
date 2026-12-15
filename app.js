@@ -777,35 +777,52 @@ function studentAccountOpenTheoryQuestion(slug){
   const value=String(slug||'').trim();if(!value)return;
   location.href=location.pathname+'?challenge='+encodeURIComponent(value);
 }
-function studentProgrammeResourcesPanel(course){
-  const resources=course.programmeResources||[];
+function studentProgrammeResourcesPanel(course,resources=course.programmeResources||[],moduleId=''){
   const assessments=resources.filter(r=>r.resource_type==='assessment'&&r.assessment);
   const pools=resources.filter(r=>r.resource_type==='question_pool'&&r.questionPool);
   const theoryQuestions=resources.filter(r=>r.resource_type==='theory_question'&&r.theoryQuestion);
   const hasBank=resources.some(r=>r.resource_type==='question_bank');
   if(!assessments.length&&!pools.length&&!theoryQuestions.length&&!hasBank)return '';
-  let html='<section class="gb-learning-assignments gb-learning-programme-resources"><div class="gb-student-section-head"><div><span class="gb-portal-kicker">PROGRAMME RESOURCES</span><h2>Learning and assessment resources</h2><p>Resources assigned to this subject and its programme.</p></div></div>';
-  html+=assessments.map(r=>'<article class="gb-learning-link-card"><span>📋</span><div><strong>'+esc(r.assessment.title)+'</strong><small>Assigned CBT assessment'+(r.moduleTitle?' · '+esc(r.moduleTitle):'')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenAssessment(&quot;'+escAttr(r.assessment.slug)+'&quot;)">Open CBT </button></article>').join('');
-  html+=pools.map(r=>'<article class="gb-learning-link-card"><span>🧠</span><div><strong>'+esc(r.questionPool.name)+'</strong><small>Assigned Question Pool'+(r.moduleTitle?' · '+esc(r.moduleTitle):'')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenPool(&quot;'+escAttr(r.questionPool.slug)+'&quot;)">Open Question Pool </button></article>').join('');
-  html+=theoryQuestions.map(r=>'<article class="gb-learning-link-card gb-learning-theory-resource"><span>✍️</span><div><strong>'+esc(r.theoryQuestion.title)+'</strong><small>Theory Question · '+esc([r.theoryQuestion.subject,r.theoryQuestion.topic,r.moduleTitle].filter(Boolean).join(' · ')||'Assigned programme question')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenTheoryQuestion(&quot;'+escAttr(r.theoryQuestion.slug)+'&quot;)">Open Theory Question </button></article>').join('');
+  let html='';
+  html+=assessments.map(r=>'<article class="gb-learning-link-card"><span>'+(window.gb62Icon?window.gb62Icon('clipboard',17):'')+'</span><div><strong>'+esc(r.assessment.title)+'</strong><small>CBT assessment'+(r.moduleTitle?' · '+esc(r.moduleTitle):'')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenAssessment(&quot;'+escAttr(r.assessment.slug)+'&quot;)">Open CBT</button></article>').join('');
+  html+=pools.map(r=>'<article class="gb-learning-link-card"><span>'+(window.gb62Icon?window.gb62Icon('brain',17):'')+'</span><div><strong>'+esc(r.questionPool.name)+'</strong><small>Question Pool'+(r.moduleTitle?' · '+esc(r.moduleTitle):'')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenPool(&quot;'+escAttr(r.questionPool.slug)+'&quot;)">Open</button></article>').join('');
+  html+=theoryQuestions.map(r=>'<article class="gb-learning-link-card gb-learning-theory-resource"><span>'+(window.gb62Icon?window.gb62Icon('file-text',17):'')+'</span><div><strong>'+esc(r.theoryQuestion.title)+'</strong><small>Theory Question · '+esc([r.theoryQuestion.subject,r.theoryQuestion.topic].filter(Boolean).join(' · ')||'Written response')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenTheoryQuestion(&quot;'+escAttr(r.theoryQuestion.slug)+'&quot;)">Open question</button></article>').join('');
   if(hasBank){
-    html+='<article class="gb-learning-link-card"><span>📚</span><div><strong>Programme Question Bank</strong><small>Reusable questions for '+esc(course.title)+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentOpenProgrammeQuestionBank(&quot;'+escAttr(course.id)+'&quot;)">'+(state.studentProgrammeQuestionBankLoading?'<span class="gb63-small-loading" aria-hidden="true"></span> Loading...':Array.isArray(state.studentProgrammeQuestionBank)&&String(state.studentProgrammeQuestionBankCourseId)===String(course.id)?'Refresh questions':'Open Question Bank ')+'</button></article>';
-    if(state.studentProgrammeQuestionBankError)html+='<div class="system-warning">'+esc(state.studentProgrammeQuestionBankError)+'</div>';
-    if(Array.isArray(state.studentProgrammeQuestionBank)&&String(state.studentProgrammeQuestionBankCourseId)===String(course.id)){
+    const sameBank=String(state.studentProgrammeQuestionBankCourseId||'')===String(course.id)&&String(state.studentProgrammeQuestionBankModuleId||'')===String(moduleId||'');
+    html+='<article class="gb-learning-link-card"><span>'+(window.gb62Icon?window.gb62Icon('book-open',17):'')+'</span><div><strong>Question Bank</strong><small>Practice questions for '+esc(moduleId?'this topic':course.title)+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentOpenProgrammeQuestionBank(&quot;'+escAttr(course.id)+'&quot;,&quot;'+escAttr(moduleId||'')+'&quot;)">'+(sameBank&&state.studentProgrammeQuestionBankLoading?'<span class="gb63-small-loading" aria-hidden="true"></span> Loading...':sameBank&&Array.isArray(state.studentProgrammeQuestionBank)?'Refresh':'Open Question Bank')+'</button></article>';
+    if(sameBank&&state.studentProgrammeQuestionBankError)html+='<div class="system-warning">'+esc(state.studentProgrammeQuestionBankError)+'</div>';
+    if(sameBank&&Array.isArray(state.studentProgrammeQuestionBank)){
       const answers=state.studentProgrammeQuestionBankFeedback||{};
       html+='<div class="gb-programme-bank-questions">'+(state.studentProgrammeQuestionBank.length?state.studentProgrammeQuestionBank.map((q,index)=>{
         const answer=answers[q.id];
-        const options=(q.options||[]).map((option,optionIndex)=>
-          '<button type="button" '+(answer?'disabled':'')+' onclick="studentAnswerProgrammeQuestionBank(&quot;'+escAttr(course.id)+'&quot;,&quot;'+escAttr(q.id)+'&quot;,'+optionIndex+')"><b>'+String.fromCharCode(65+optionIndex)+'.</b> '+esc(option)+'</button>'
-        ).join('');
+        const options=(q.options||[]).map((option,optionIndex)=>'<button type="button" '+(answer?'disabled':'')+' onclick="studentAnswerProgrammeQuestionBank(&quot;'+escAttr(course.id)+'&quot;,&quot;'+escAttr(q.id)+'&quot;,'+optionIndex+','+JSON.stringify(String(moduleId||''))+')"><b>'+String.fromCharCode(65+optionIndex)+'.</b> '+esc(option)+'</button>').join('');
         let feedback='';
-        if(answer?.loading)feedback='<small><span class="gb63-small-loading" aria-hidden="true"></span> Loading...</small>';
+        if(answer?.loading)feedback='<small><span class="gb63-small-loading" aria-hidden="true"></span> Checking answer…</small>';
         else if(answer&&!answer.error)feedback='<div class="gb-programme-bank-feedback '+(answer.isCorrect?'correct':'incorrect')+'">'+(answer.isCorrect?'Correct.':'Not quite.')+' Correct answer: '+String.fromCharCode(65+Number(answer.correctAnswer))+'. '+esc(answer.explanation||'')+'</div>';
         return '<article class="gb-programme-bank-question"><span class="gb-portal-kicker">QUESTION '+(index+1)+' · '+esc(q.topic||course.title)+'</span><h3>'+esc(q.text)+'</h3><div class="gb-programme-bank-options">'+options+'</div>'+feedback+'</article>';
-      }).join(''):'<div class="gb-learning-empty">No questions have been added to this subject in the Question Bank yet.</div>')+'</div>';
+      }).join(''):'<div class="gb-learning-empty">No suitable practice questions are currently available for this topic.</div>')+'</div>';
     }
   }
-  return html+'</section>';
+  return html;
+}
+function studentModuleLearningResources(course,module){
+  if(!module)return '';
+  const lessons=module.lessons||[];
+  const assigned=module.programmeResources||[];
+  const firstModule=[...(course.modules||[])].sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0))[0];
+  const general=String(module.id)===String(firstModule?.id)?(course.programmeResources||[]).filter(r=>!r.module_id):[];
+  const lessonCards=lessons.map(item=>{
+    const type=String(item.lesson_type||'article');
+    const label=type==='live'?'Live class link':type==='video'?'Video lesson':type==='resource'?'Learning material':'Reading / lesson';
+    const icon=type==='live'?'video':type==='video'?'play-circle':type==='resource'?'file':'book-open';
+    const selected=String(item.id)===String(state.studentLessonId);
+    const links=(item.media_url?'<a class="gb-learning-resource-inline-link" href="'+escAttr(item.media_url)+'" target="_blank" rel="noopener noreferrer">'+(type==='live'?'Join live class':type==='video'?'Watch video':'Open link')+'</a>':'')+(item.resource_url?'<a class="gb-learning-resource-inline-link" href="'+escAttr(item.resource_url)+'" target="_blank" rel="noopener noreferrer">Open resource</a>':'');
+    return '<article class="gb-learning-link-card gb-module-learning-card"><span>'+(window.gb62Icon?window.gb62Icon(icon,17):'')+'</span><div><strong>'+esc(item.title)+'</strong><small>'+label+(item.duration_minutes?' · '+Number(item.duration_minutes)+' min':'')+'</small></div><button class="gb-btn gb-btn-outline" '+(selected?'disabled':'')+' onclick="state.studentLessonId=&quot;'+escAttr(item.id)+'&quot;;render()">'+(selected?'Viewing':'Open lesson')+'</button>'+(links?'<div class="gb-learning-resource-links">'+links+'</div>':'')+'</article>';
+  }).join('');
+  const assignedCards=studentProgrammeResourcesPanel(course,assigned,module.id);
+  const generalCards=studentProgrammeResourcesPanel(course,general,'');
+  if(!lessonCards&&!assignedCards&&!generalCards)return '<section class="gb-learning-assignments gb-module-learning-resources"><div class="gb-student-section-head"><div><span class="gb-portal-kicker">LEARNING RESOURCES</span><h2>Learning resources</h2></div></div><div class="gb-learning-empty">No learning resources have been added to this topic yet.</div></section>';
+  return '<section class="gb-learning-assignments gb-module-learning-resources"><div class="gb-student-section-head"><div><span class="gb-portal-kicker">TOPIC LEARNING</span><h2>Learning resources</h2><p>Lessons, live classes, videos, CBT practice and question resources for '+esc(module.title)+'.</p></div><span class="gb-entrant-counter">'+(lessons.length+assigned.length+general.length)+' resource(s)</span></div>'+lessonCards+assignedCards+(generalCards?'<div class="gb-learning-general-resources"><span class="gb-portal-kicker">GENERAL SUBJECT RESOURCES</span>'+generalCards+'</div>':'')+'</section>';
 }
 function studentCourseWorkspace(){
   const course=studentCourseById(state.studentCourseId);
@@ -813,6 +830,7 @@ function studentCourseWorkspace(){
   const allLessons=(course.modules||[]).flatMap(m=>m.lessons||[]);
   let lesson=allLessons.find(l=>String(l.id)===String(state.studentLessonId));
   if(!lesson&&allLessons.length){lesson=allLessons[0];state.studentLessonId=lesson.id;}
+  const activeModule=(course.modules||[]).find(module=>(module.lessons||[]).some(item=>String(item.id)===String(lesson?.id)))||(course.modules||[])[0]||null;
   const done=lesson?.progress?.status==='completed';
   const media=lesson?.media_url||'',resource=lesson?.resource_url||'';
   const quiz=lesson?.linkedQuiz;
@@ -822,10 +840,12 @@ function studentCourseWorkspace(){
   const lessonNav=orderedModules.map((module,index)=>{
     const topicStatus=module.is_completed?'completed':String(module.id)===String(nextModuleId)?'next':'pending';
     const topicLabel=topicStatus==='completed'?'✓ Completed by administrator':topicStatus==='next'?'Up next':'Upcoming';
-    return `<section class="gb-learning-module-nav"><div class="gb-learning-module-heading"><small>TOPIC ${index+1}</small><strong>${esc(module.title)}</strong><span class="gb-learning-status ${topicStatus}">${topicLabel}</span></div>${(module.lessons||[]).map(item=>`<button class="gb-learning-lesson-link ${String(item.id)===String(lesson?.id)?'active':''} ${item.progress?.status==='completed'?'done':''}" onclick="state.studentLessonId='${escAttr(item.id)}';render()"><span>${item.progress?.status==='completed'?'✓':'⚪'}</span><span><strong>${esc(item.title)}</strong><small>${esc(item.lesson_type)}${item.duration_minutes?' · '+item.duration_minutes+' min':''}</small></span></button>`).join('')||'<small class="gb-learning-empty">Lessons will appear here.</small>'}</section>`;
+    const resourceCount=(module.lessons||[]).length+(module.programmeResources||[]).length;
+    return `<section class="gb-learning-module-nav"><div class="gb-learning-module-heading"><small>TOPIC ${index+1}</small><strong>${esc(module.title)}</strong><span class="gb-learning-status ${topicStatus}">${topicLabel}</span><small>${resourceCount} learning resource(s)</small></div>${(module.lessons||[]).map(item=>`<button class="gb-learning-lesson-link ${String(item.id)===String(lesson?.id)?'active':''} ${item.progress?.status==='completed'?'done':''}" onclick="state.studentLessonId='${escAttr(item.id)}';render()"><span>${item.progress?.status==='completed'?'✓':'⚪'}</span><span><strong>${esc(item.title)}</strong><small>${esc(item.lesson_type)}${item.duration_minutes?' · '+item.duration_minutes+' min':''}</small></span></button>`).join('')||'<small class="gb-learning-empty">Learning resources will appear here.</small>'}</section>`;
   }).join('');
+  const moduleLearningResources=studentModuleLearningResources(course,activeModule);
   const assignmentCards=(course.assignments||[]).map(a=>{const submission=a.submission;const late=a.due_at&&Date.parse(a.due_at)<Date.now();return `<article class="gb-learning-assignment"><div class="gb-learning-assignment-head"><div><span class="gb-portal-kicker">ASSIGNMENT · MAX ${Number(a.max_score)||100} MARKS</span><h3>${esc(a.title)}</h3></div><span class="gb-learning-status ${submission?.status==='graded'?'completed':submission?'pending':'pending'}">${submission?.status==='graded'?'Graded':submission?'Submitted':late?'Deadline passed':'Not submitted'}</span></div><p>${esc(a.instructions||'Complete the assignment and submit your written response.')}</p>${a.due_at?`<small class="gb-learning-due">Due: ${esc(formatDateTime(a.due_at))}</small>`:''}${submission?`<div class="gb-learning-submission"><strong>Your submission</strong><p>${esc(submission.response_text||'Response submitted')}</p>${submission.status==='graded'?`<div class="gb-learning-grade"><strong>${Number(submission.score)||0} / ${Number(a.max_score)||100}</strong><span>${esc(submission.feedback||'No additional feedback.')}</span></div>`:`<small>Submitted ${esc(formatDateTime(submission.submitted_at))}. Awaiting marking.</small>`}</div>`:late?'<div class="gb-learning-empty">The deadline has passed. Contact your instructor if an extension is required.</div>':`<div class="gb-learning-submit-form"><label for="gbAssignment_${escAttr(a.id)}">Your response</label><textarea id="gbAssignment_${escAttr(a.id)}" rows="5" maxlength="20000" placeholder="Type your assignment response here…"></textarea><button class="gb-btn gb-btn-navy" onclick="studentSubmitAcademyAssignment('${escAttr(a.id)}')">Submit assignment </button></div>`}</article>`;}).join('');
-  return portalShell(`<section class="gb-learning-workspace"><div class="gb-learning-course-head"><button class="gb-back-link" onclick="studentAccountNavigate('my-academy')"> My Academy</button><div class="gb-learning-course-title"><span class="gb-portal-kicker">GIFTED BRAINZ ACADEMY</span><h1>${esc(course.title)}</h1><p>${esc(course.description||'Your structured learning space.')}</p></div><div class="gb-learning-progress"><div><strong>${Number(course.progressPercent)||0}%</strong><small>SUBJECT PROGRESS</small></div><div class="gb-learning-progress-track"><span style="width:${Math.max(0,Math.min(100,Number(course.progressPercent)||0))}%"></span></div><small>${Number(course.completedLessons)||0} of ${Number(course.totalLessons)||0} resources completed</small></div></div><div class="gb-learning-layout"><aside class="gb-learning-sidebar"><div class="gb-learning-sidebar-head"><strong>Subject contents</strong><small>${allLessons.length} lessons</small></div>${lessonNav}</aside><div class="gb-learning-main">${lessonContent}<section class="gb-learning-assignments"><div class="gb-student-section-head"><div><span class="gb-portal-kicker">PUT YOUR LEARNING INTO PRACTICE</span><h2>Assignments</h2><p>Submit your work here and review your instructor's feedback.</p></div></div>${studentProgrammeResourcesPanel(course)}${assignmentCards||'<div class="gb-learning-empty">There are no assignments for this course yet.</div>'}</section></div></div></section>`);
+  return portalShell(`<section class="gb-learning-workspace"><div class="gb-learning-course-head"><button class="gb-back-link" onclick="studentAccountNavigate('my-academy')"> My Academy</button><div class="gb-learning-course-title"><span class="gb-portal-kicker">GIFTED BRAINZ ACADEMY</span><h1>${esc(course.title)}</h1><p>${esc(course.description||'Your structured learning space.')}</p></div><div class="gb-learning-progress"><div><strong>${Number(course.progressPercent)||0}%</strong><small>SUBJECT PROGRESS</small></div><div class="gb-learning-progress-track"><span style="width:${Math.max(0,Math.min(100,Number(course.progressPercent)||0))}%"></span></div><small>${Number(course.completedLessons)||0} of ${Number(course.totalLessons)||0} resources completed</small></div></div><div class="gb-learning-layout"><aside class="gb-learning-sidebar"><div class="gb-learning-sidebar-head"><strong>Subject contents</strong><small>${allLessons.length} lessons</small></div>${lessonNav}</aside><div class="gb-learning-main">${lessonContent}${moduleLearningResources}<section class="gb-learning-assignments"><div class="gb-student-section-head"><div><span class="gb-portal-kicker">PUT YOUR LEARNING INTO PRACTICE</span><h2>Assignments</h2><p>Submit your work here and review your instructor's feedback.</p></div></div>${assignmentCards||'<div class="gb-learning-empty">There are no assignments for this course yet.</div>'}</section></div></div></section>`);
 }
 async function studentMarkLessonComplete(lessonId){try{await api('student-lesson-complete',{method:'POST',body:{lessonId}});await loadStudentAcademyData(false);toast('Lesson progress saved.');render();}catch(error){toast(error.message||'Progress could not be saved.');}}
 async function studentSubmitAcademyAssignment(assignmentId){const responseText=$(`#gbAssignment_${CSS.escape(assignmentId)}`)?.value||'';if(!responseText.trim())return toast('Write your response before submitting.');if(!await appConfirm('Submit this assignment?','After submission, your instructor will be able to review and mark your response.','Submit assignment'))return;try{await api('student-assignment-submit',{method:'POST',body:{assignmentId,responseText}});await loadStudentAcademyData(false);toast('Assignment submitted successfully.');render();}catch(error){toast(error.message||'Assignment could not be submitted.');}}
@@ -915,23 +935,43 @@ function academyBackToProgramme(){
   state.academyAdminView='programme';
   render();window.scrollTo({top:0,behavior:'smooth'});
 }
-function academyTopicCard(topic,index,resources){
+function academyTopicCard(topic,index,lessons,assignedResources=[]){
+  const data=academyAdminData();
+  const quizById=new Map((data.quizzes||[]).map(q=>[String(q.id),q]));
+  const poolById=new Map((data.pools||[]).map(q=>[String(q.id),q]));
+  const theoryById=new Map((data.theoryQuestions||[]).map(q=>[String(q.id),q]));
   const buttons='<button class="mini" onclick="academyToggleTopicCompletion(&quot;'+escAttr(topic.id)+'&quot;,'+(topic.is_completed?'false':'true')+')">'+(topic.is_completed?'Undo completion':'Mark completed')+'</button>'+
     '<button class="mini" onclick="academyOpenModal(&quot;module&quot;,&quot;'+escAttr(topic.id)+'&quot;)">Edit topic</button>'+
     '<button class="mini danger" onclick="academyDeleteItem(&quot;module&quot;,&quot;'+escAttr(topic.id)+'&quot;)">Delete</button>';
-  const resourceRows=resources.map(resource=>{
+  const lessonRows=lessons.map(resource=>{
     const icon=resource.lesson_type==='video'||resource.lesson_type==='live'?'video':resource.lesson_type==='resource'?'file':'file-text';
+    const type=resource.lesson_type==='live'?'Live class link':resource.lesson_type==='video'?'Video lesson':resource.lesson_type==='resource'?'Learning material':'Reading / lesson';
     return '<div class="gb-academy-lesson-row"><span class="gb-academy-admin-resource-icon">'+(window.gb62Icon?window.gb62Icon(icon,17):'')+'</span>'+
-      '<div><strong>'+esc(resource.title)+'</strong><small>'+esc(resource.lesson_type)+' · '+(Number(resource.duration_minutes)||0)+' min · '+esc(resource.status)+'</small></div>'+
+      '<div><strong>'+esc(resource.title)+'</strong><small>'+type+' · '+esc(resource.status)+'</small></div>'+
       '<button class="mini" onclick="academyOpenModal(&quot;lesson&quot;,&quot;'+escAttr(resource.id)+'&quot;)">Edit</button>'+
       '<button class="mini danger" onclick="academyDeleteItem(&quot;lesson&quot;,&quot;'+escAttr(resource.id)+'&quot;)">Delete</button></div>';
   }).join('');
+  const assignedRows=assignedResources.map(resource=>{
+    const type=resource.resource_type;
+    const quiz=type==='assessment'?quizById.get(String(resource.resource_id)):null;
+    const pool=type==='question_pool'?poolById.get(String(resource.resource_id)):null;
+    const theory=type==='theory_question'?theoryById.get(String(resource.resource_id)):null;
+    const title=type==='assessment'?(quiz?.title||'CBT assessment'):type==='question_pool'?(pool?.name||'Question Pool'):type==='theory_question'?(theory?.title||'Theory Question'):'Question Bank';
+    const label=type==='assessment'?'CBT assessment':type==='question_pool'?'Question Pool':type==='theory_question'?'Theory Question':'Question Bank';
+    const icon=type==='assessment'?'clipboard':type==='question_pool'?'brain':type==='theory_question'?'file-text':'book-open';
+    return '<div class="gb-academy-lesson-row gb-academy-assigned-resource-row"><span class="gb-academy-admin-resource-icon">'+(window.gb62Icon?window.gb62Icon(icon,17):'')+'</span><div><strong>'+esc(title)+'</strong><small>'+label+' · Learning resource</small></div><span class="gb-academy-resource-type-label">Assigned</span></div>';
+  }).join('');
+  const count=lessons.length+assignedResources.length;
+  const allRows=lessonRows+assignedRows;
   return '<article class="gb-academy-module-card"><div class="gb-academy-module-top"><div><small>TOPIC '+(index+1)+' · ORDER '+(Number(topic.sort_order)||0)+'</small>'+
-    '<h3>'+esc(topic.title)+'</h3><p>'+esc(topic.description||'No topic description.')+'</p><span class="gb-academy-muted">'+resources.length+' learning resource(s) · '+esc(topic.status)+'</span>'+
+    '<h3>'+esc(topic.title)+'</h3><p>'+esc(topic.description||'No topic description.')+'</p><span class="gb-academy-muted">'+count+' learning resource(s) · '+esc(topic.status)+'</span>'+
     '<div class="gb-academy-topic-admin-status '+(topic.is_completed?'completed':'pending')+'">'+(topic.is_completed?'✓ Topic completed':'Topic not yet completed')+'</div></div>'+
-    '<div class="gb-academy-inline-actions">'+buttons+'</div></div><div class="gb-academy-module-lessons">'+
-    (resourceRows||'<small class="gb-academy-muted">No learning resources under this topic yet.</small>')+
-    '</div><button class="gb-academy-add-lesson" onclick="academyOpenModal(&quot;lesson&quot;,&quot;&quot;,&quot;'+escAttr(topic.id)+'&quot;)">➕ Add learning resource</button></article>';
+    '<div class="gb-academy-inline-actions">'+buttons+'</div></div><div class="gb-academy-module-lessons"><div class="gb-academy-learning-resource-heading"><strong>Learning Resources</strong><small>'+count+' item(s)</small></div>'+
+    (allRows||'<small class="gb-academy-muted">No learning resources under this topic yet.</small>')+
+    '</div><div class="gb-academy-topic-resource-actions"><button class="gb-academy-add-lesson" onclick="academyOpenModal(&quot;lesson&quot;,&quot;&quot;,&quot;'+escAttr(topic.id)+'&quot;)">Add lesson / video / live class</button>'+
+    '<button class="gb-academy-add-lesson gb-academy-add-assessment-resource" onclick="academyOpenModal(&quot;programme-resources&quot;,&quot;&quot;,&quot;'+escAttr(topic.id)+'&quot;)">Add CBT / Question Bank / other resources</button>'+
+    (data.libraries?.length?'<button class="gb-academy-add-lesson gb-academy-import-resource" onclick="academyOpenModal(&quot;programme-library-migrate&quot;,&quot;&quot;,&quot;'+escAttr(topic.id)+'&quot;)">Import CBTs to this topic</button>':'')+
+    '</div></article>';
 }
 function academyAdminCoursePanel(course){
   const data=academyAdminData();
@@ -953,8 +993,8 @@ function academyAdminCoursePanel(course){
     content='<div class="gb-academy-list-head"><div><h3>Assignment submissions</h3><p>Read submitted work and enter marks with feedback.</p></div></div>'+
       (submissions.map(sub=>{const assignment=assignments.find(x=>String(x.id)===String(sub.assignment_id));const st=data.students.find(x=>String(x.id)===String(sub.student_id));return '<article class="gb-academy-submission-row"><span class="gb-academy-row-icon">'+(window.gb62Icon?window.gb62Icon('clipboard',18):'')+'</span><div><strong>'+esc(st?.full_name||'Student')+' · '+esc(assignment?.title||'Assignment')+'</strong><small>'+esc(formatDateTime(sub.submitted_at))+' · '+esc(sub.status)+'</small><p>'+esc((sub.response_text||'').slice(0,350))+'</p></div><button class="mini" onclick="academyOpenModal(&quot;grade&quot;,&quot;'+escAttr(sub.id)+'&quot;)">Mark / edit</button></article>';}).join('')||'<div class="empty">No assignment submissions.</div>');
   }else{
-    content='<div class="gb-academy-list-head"><div><h3>Subject topics</h3><p>Each topic can contain several resources. Topic completion is controlled by the administrator.</p></div><button class="btn btn-primary" onclick="academyOpenModal(&quot;module&quot;)">➕ Add topic</button></div>'+
-      (topics.map((topic,index)=>academyTopicCard(topic,index,lessons.filter(l=>String(l.module_id)===String(topic.id)))).join('')||'<div class="empty">Create the first topic for this subject.</div>');
+    content='<div class="gb-academy-list-head"><div><h3>Topics & learning resources</h3><p>Keep live classes, video lessons, documents, CBTs and Question Bank practice together under the topic where students will use them.</p></div><div class="toolbar"><button class="btn btn-secondary" onclick="academyOpenModal(&quot;programme-resources&quot;)">Manage general subject resources</button><button class="btn btn-primary" onclick="academyOpenModal(&quot;module&quot;)">➕ Add topic</button></div></div>'+
+      (topics.map((topic,index)=>academyTopicCard(topic,index,lessons.filter(l=>String(l.module_id)===String(topic.id)),(data.programmeResources||[]).filter(r=>String(r.programme_id)===String(academySelectedProgramme()?.id||'')&&String(r.subject_course_id||'')===String(course.id)&&String(r.module_id||'')===String(topic.id)))).join('')||'<div class="empty">Create the first topic for this subject.</div>');
   }
   const tabButtons=tabs.map(([key,label])=>'<button class="'+(state.academyAdminTab===key?'active':'')+'" onclick="state.academyAdminTab=&quot;'+key+'&quot;;render()">'+label+'</button>').join('');
   return '<div class="gb-academy-course-panel-head"><div><span class="gb-portal-kicker">SUBJECT WORKSPACE</span><h2><span class="gb-subject-inline-emoji">'+esc(course.icon_emoji||'📘')+'</span>'+esc(course.title)+'</h2><p>'+esc(course.description||'No subject description.')+'</p></div>'+
@@ -985,9 +1025,7 @@ function academyAdminPage(){
     '<button type="button" class="btn btn-ghost" onclick="academyOpenModal(&quot;programme&quot;,&quot;'+escAttr(programme.id)+'&quot;)">'+(window.gb62Icon?window.gb62Icon('pen',16):'')+'<span>Edit programme</span></button>'+
     (programme.status==='published'?'<button type="button" class="btn btn-ghost" onclick="academyPreviewProgramme(&quot;'+escAttr(programme.id)+'&quot;)">'+(window.gb62Icon?window.gb62Icon('eye',16):'')+'<span>Preview as student</span></button><button type="button" class="btn btn-ghost" onclick="academyCopyProgrammeLink(&quot;'+escAttr(programme.id)+'&quot;)">'+(window.gb62Icon?window.gb62Icon('link',16):'')+'<span>Copy share link</span></button>':'')+
     '<button type="button" class="btn btn-ghost danger" onclick="academyDeleteItem(&quot;programme&quot;,&quot;'+escAttr(programme.id)+'&quot;)">'+(window.gb62Icon?window.gb62Icon('trash',16):'')+'<span>Delete programme</span></button></div></section>'+
-    '<section class="gb-academy-programme-action-group"><span class="gb-academy-programme-action-label">LEARNING CONTENT</span><div class="gb-academy-programme-action-buttons">'+
-    '<button type="button" class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-resources&quot;)">'+(window.gb62Icon?window.gb62Icon('clipboard',16):'')+'<span>Assign CBTs / Question Pools / Question Bank</span></button>'+
-    '<button type="button" class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-library-migrate&quot;)">'+(window.gb62Icon?window.gb62Icon('upload',16):'')+'<span>Import CBT Library assessments</span></button>'+
+    '<section class="gb-academy-programme-action-group"><span class="gb-academy-programme-action-label">PROGRAMME CONTENT</span><div class="gb-academy-programme-action-buttons">'+
     '<button type="button" class="btn btn-primary gb-academy-add-subject-action" onclick="academyOpenModal(&quot;course&quot;)">'+(window.gb62Icon?window.gb62Icon('plus',16):'')+'<span>Add subject</span></button></div></section>'+
     (programme.plan_id&&Number(programme.price_kobo||0)>0?'<section class="gb-academy-programme-action-group"><span class="gb-academy-programme-action-label">STUDENT ACCESS</span><div class="gb-academy-programme-action-buttons"><button type="button" class="btn btn-ghost" onclick="academyOpenModal(&quot;programme-enrolment&quot;)">'+(window.gb62Icon?window.gb62Icon('user',16):'')+'<span>Enrol by student code</span></button></div></section>':'')+'</div>':'';
   const programmeCards=programmes.map(p=>{
@@ -1034,8 +1072,10 @@ async function academyToggleTopicCompletion(topicId,isCompleted){
 function academyOpenModal(type,id='',moduleId=''){
   const d=academyAdminData(),course=academySelectedCourse(),programme=academySelectedProgramme();let item={};
   if(type==='programme')item=id?d.programmes.find(x=>String(x.id)===String(id))||{}:{name:'',description:'',details:'',image_url:'',status:'draft',access_mode:'public',price_kobo:0,subscription_days:30,duration_label:'',cta_label:'Enrolment information',cta_url:'',outline:[]};
-  if(type==='programme-resources')item={programmeId:programme?.id||'',subjectCourseId:course?.id||'',moduleId:''};
-  if(type==='programme-library-migrate')item={programmeId:programme?.id||'',subjectCourseId:course?.id||'',moduleId:''};
+  if(type==='programme-resources'||type==='programme-library-migrate'){
+    const selectedTopic=(d.modules||[]).find(x=>String(x.id)===String(moduleId||''));
+    item={programmeId:programme?.id||'',subjectCourseId:selectedTopic?.course_id||course?.id||'',moduleId:selectedTopic?.id||''};
+  }
   if(type==='programme-enrolment')item={programmeId:programme?.id||'',planId:programme?.plan_id||''};
   if(type==='course')item=id?d.courses.find(x=>String(x.id)===String(id))||{}:{title:'',icon_emoji:'📘',description:'',cover_image_url:'',portal_programme_id:programme?.id||'',enrollment_mode:'assigned_only',status:'draft'};
   if(type==='module')item=id?d.modules.find(x=>String(x.id)===String(id))||{}:{course_id:course?.id||'',title:'',description:'',sort_order:(d.modules||[]).filter(m=>String(m.course_id)===String(course?.id)).length+1,status:'published'};
@@ -1079,22 +1119,22 @@ function academyModalHtml(){
       if(!ids.includes(libraryId))ids.push(libraryId);
       libraryIdsByQuiz.set(quizId,ids);
     });
-    const libraryQuizzes=(d.quizzes||[]).filter(q=>q.status==='published'&&libraryIdsByQuiz.has(String(q.id)));
+    const libraryQuizzes=(d.quizzes||[]).filter(q=>q.status==='published');
     const libraryNamesForQuiz=q=>(libraryIdsByQuiz.get(String(q.id))||[]).map(id=>libraryById.get(id)?.name||'').filter(Boolean);
-    title='Assign programme resources';saveLabel='Save assignments';
+    title=moduleId?'Manage topic learning resources':'Manage subject learning resources';saveLabel='Save learning resources';
     body=`<div class="field"><label>Programme</label><strong>${esc(programme?.name||'')}</strong></div>
       <div class="field"><label>Apply assignments to</label><select id="gbAcResourceSubject" onchange="state.academyModal.item.subjectCourseId=this.value;state.academyModal.item.moduleId='';render()"><option value="">All programme subjects</option>${academyProgrammeCourses(programme?.id).map(c=>`<option value="${escAttr(c.id)}" ${String(c.id)===subjectId?'selected':''}>${esc(c.title)}</option>`).join('')}</select></div>
       <div class="field"><label>Topic</label><select id="gbAcResourceTopic" ${subjectId?'':'disabled'} onchange="state.academyModal.item.moduleId=this.value;render()"><option value="">General subject resources</option>${topicOptions.map(topic=>`<option value="${escAttr(topic.id)}" ${String(topic.id)===moduleId?'selected':''}>${esc(topic.title)}</option>`).join('')}</select><small class="sub">${subjectId?'Choose the topic that should display these resources.':'Choose a subject first, then choose one of its topics.'}</small></div>
       <div class="field gb-academy-span">
-        <label>CBT Library mock tests — select one or more</label>
-        <small class="sub">Choose individual published tests from the central CBT Libraries. You can assign as many tests as you need to this topic.</small>
+        <label>CBT assessments — select one or more</label>
+        <small class="sub">Choose published CBTs from the assessment hub. You may filter by CBT Library or select any published assessment.</small>
         <select id="gbAcResourceLibraryFilter" aria-label="Filter by CBT Library" onchange="academyFilterProgrammeResourcePicker('assessment')"><option value="">All CBT Libraries</option>${libraryRows.map(l=>`<option value="${escAttr(l.id)}">${esc(l.name)}</option>`).join('')}</select>
         <input id="gbAcAssessmentSearch" type="search" placeholder="Search mock tests or library names…" aria-label="Search CBT Library mock tests" oninput="academyFilterProgrammeResourcePicker('assessment')">
         <div class="gb-academy-resource-picker-actions"><button type="button" class="btn btn-secondary" onclick="academySetVisibleProgrammeResources('assessment',true)">Select visible</button><button type="button" class="btn btn-secondary" onclick="academySetVisibleProgrammeResources('assessment',false)">Clear visible</button></div>
         <div class="gb-academy-check-grid">${libraryQuizzes.map(q=>{
           const ids=libraryIdsByQuiz.get(String(q.id))||[],names=libraryNamesForQuiz(q);
           return `<label data-programme-resource-item="assessment" data-library-ids="${escAttr(ids.join(','))}"><input type="checkbox" data-programme-resource="assessment" data-resource-id="${escAttr(q.id)}" ${selected('assessment',q.id)?'checked':''}><span>${esc(q.title)}<small>${esc(names.join(' · '))}</small></span></label>`;
-        }).join('')||'<small>No published mock tests are currently listed in the CBT Libraries.</small>'}</div>
+        }).join('')||'<small>No published CBT assessments are currently available.</small>'}</div>
       </div>
              <div class="field gb-academy-span">
          <label>Theory Questions — select one or more</label>

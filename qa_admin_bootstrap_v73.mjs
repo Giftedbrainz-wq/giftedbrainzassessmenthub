@@ -31,9 +31,9 @@ assert.match(app, /Loading questions\.\.\./,
   'The Question Builder must show a loading state while its questions are fetched.');
 assert.match(app, /Retry loading questions/,
   'The Question Builder must offer retry without losing saved question data.');
-assert.match(html, /app\.js\?v=65\.9\.17/,
+assert.match(html, /app\.js\?v=65\.9\.18/,
   'The repaired application script must use a fresh cache key.');
-assert.equal(pkg.version, '65.9.17',
+assert.equal(pkg.version, '65.9.18',
   'The application package version must match the repair release.');
 assert.match(pkg.scripts.check, /qa_admin_bootstrap_v73\.mjs/,
   'The new regression test must run as part of npm run check.');

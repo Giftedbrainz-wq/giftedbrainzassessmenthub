@@ -1,0 +1,84 @@
+/* Academy module learning resources — unified lessons, CBT and question practice. */
+.gb-academy-learning-resource-heading{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 0 11px;border-bottom:1px solid #e7edf3;margin-bottom:4px;
+}
+.gb-academy-learning-resource-heading strong{
+  color:#17375d;font-size:11px;font-weight:950;letter-spacing:.06em;text-transform:uppercase;
+}
+.gb-academy-learning-resource-heading small{color:#8190a2;font-size:9px;font-weight:750}
+.gb-academy-topic-resource-actions{
+  display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:11px;border-top:1px solid #e7edf3;
+}
+.gb-academy-topic-resource-actions .gb-academy-add-lesson{
+  margin-top:0;min-height:36px;padding:9px 11px;font-size:10px;
+}
+.gb-academy-topic-resource-actions .gb-academy-add-assessment-resource{
+  border:1px solid #d9e4ee;background:#edf4fa;color:#173d66;
+}
+.gb-academy-topic-resource-actions .gb-academy-import-resource{
+  border:1px solid #e8d9b3;background:#fff8e8;color:#76571b;
+}
+.gb-academy-assigned-resource-row{background:#fbfcfe}
+.gb-academy-resource-type-label{
+  flex:0 0 auto;padding:5px 8px;border:1px solid #dce7f0;border-radius:99px;
+  background:#f2f6fa;color:#56718b;font-size:8px;font-weight:900;text-transform:uppercase;
+}
+.gb-learning-module-select{
+  display:block;width:100%;padding:0;border:0;background:transparent;text-align:left;
+  color:#19395f;font:inherit;font-size:11px;font-weight:900;line-height:1.4;cursor:pointer;
+}
+.gb-learning-module-select:hover{color:#a57922}
+.gb-module-learning-resources{
+  margin:18px 0 22px;padding:18px;border:1px solid #dfe7ef;border-radius:14px;
+  background:linear-gradient(180deg,#fbfcfe 0%,#fff 100%);
+}
+.gb-module-learning-resources .gb-student-section-head{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;
+}
+.gb-module-learning-resources .gb-student-section-head h2{
+  margin:4px 0;color:#17385f;font-size:19px;font-weight:950;
+}
+.gb-module-learning-resources .gb-student-section-head p{
+  margin:4px 0 0;color:#7b899b;font-size:10px;line-height:1.6;
+}
+.gb-module-learning-card{margin-top:9px;background:#fff}
+.gb-module-learning-card>span{
+  width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;
+  border-radius:10px;background:#edf3f9;color:#1b5c83;
+}
+.gb-module-learning-card>div:nth-child(2){flex:1;min-width:0}
+.gb-module-learning-card strong{font-size:11px;color:#233d5b}
+.gb-module-learning-card small{font-size:9px;color:#8290a2}
+.gb-module-learning-card .gb-btn{white-space:nowrap}
+.gb-learning-resource-links{
+  display:flex;flex-wrap:wrap;gap:10px;flex-basis:100%;margin-left:48px;
+}
+.gb-learning-resource-inline-link{
+  color:#235b88;font-size:10px;font-weight:850;text-decoration:none;
+}
+.gb-learning-resource-inline-link:hover{text-decoration:underline}
+.gb-learning-linked-quiz{
+  display:flex;align-items:center;gap:9px;flex-wrap:wrap;flex-basis:100%;
+  margin:0 0 0 48px;padding:9px 10px;border:1px solid #e2e9f0;border-radius:9px;background:#f7f9fc;
+}
+.gb-learning-linked-quiz span{color:#8b6a26;font-size:8px;font-weight:950;letter-spacing:.06em;text-transform:uppercase}
+.gb-learning-linked-quiz strong{flex:1;font-size:10px}
+.gb-learning-linked-quiz .gb-btn{min-height:30px;padding:6px 9px;font-size:9px}
+.gb-learning-general-resources{
+  margin-top:15px;padding-top:12px;border-top:1px dashed #d9e3ed;
+}
+.gb-learning-general-resources>.gb-portal-kicker{
+  display:block;margin-bottom:7px;color:#7d8b9c;font-size:8px;font-weight:950;letter-spacing:.1em;
+}
+.gb-module-learning-resources .gb-programme-bank-questions{margin:5px 0 14px}
+@media(max-width:700px){
+  .gb-academy-topic-resource-actions{display:grid;grid-template-columns:1fr}
+  .gb-academy-topic-resource-actions .gb-academy-add-lesson{width:100%;text-align:center}
+  .gb-learning-module-select{font-size:12px}
+  .gb-module-learning-resources{padding:13px}
+  .gb-module-learning-card{align-items:flex-start}
+  .gb-module-learning-card>div:nth-child(2){min-width:calc(100% - 62px)}
+  .gb-module-learning-card>.gb-btn{margin-left:48px}
+  .gb-learning-resource-links,.gb-learning-linked-quiz{margin-left:48px}
+}

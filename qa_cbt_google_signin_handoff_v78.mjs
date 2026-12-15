@@ -49,7 +49,7 @@ assert.match(auth, /var cbtRoute=params\.has\('quiz'\)\|\|params\.has\('launch'\
 assert.match(auth, /challengeRoute\?'THEORY QUESTION ACCESS':\(cbtRoute\?'CBT ACCESS':'STUDENT PORTAL'\)/);
 assert.match(auth, /challengeRoute\?'Sign in to enter the question':\(cbtRoute\?'Sign in to continue':'Student Login'\)/);
 assert.match(auth, /if \(gbHasPendingProtectedRoute\(\)\) \{ location\.reload\(\); return; \}/);
-assert.match(html, /auth-gateway-v59\.js\?v=65\.9\.14/);
-assert.match(html, /app\.js\?v=65\.9\.14/);
-assert.equal(pkg.version, '65.9.14');
+assert.match(html, /auth-gateway-v59\.js\?v=65\.9\.15/);
+assert.match(html, /app\.js\?v=65\.9\.15/);
+assert.equal(pkg.version, '65.9.15');
 console.log('PASS: unauthenticated CBTs require Google sign-in, keep the original assessment route, and return to the CBT after authentication; Biltz challenge routes retain their explicit exception.');

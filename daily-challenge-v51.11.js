@@ -261,7 +261,10 @@ function dailyStudentPaint(){applyStudentTheme();const q=dailyUi.challenge;
  }
  if(dailyUi.studentStage==='welcome'){
    const saved=dailyLocal(`gb:challenge-result:${q.id}`);
-   const signedInEmail=typeof candidateSavedEmail==='function'?candidateSavedEmail():'';
+   const googleIdentity=typeof candidateGoogleStudent==='function'?candidateGoogleStudent():{};
+   const signedInEmail=String(googleIdentity.email||'');
+   const signedInName=String(googleIdentity.fullName||dailyUi.studentName||'Student');
+   const signedInGoogle=Boolean(googleIdentity.authenticated&&studentAuth?.token);
    const totalInSet=dailyUi.groupSequence?.length||1;
    const statCells=[
      {icon:'📝',value:Number(q.max_marks),label:'Marks'},
@@ -269,7 +272,7 @@ function dailyStudentPaint(){applyStudentTheme();const q=dailyUi.challenge;
      {icon:'⌛',value:q.time_limit_minutes?`${q.time_limit_minutes}m`:'Untimed',label:'Mode'},
      {icon:'📚',value:totalInSet,label:totalInSet===1?'Question':'Questions'}
    ];
-   app.innerHTML=dailyStudentShell(`<section class="daily-student-card daily-welcome">${dailySafeImage(q.image_url)?`<div class="daily-cover-banner"><img src="${escAttr(dailySafeImage(q.image_url))}" alt="" loading="eager"></div>`:''}<div class="gb-daily-premium-hero"><img src="assets/icon.png" alt="Gifted Brainz" class="gb-daily-official-logo"><div class="gb-daily-hero-type"><strong>GIFTED <span>BRAINZ</span></strong><small>UTME 2027 • ASSESSMENT HUB</small></div><div class="gb-daily-hero-crest" aria-hidden="true">🏆</div></div><span class="daily-pill">✨ THEORY QUESTION</span><h1 class="daily-welcome-title">${esc(q.title)}</h1><span class="daily-welcome-subject">${esc(q.subject||'General')}${q.topic?' · '+esc(q.topic):''}</span><div class="gb-hero-stats">${statCells.map(c=>`<div><span aria-hidden="true">${c.icon}</span><b>${c.value}</b><small>${esc(c.label)}</small></div>`).join('')}</div>${signedInEmail?`<div class="gb-name-identity"><div><span>SIGNED IN AS</span><strong>${esc(dailyUi.studentName)}</strong><small>${esc(signedInEmail)}</small></div><button type="button" class="mini" onclick="changeCandidateName()">Not you? Switch account</button></div>`:`<div class="field"><label for="dailySignInEmail">Sign in with your email to continue</label><input id="dailySignInEmail" type="email" placeholder="you@example.com" required></div>`}<div class="daily-release-row"><small>Answer available: ${esc(formatDateTime(q.release_at))}</small>${q.close_at?`<small>Submit before: ${esc(formatDateTime(q.close_at))}</small>`:''}</div>${saved?`<button class="btn btn-light wide" onclick="location.href='${escAttr(saved)}'">View My Submission </button>`:open?`<button class="btn btn-primary wide" onclick="dailyConfirmIdentityThenBegin()">${dailyUi.guardActive?'Continue ': 'Yes, I’m Ready '}</button>`:'<div class="daily-closed">Submissions have closed for this theory question.</div>'}</section>`);return;
+   app.innerHTML=dailyStudentShell(`<section class="daily-student-card daily-welcome">${dailySafeImage(q.image_url)?`<div class="daily-cover-banner"><img src="${escAttr(dailySafeImage(q.image_url))}" alt="" loading="eager"></div>`:''}<div class="gb-daily-premium-hero"><img src="assets/icon.png" alt="Gifted Brainz" class="gb-daily-official-logo"><div class="gb-daily-hero-type"><strong>GIFTED <span>BRAINZ</span></strong><small>UTME 2027 • ASSESSMENT HUB</small></div><div class="gb-daily-hero-crest" aria-hidden="true">🏆</div></div><span class="daily-pill">✨ THEORY QUESTION</span><h1 class="daily-welcome-title">${esc(q.title)}</h1><span class="daily-welcome-subject">${esc(q.subject||'General')}${q.topic?' · '+esc(q.topic):''}</span><div class="gb-hero-stats">${statCells.map(c=>`<div><span aria-hidden="true">${c.icon}</span><b>${c.value}</b><small>${esc(c.label)}</small></div>`).join('')}</div>${signedInGoogle?`<div class="gb-name-identity"><div><span>GOOGLE ACCOUNT VERIFIED</span><strong>${esc(signedInName)}</strong><small>${esc(signedInEmail||'Signed in with Google')}</small></div><button type="button" class="mini" onclick="studentAccountLogout()">Not you? Sign out</button></div>`:`<div class="field"><strong>Google sign-in is required</strong><p class="sub">Use your Google account to verify your identity before starting this Theory Question.</p><button type="button" class="btn btn-primary wide" onclick="showStudentGoogleSignInForProtectedResource('Sign in with your Google account to continue to this Theory Question.')">Sign in with Google</button></div>`}<div class="daily-release-row"><small>Answer available: ${esc(formatDateTime(q.release_at))}</small>${q.close_at?`<small>Submit before: ${esc(formatDateTime(q.close_at))}</small>`:''}</div>${saved?`<button class="btn btn-light wide" onclick="location.href='${escAttr(saved)}'">View My Submission </button>`:open?`<button class="btn btn-primary wide" onclick="dailyConfirmIdentityThenBegin()">${dailyUi.guardActive?'Continue ': 'Yes, I’m Ready '}</button>`:'<div class="daily-closed">Submissions have closed for this theory question.</div>'}</section>`);return;
  }
  if(dailyUi.studentStage==='submitted'){
    const l=dailyUi.studentResult?.link||'';
@@ -282,20 +285,35 @@ function dailyStudentPaint(){applyStudentTheme();const q=dailyUi.challenge;
 async function dailyLoadChallenge(slug){
  dailyUi.studentStage='welcome';dailyUi.challenge=null;dailyUi.challengeError='';dailyUi.groupSequence=null;dailyUi.groupIndex=0;
  dailyUi.guardActive=false;dailyUi.guardViolations=0;dailyUi.guardLocked=false;dailyUi.guardNotice='';dailyStudentPaint();
+ if(!studentAuth?.token){
+  showStudentGoogleSignInForProtectedResource('Sign in with your Google account to enter this Theory Question. You will return to this same question automatically after signing in.');
+  return;
+ }
  try{
-   const d=await api('challenge-public',{query:{slug}});dailyUi.challenge=d.challenge;
-   dailyUi.groupSequence=Array.isArray(d.groupQuestions)&&d.groupQuestions.length>1?d.groupQuestions:null;
-   dailyUi.groupIndex=dailyUi.groupSequence?Math.max(0,dailyUi.groupSequence.findIndex(x=>x.id===d.challenge.id)):0;
-   dailyLoadQuestionLocalState(d.challenge);
-   // Same email identity as the rest of the hub — no separate name field here.
-   dailyUi.studentName=typeof candidateSavedEmail==='function'&&candidateSavedEmail()?emailDisplayName(candidateSavedEmail()):'';
-   const guard=dailyGuardRead(d.challenge),saved=dailyLocal(`gb:challenge-result:${d.challenge.id}`);
-   if(guard.started&&!saved){
-     dailyUi.guardActive=true;dailyUi.guardViolations=guard.violations;dailyUi.guardLocked=guard.locked;
-     dailyUi.studentStage='answer';dailyStartQuestionTimer();
-     if(guard.violations>0)dailyUi.guardNotice=`Previously recorded tab switches: ${guard.violations}/${DAILY_TAB_LIMIT}.`;
-   }
- }catch(e){dailyUi.challengeError=e.message;}
+  const profile=await candidateLoadGoogleStudent();
+  if(!profile?.authenticated){
+   showStudentGoogleSignInForProtectedResource('Sign in with your Google account to enter this Theory Question. You will return to this same question automatically after signing in.');
+   return;
+  }
+  dailyUi.studentName=profile.fullName||emailDisplayName(profile.email);
+  const data=await api('challenge-public',{query:{slug}});
+  dailyUi.challenge=data.challenge;
+  dailyUi.groupSequence=Array.isArray(data.groupQuestions)&&data.groupQuestions.length>1?data.groupQuestions:null;
+  dailyUi.groupIndex=dailyUi.groupSequence?Math.max(0,dailyUi.groupSequence.findIndex(x=>x.id===data.challenge.id)):0;
+  dailyLoadQuestionLocalState(data.challenge);
+  const guard=dailyGuardRead(data.challenge),saved=dailyLocal(`gb:challenge-result:${data.challenge.id}`);
+  if(guard.started&&!saved){
+   dailyUi.guardActive=true;dailyUi.guardViolations=guard.violations;dailyUi.guardLocked=guard.locked;
+   dailyUi.studentStage='answer';dailyStartQuestionTimer();
+   if(guard.violations>0)dailyUi.guardNotice=`Previously recorded tab switches: ${guard.violations}/${DAILY_TAB_LIMIT}.`;
+  }
+ }catch(error){
+  if(error?.payload?.studentAccountRequired||error?.status===401){
+   showStudentGoogleSignInForProtectedResource('Sign in with your Google account to enter this Theory Question. You will return to this same question automatically after signing in.');
+   return;
+  }
+  dailyUi.challengeError=error.message||'This Theory Question could not be loaded.';
+ }
  dailyStudentPaint();
  if(dailyUi.guardLocked)void dailyAutoForfeit();
 }
@@ -317,7 +335,7 @@ async function dailySaveStudentAnswer({forfeited=false,timedOut=false}={}){
  if(!forfeited&&!timedOut&&!photoMode&&answer.trim().length<10)return toast('Write an answer of at least 10 characters.');
  if(!forfeited&&!timedOut&&photoMode&&!dailyUi.photoImage)return toast('Take or choose a clear photo of your answers before submitting.');
  if(!forfeited&&dailyUi.photoBusy)return toast('Finish preparing the photograph first.');
- if(!forfeited&&studentName.length<2)return toast('Please sign in with your email first.');
+ if(!forfeited&&(!studentAuth?.token||studentName.length<2))return toast('Please sign in with your Google account first.');
  if(!forfeited&&!timedOut&&!(await appConfirm('Submit','Once submitted, you cannot edit your answer or submit again on this browser.','Submit')))return;
  // A guard violation can arrive while the manual confirmation is open.
  if(!forfeited&&dailyUi.guardLocked)return void dailyAutoForfeit();

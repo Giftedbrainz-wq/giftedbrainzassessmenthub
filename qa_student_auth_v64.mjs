@@ -29,7 +29,7 @@ assert.match(migration, /gb_student_email_verifications/);
 assert.match(migration, /enable row level security/i);
 assert.match(migration, /revoke all on table public.gb_student_email_verifications from anon, authenticated/i);
 assert.doesNotMatch(api, /student-password-reset-request|student-password-reset-confirm/);
-assert.match(html, /auth-gateway-v59\.js\?v=65\.9\.14/);
+assert.match(html, /auth-gateway-v59\.js\?v=65\.9\.15/);
 const workspace = read('./student-workspace-v59.js');
 const adminApp = app;
 assert.match(workspace, /programmeSubscriptionRows\.find\(function\(item\)\{return item\.status==='active';\}\)/);
@@ -66,7 +66,7 @@ assert.match(libraryMigration, /resourceType:String\(row.resource_type\|\|'\'\)/
 assert.match(libraryMigration, /resourceId:String\(row.resource_id\|\|'\'\)/);
 assert.match(libraryMigration, /subjectCourseId/);
 assert.match(libraryMigration, /source library were preserved/);
-assert.match(html, /app\.js\?v=65\.9\.14/);
+assert.match(html, /app\.js\?v=65\.9\.15/);
 const adminBootstrapStart = api.indexOf("if (action === 'admin-academy' && request.method === 'GET')");
 const adminBootstrapEnd = api.indexOf("if (action === 'admin-academy-library-migrate'", adminBootstrapStart);
 assert.ok(adminBootstrapStart >= 0 && adminBootstrapEnd > adminBootstrapStart);

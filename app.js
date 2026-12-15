@@ -819,7 +819,8 @@ function studentModuleLearningResources(course,module){
     const icon=type==='live'?'video':type==='video'?'play-circle':type==='resource'?'file':'book-open';
     const selected=String(item.id)===String(state.studentLessonId);
     const links=(item.media_url?'<a class="gb-learning-resource-inline-link" href="'+escAttr(item.media_url)+'" target="_blank" rel="noopener noreferrer">'+(type==='live'?'Join live class':type==='video'?'Watch video':'Open link')+'</a>':'')+(item.resource_url?'<a class="gb-learning-resource-inline-link" href="'+escAttr(item.resource_url)+'" target="_blank" rel="noopener noreferrer">Open resource</a>':'');
-    return '<article class="gb-learning-link-card gb-module-learning-card"><span>'+(window.gb62Icon?window.gb62Icon(icon,17):'')+'</span><div><strong>'+esc(item.title)+'</strong><small>'+label+(item.duration_minutes?' · '+Number(item.duration_minutes)+' min':'')+'</small></div><button class="gb-btn gb-btn-outline" '+(selected?'disabled':'')+' onclick="state.studentLessonId=&quot;'+escAttr(item.id)+'&quot;;render()">'+(selected?'Viewing':'Open lesson')+'</button>'+(links?'<div class="gb-learning-resource-links">'+links+'</div>':'')+'</article>';
+    const linkedQuiz=item.linkedQuiz?'<div class="gb-learning-linked-quiz"><span>CBT knowledge check</span><strong>'+esc(item.linkedQuiz.title)+'</strong><button type="button" class="gb-btn gb-btn-outline" onclick="studentAccountOpenAssessment(&quot;'+escAttr(item.linkedQuiz.slug)+'&quot;)">Open CBT</button></div>':'';
+    return '<article class="gb-learning-link-card gb-module-learning-card"><span>'+(window.gb62Icon?window.gb62Icon(icon,17):'')+'</span><div><strong>'+esc(item.title)+'</strong><small>'+label+(item.duration_minutes?' · '+Number(item.duration_minutes)+' min':'')+'</small></div><button class="gb-btn gb-btn-outline" '+(selected?'disabled':'')+' onclick="state.studentActiveModuleId=&quot;'+escAttr(module.id)+'&quot;;state.studentLessonId=&quot;'+escAttr(item.id)+'&quot;;render()">'+(selected?'Viewing':'Open lesson')+'</button>'+(links?'<div class="gb-learning-resource-links">'+links+'</div>':'')+linkedQuiz+'</article>';
   }).join('');
   const assignedCards=studentProgrammeResourcesPanel(course,assigned,module.id);
   const generalCards=studentProgrammeResourcesPanel(course,general,'');
@@ -953,8 +954,9 @@ function academyTopicCard(topic,index,lessons,assignedResources=[]){
   const lessonRows=lessons.map(resource=>{
     const icon=resource.lesson_type==='video'||resource.lesson_type==='live'?'video':resource.lesson_type==='resource'?'file':'file-text';
     const type=resource.lesson_type==='live'?'Live class link':resource.lesson_type==='video'?'Video lesson':resource.lesson_type==='resource'?'Learning material':'Reading / lesson';
+    const linkedQuiz=quizById.get(String(resource.linked_quiz_id||''));
     return '<div class="gb-academy-lesson-row"><span class="gb-academy-admin-resource-icon">'+(window.gb62Icon?window.gb62Icon(icon,17):'')+'</span>'+
-      '<div><strong>'+esc(resource.title)+'</strong><small>'+type+' · '+esc(resource.status)+'</small></div>'+
+      '<div><strong>'+esc(resource.title)+'</strong><small>'+type+' · '+esc(resource.status)+(linkedQuiz?' · CBT: '+esc(linkedQuiz.title):'')+'</small></div>'+
       '<button class="mini" onclick="academyOpenModal(&quot;lesson&quot;,&quot;'+escAttr(resource.id)+'&quot;)">Edit</button>'+
       '<button class="mini danger" onclick="academyDeleteItem(&quot;lesson&quot;,&quot;'+escAttr(resource.id)+'&quot;)">Delete</button></div>';
   }).join('');

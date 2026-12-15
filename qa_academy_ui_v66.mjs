@@ -75,7 +75,7 @@ assert.ok(app.includes('gbAcPoolSearch'));
 assert.ok(app.includes("academyFilterProgrammeResourcePicker('assessment')"));
 assert.ok(app.includes("academySetVisibleProgrammeResources('assessment',true)"));
 assert.ok(app.includes('data-programme-resource-item="assessment"'));
-assert.ok(app.includes('CBT Library mock tests — select one or more'));
+assert.ok(app.includes('CBT assessments — select one or more'));
 assert.ok(app.includes('These are assignments to existing central resources'));
 assert.ok(api.includes('moduleId=cleanText(body.moduleId)'));
 assert.ok(topicMigration.includes('A selected topic must belong to the selected subject and programme.'));

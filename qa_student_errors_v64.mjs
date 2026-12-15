@@ -276,9 +276,12 @@ assert.match(academyModalSource,/Subscription duration \(days, only when a price
 assert.match(academyModalSource,/Gifted Brainz student code/);
 assert.match(subjectModalSource,/Subject name/);
 assert.doesNotMatch(subjectModalSource,/duration/i);
-assert.match(academyModalSource,/data-programme-resource="assessment"/);
-assert.match(academyModalSource,/data-programme-resource="question_pool"/);
-assert.match(academyModalSource,/data-programme-resource="question_bank"/);
+assert.match(app,/data-programme-resource="assessment"/);
+assert.match(app,/data-programme-resource="assignment"/);
+assert.match(app,/data-programme-resource="question_pool"/);
+assert.match(app,/data-programme-resource="theory_question"/);
+assert.doesNotMatch(app,/data-programme-resource="question_bank"/);
+assert.match(app,/academyOpenTopicResourceMenu/);
 const topicAdminSource = app.slice(app.indexOf('async function academyToggleTopicCompletion'),app.indexOf('function academyOpenModal'));
 assert.match(topicAdminSource,/admin-academy-topic-complete/);
 assert.match(app,/Completed by administrator/);

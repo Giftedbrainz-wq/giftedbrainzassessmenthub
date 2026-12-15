@@ -1270,7 +1270,7 @@ async function academySaveModal(){
       const moduleId=String(i.moduleId||'');
       if(!subjectCourseId||!moduleId)throw new Error('Select a topic before adding a resource.');
       const existing=(academyAdminData().programmeResources||[]).filter(r=>String(r.programme_id)===String(programme.id)).map(r=>({subjectCourseId:r.subject_course_id||'',moduleId:r.module_id||'',resourceType:r.resource_type,resourceId:String(r.resource_id)}));
-      const selected=$('[data-programme-resource]:checked').map(el=>({subjectCourseId,moduleId,resourceType:el.dataset.programmeResource,resourceId:el.dataset.resourceId}));
+      const selected=$$('[data-programme-resource]:checked').map(el=>({subjectCourseId,moduleId,resourceType:el.dataset.programmeResource,resourceId:el.dataset.resourceId}));
       if(!selected.length)throw new Error('Select at least one item to add to this topic.');
       const resourceKey=r=>[r.subjectCourseId||'',r.moduleId||'',r.resourceType||'',r.resourceId||''].join('|');
       const merged=new Map(existing.map(r=>[resourceKey(r),r]));

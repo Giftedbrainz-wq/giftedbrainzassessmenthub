@@ -15,10 +15,10 @@ for (const label of ['Video lessons','Live class links','Documents and learning 
   assert.ok(app.includes(label), 'Add Resource menu must include: ' + label);
 }
 assert.match(app, /academyChooseTopicResource\(kind\)/);
-assert.match(app, /const selected=\\$\\$\\('\[data-programme-resource\]:checked'\)\.map\(/,
-  'Resource saving must collect all checked resource inputs as an array.');
-assert.doesNotMatch(app, /const selected=\\$\\('\[data-programme-resource\]:checked'\)\.map\(/,
-  'Resource saving must not call .map() on a single-element selector.');
+assert.ok(app.includes("const selected=$$('[data-programme-resource]:checked').map("),
+  'Resource saving must collect all checked resource inputs with the multi-element selector.');
+assert.ok(!app.includes("const selected=$('[data-programme-resource]:checked').map("),
+  'Resource saving must never call .map() on the single-element selector.');
 assert.match(app, /academyOpenModal\('lesson','',moduleId,kind\)/);
 assert.match(app, /resourceKind:resourceKind\|\|'question-practice'/);
 for (const type of ['assessment','assignment','question_pool','theory_question']) {
@@ -45,7 +45,7 @@ assert.match(migration,/public\.daily_challenges/);
 assert.ok(!migration.includes("v_type = 'question_bank'"));
 assert.match(api,/modules:modulesWithProgrammeResources/);
 assert.match(html,/academy-learning-resources-v81\.css\?v=65\.9\.16/);
-assert.match(html,/app\.js\?v=65\.9\.15&google-only=1&academy-topic-add-resource=1/);
+assert.match(html,/app\\.js\\?v=65\\.9\\.17&google-only=1&academy-topic-add-resource=1/);
 for (const selector of ['.gb-academy-resource-choice-list','.gb-academy-resource-choice','.gb-academy-add-resource-button','.gb-academy-resource-picker-context']) {
   assert.ok(css.includes(selector), 'Missing style: '+selector);
 }

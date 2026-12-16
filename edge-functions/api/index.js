@@ -3608,7 +3608,7 @@ async function handler(context) {
         const saved = await sbRpc(context, 'gb_admin_save_academy_programme', {
           p_programme_id:id, p_name:name, p_description:description, p_details:details,
           p_image_url:imageUrl, p_status:status, p_access_mode:accessMode,
-          p_price_kobo:Math.round(priceNgn*100), p_subscription_days:priceNgn>0?subscriptionDays:0,
+          p_price_kobo:Math.round(priceNgn*100), p_subscription_days:subscriptionDays,
           p_duration_label:durationLabel, p_cta_label:ctaLabel, p_cta_url:ctaUrl,
           p_outline:outline
         });

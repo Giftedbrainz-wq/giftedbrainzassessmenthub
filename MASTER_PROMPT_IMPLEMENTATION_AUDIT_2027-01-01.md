@@ -149,7 +149,7 @@ This phase does not claim to track video watch duration, live-class attendance, 
 - No production database migration, Supabase data mutation, student record mutation or deployment has been performed for this phase.
 - The new Academy progress path uses the existing student/lesson progress, assignments/submissions, CBT attempts and Daily Challenge submission records. The v86 plan-version migration remains un-applied.
 
-The full GitHub Actions result for the current branch head must be green before Phase 2 is considered verified. Static QA does not replace a browser-based acceptance test using at least one student with incomplete work, one student with submitted work, an untracked Question Pool/Question Bank topic, and a live-class link.
+The full GitHub Actions verification suite passed on current branch head `769ff6cea1c991adf828a671be04a57ed28d3379` in run [53219027833](https://github.com/Giftedbrainz-wq/giftedbrainzassessmenthub/actions/runs/53219027833). This included the new Academy progress and resource-access regression checks as well as the existing application suite. Static QA does not replace browser-based acceptance using at least one student with incomplete work, one with submitted work, an untracked Question Pool/Question Bank topic, and a live-class link; those manual browser scenarios remain outstanding.
 
 ### Remaining priority gaps
 

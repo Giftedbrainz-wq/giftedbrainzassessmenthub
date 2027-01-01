@@ -348,7 +348,7 @@
     }else if(courses.length){
       coursePanel='<div class="gb-student-course-grid gb-student-course-grid-preview">'+courses.slice(0,2).map(function(course){
         var progress=Math.max(0,Math.min(100,Number(course.progressPercent)||0));
-        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">'+(course.cover_image_url?'<img src="'+escAttr(course.cover_image_url)+'" alt="">':'<span class="gb61-course-placeholder">'+(window.gb62Icon?window.gb62Icon('sparkles',22):'')+'</span>')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACADEMY COURSE</span><h3>'+esc(course.title)+'</h3><p>'+esc(course.description||'Continue your guided learning programme.')+'</p><div class="gb-student-course-progress"><span style="width:'+progress+'%"></span></div><small>'+progress+'% complete · '+(Number(course.completedLessons)||0)+'/'+(Number(course.totalLessons)||0)+' lessons</small><button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountOpenCourse(\''+escAttr(course.id)+'\')">Continue learning <b></b></button></div></article>';
+        return '<article class="gb-student-course-card"><div class="gb-student-course-cover">'+(course.cover_image_url?'<img src="'+escAttr(course.cover_image_url)+'" alt="">':'<span class="gb61-course-placeholder">'+(window.gb62Icon?window.gb62Icon('sparkles',22):'')+'</span>')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACADEMY COURSE</span><h3>'+esc(course.title)+'</h3><p>'+esc(course.description||'Continue your guided learning programme.')+'</p><div class="gb-student-course-progress"><span style="width:'+progress+'%"></span></div><small>'+progress+'% complete · '+(Number(course.completedLessons)||0)+'/'+(Number(course.totalLessons)||0)+' lessons</small><button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountContinueLearning(\''+escAttr(course.id)+'\',\''+escAttr(course.currentStudyingTopic&&course.currentStudyingTopic.id||'')+'\')">Continue learning <b></b></button></div></article>';
       }).join('')+'</div>';
     }else{
       coursePanel='<div class="gb-portal-empty gb-account-academy-empty"><span>🎓</span><strong>You are not enrolled in an Academy course yet</strong><p>Explore available courses or check with the administrator about assigned enrolments.</p><button type="button" class="gb-btn gb-btn-outline" onclick="studentAccountNavigate(\'my-academy\')">Explore My Academy </button></div>';
@@ -951,7 +951,7 @@ function studentAccountTopicPage(){
     }else{
       content='<div class="gb-portal-empty"><span class="gb-academy-empty-icon">'+(window.gb62Icon?window.gb62Icon('graduation',26):'')+'</span><strong>You do not have an active Academy programme yet</strong><p>Browse public programmes or view private programme prices and subscription terms. A private programme unlocks its subjects, topics, learning materials and assigned assessments after payment is verified.</p><button type="button" class="gb-btn gb-btn-outline" onclick="openStudentAcademyCatalogue()">Browse Academy programmes </button></div>';
     }
-    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('GIFTED BRAINZ ACADEMY','My Academy','Your programmes, subjects, administrator-confirmed topic completion and learning resources.')+content+'</section>');
+    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('GIFTED BRAINZ ACADEMY','My Academy','Your programmes, subjects, recorded topic progress and learning resources.')+content+'</section>');
   }
 
 

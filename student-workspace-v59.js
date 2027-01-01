@@ -553,6 +553,21 @@
     state.studentPortalPage='topic';
     render();
   }
+  function studentAccountContinueLearning(courseId,topicId){
+    courseId=String(courseId||'');
+    var course=studentAcademyCourseById(courseId);
+    if(!course)return toast('This subject is not available in your programme.');
+    var modules=(course.modules||[]).slice().sort(function(a,b){return Number(a.sort_order||0)-Number(b.sort_order||0);});
+    var current=modules.find(function(module){return !(module.studentCompleted===true||module.is_completed===true);})||null;
+    var destination=String(topicId||current&&current.id||'');
+    state.studentProgrammeId=String(course.portal_programme_id||state.studentProgrammeId||'');
+    state.studentSubjectCourseId=courseId;
+    state.studentTopicId=destination;
+    state.studentResourceType='';
+    state.studentResourceId='';
+    state.studentPortalPage=destination?'topic':'subject';
+    render();
+  }
   function studentAccountOpenAcademyResource(type,resourceId){
     type=String(type||'');
     resourceId=String(resourceId||'');
@@ -634,7 +649,10 @@
         '<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">PRIVATE PROGRAMME</span><h1>'+esc(programme.name)+'</h1><p>'+esc(programme.description||'A private programme shared with selected students.')+'</p></header>'+
         '<div class="gb-academy-learning-empty"><strong>Confirm programme access</strong><p>Open the shared programme link while signed in to add it to your Academy workspace.</p><button type="button" class="gb-btn gb-btn-gold" onclick="studentSubmitProgrammePassword(&quot;'+escAttr(programme.id)+'&quot;, &quot;&quot;)">Continue to programme</button></div></section>');
     }
-    var subjects=(state.studentAcademyData&&state.studentAcademyData.courses||[]).filter(function(course){return String(course.portal_programme_id||'')===String(programme.id);});
+    var subjects=(state.studentAcademyData&&state.studentAcademyData.courses||[]).filter(function(course){return String(course.portal_programme_id||'')===String(programme.id);}).slice().sort(function(a,b){
+      var left=Date.parse(a.created_at||'')||0,right=Date.parse(b.created_at||'')||0;
+      return left-right||String(a.title||'').localeCompare(String(b.title||''));
+    });
     var subscriptions=(state.studentAcademyData&&state.studentAcademyData.programmeSubscriptions||[]).filter(function(row){return String(row.programmeId||'')===String(programme.id);});
     var subscription=subscriptions.find(function(row){return row.status==='active';})||subscriptions.find(function(row){return row.status==='scheduled';})||subscriptions[0]||null;
     var priceKobo=Number(programme.price_kobo||0);
@@ -648,13 +666,40 @@
     if(hasPrice&&paidActive&&subscription.endsAt){
       accessNote='<span class="gb-academy-learning-access">'+academyOutlineIcon('shield',14)+' Access ends '+esc(formatDateTime(subscription.endsAt))+'</span>';
     }
+    var totalTopics=subjects.reduce(function(total,course){return total+(Number(course.totalTopics)||0);},0);
+    var completedTopics=subjects.reduce(function(total,course){return total+(Number(course.completedTopics)||0);},0);
+    var totalTrackedResources=subjects.reduce(function(total,course){return total+(Number(course.totalTrackedResources)||0);},0);
+    var completedTrackedResources=subjects.reduce(function(total,course){return total+(Number(course.completedTrackedResources)||0);},0);
+    var programmePercent=totalTopics?Math.round(completedTopics/totalTopics*100):0;
+    var topicSequence=[];
+    subjects.forEach(function(course){
+      (course.modules||[]).slice().sort(function(a,b){return Number(a.sort_order||0)-Number(b.sort_order||0);}).forEach(function(topic){
+        topicSequence.push({course:course,topic:topic});
+      });
+    });
+    var currentIndex=topicSequence.findIndex(function(entry){return !(entry.topic.studentCompleted===true||entry.topic.is_completed===true);});
+    var currentEntry=currentIndex>=0?topicSequence[currentIndex]:null;
+    var nextEntry=currentIndex>=0?topicSequence.slice(currentIndex+1).find(function(entry){return !(entry.topic.studentCompleted===true||entry.topic.is_completed===true);})||null:null;
+    var studySequence='';
+    if(currentEntry){
+      studySequence='<section class="gb-academy-study-sequence"><div class="gb-academy-sequence-card current"><span class="gb-portal-kicker">CURRENT STUDYING</span><strong>'+esc(currentEntry.topic.title)+'</strong><small>'+esc(currentEntry.course.title)+'</small><button type="button" class="gb-btn gb-btn-gold" onclick="studentAccountContinueLearning(&quot;'+escAttr(currentEntry.course.id)+'&quot;,&quot;'+escAttr(currentEntry.topic.id)+'&quot;)">Continue learning</button></div>'+
+        (nextEntry?'<div class="gb-academy-sequence-card next"><span class="gb-portal-kicker">UP NEXT</span><strong>'+esc(nextEntry.topic.title)+'</strong><small>'+esc(nextEntry.course.title)+'</small></div>':'<div class="gb-academy-sequence-card next"><span class="gb-portal-kicker">UP NEXT</span><strong>No further topic in the current programme sequence</strong><small>Continue with the remaining programme activities.</small></div>')+
+        '</section>';
+    }else{
+      studySequence='<section class="gb-academy-study-sequence"><div class="gb-academy-sequence-card complete"><span class="gb-portal-kicker">PROGRAMME PROGRESS</span><strong>All tracked topics are complete</strong><small>Review your subjects or continue practising with the assigned resources.</small><button type="button" class="gb-btn gb-btn-outline" onclick="studentAccountContinueLearning(&quot;'+escAttr(subjects[0]?.id||'')+'&quot;)">Review subjects</button></div></section>';
+    }
     var cards=subjects.map(function(course){
       var topicCount=Number(course.totalTopics)||0;
-      var resourceCount=Number(course.totalLessons)||0;
-      return '<button type="button" class="gb-academy-learning-card gb-academy-subject-card" onclick="studentAccountOpenSubject(&quot;'+escAttr(course.id)+'&quot;)">'+
-        '<span class="gb-academy-learning-card-icon"><span class="gb-academy-emoji-icon" aria-hidden="true">'+esc(course.icon_emoji||'📘')+'</span></span>'+
-        '<span class="gb-academy-learning-card-copy"><strong>'+esc(course.title)+'</strong><small>'+esc(course.description||'Explore this subject and its learning topics.')+'</small><em>'+topicCount+' topics · '+resourceCount+' resources</em></span>'+
-        '<span class="gb-academy-learning-card-arrow">'+academyOutlineIcon('arrow-right',17)+'</span></button>';
+      var completed=Number(course.completedTopics)||0;
+      var percent=Number(course.progressPercent)||0;
+      var current=course.currentStudyingTopic||null;
+      return '<article class="gb-academy-learning-card gb-academy-subject-card">'+
+        '<span class="gb-academy-learning-card-icon">'+academyOutlineIcon('book-open',20)+'</span>'+
+        '<span class="gb-academy-learning-card-copy"><strong>'+esc(course.title)+'</strong><small>'+esc(course.description||'Explore this subject and its learning topics.')+'</small><em>'+completed+'/'+topicCount+' topics completed · '+percent+'%</em>'+
+        '<span class="gb-academy-subject-progress"><span style="width:'+percent+'%"></span></span>'+
+        (current?'<small>Current: '+esc(current.title)+'</small>':'<small>'+(topicCount?'All tracked topics completed':'Topics ready to begin')+'</small>')+'</span>'+
+        (current?'<button type="button" class="gb-btn gb-btn-gold gb-academy-subject-continue" onclick="studentAccountContinueLearning(&quot;'+escAttr(course.id)+'&quot;,&quot;'+escAttr(current.id)+'&quot;)">Continue</button>':'<button type="button" class="gb-btn gb-btn-outline gb-academy-subject-continue" onclick="studentAccountOpenSubject(&quot;'+escAttr(course.id)+'&quot;)">View subject</button>')+
+        '</article>';
     }).join('');
     var paymentPanel=paymentRequired
       ?'<div class="gb-academy-learning-empty gb-academy-payment-required"><strong>Payment is required to unlock this programme</strong><p>This programme costs '+priceText+(Number(programme.subscription_days||0)>0?' for '+Number(programme.subscription_days)+' days':'')+'. Private access and payment are separate; your programme access has been recognised.</p><button type="button" class="gb-btn gb-btn-gold" onclick="studentOpenProgrammePaymentOptions(&quot;'+escAttr(programme.id)+'&quot;)">View payment options</button></div>'
@@ -664,15 +709,17 @@
       :'';
     return portalShell('<section class="gb-academy-learning-page">'+
       academyStudentBack('My Academy','studentAccountBackToAcademy()')+
-      '<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">PROGRAMME DETAILS</span><h1>'+esc(programme.name)+'</h1><p>'+esc(programme.description||'Explore the subjects and guided learning resources in this programme.')+'</p>'+accessNote+'</header>'+
+      '<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">PROGRAMME DASHBOARD</span><h1>'+esc(programme.name)+'</h1><p>'+esc(programme.description||'Your programme, subjects and learning progress.')+'</p>'+accessNote+'</header>'+
       ((programme.image_url||programme.details)?'<article class="gb-academy-programme-overview">'+(programme.image_url?'<div class="gb-academy-programme-overview-image"><img src="'+escAttr(programme.image_url)+'" alt="'+escAttr(programme.name)+'"></div>':'')+(programme.details?'<div class="gb-academy-programme-overview-copy"><span class="gb-portal-kicker">PROGRAMME OVERVIEW</span><p>'+esc(programme.details)+'</p></div>':'')+'</article>':'')+
+      '<section class="gb-academy-programme-progress"><div class="gb-academy-progress-heading"><div><span class="gb-portal-kicker">YOUR PROGRESS</span><h2>'+programmePercent+'% complete</h2></div><strong>'+completedTopics+' / '+totalTopics+' topics</strong></div><div class="gb-academy-programme-progress-track"><span style="width:'+programmePercent+'%"></span></div><div class="gb-academy-progress-metrics"><span>'+subjects.length+' subjects</span><span>'+completedTrackedResources+' / '+totalTrackedResources+' recorded activities</span></div></section>'+
       (refreshWarning?refreshWarning:'')+
       (paymentPanel?paymentPanel:'')+
-      '<section class="gb-academy-learning-section"><div class="gb-academy-learning-section-head"><div><span class="gb-portal-kicker">LEARNING CONTENT</span><h2>Available subjects</h2></div><small>'+subjects.length+' subject(s)</small></div>'+
-      (cards?'<div class="gb-academy-learning-list">'+cards+'</div>':(paymentRequired?'':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('book-open',24)+'<strong>No subjects have been published yet</strong><p>The administrator will add subjects to this programme.</p></div>'))+
+      studySequence+
+      '<section class="gb-academy-learning-section"><div class="gb-academy-learning-section-head"><div><span class="gb-portal-kicker">LEARNING CONTENT</span><h2>Programme subjects</h2></div><small>'+subjects.length+' subject(s)</small></div>'+
+      (cards?'<div class="gb-academy-programme-subject-grid">'+cards+'</div>':(paymentRequired?'':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('book-open',24)+'<strong>No subjects have been published yet</strong><p>The administrator will add subjects to this programme.</p></div>'))+
       '</section></section>');
   }
-  function studentAccountSubjectPage(){
+    function studentAccountSubjectPage(){
     var course=studentAcademyCourseById(state.studentSubjectCourseId);
     if(!course)return portalShell('<section class="gb-academy-learning-page">'+academyStudentBack('Programme','studentAccountOpenProgramme(state.studentProgrammeId)')+'<div class="gb-academy-learning-empty"><strong>Subject not found</strong><p>Return to the programme and choose an available subject.</p></div></section>');
     var modules=(course.modules||[]).slice().sort(function(a,b){return Number(a.sort_order||0)-Number(b.sort_order||0);});

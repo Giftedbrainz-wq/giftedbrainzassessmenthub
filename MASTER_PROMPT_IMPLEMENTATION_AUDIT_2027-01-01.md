@@ -117,3 +117,45 @@ The working branch restores that migration. Its intended behaviour is to preserv
 Branch: `master-prompt-phase-1-ci-repair`
 
 This branch is intended to repair the missing v86 migration and retain this audit as the implementation baseline. It is not merged into `main`, the migration is not applied to the connected production database, and the requested feature phases are not represented as completed merely because they are documented here.
+
+
+## 7. Implementation update — 2 January 2027
+
+### Phase 1 — shared dark design foundation
+
+A shared design foundation has been added in `global-dark-foundation-v87.css` and loaded after the existing feature styles. The layer provides a near-black page foundation, dark navy surfaces, muted text, gold primary actions, and restrained blue, green, purple and amber status accents. It covers the existing administrator shell, public/student workspace, Academy and CBT/result surfaces; it does not replace the existing components or their event handlers.
+
+The responsive/accessibility layer retains the existing page structure, includes narrow-screen adjustments, visible keyboard focus and reduced-motion support. Static regression checks are in `qa_global_dark_foundation_v87.mjs`.
+
+### Phase 2 — Academy student progress and learning sequence
+
+The `student-academy` API now separates administrator completion metadata from each learner's own progress:
+
+- `adminIsCompleted`, `adminCompletedAt` and `adminCompletedBy` preserve the administrator's topic flag for administrative reference.
+- `studentCompleted` and the student-facing `is_completed` are computed from records tied to the authenticated student's ID.
+- Lesson completion, live-class link access, submitted Academy assignments, submitted programme CBT assessments and submitted Theory Question work contribute to the progress calculation.
+- The programme and subject views display topic completion percentages, activity counts, **Current Studying** and **Up Next**. The main student dashboard's Continue Learning action now opens the current topic rather than dropping the learner at the top of the course.
+- Programme subjects follow their existing creation sequence (oldest first), while topics and lessons follow their administrator-defined sort order. The current schema has no subject-level `sort_order` field, so a dedicated administrator-controlled subject reorder field remains a future enhancement.
+- Clicking a published video or document link records resource access through the authenticated server route. A live-class link records only `in_progress` link access; the interface explicitly says this is not attendance. The server does not allow a live link to be promoted to completed by the manual content-completion action.
+- Question Bank and Question Pool resources are included in the visible progress denominator as currently untracked activities. A topic containing either is not marked complete merely because its other activities are complete. These two resource types need student-linked activity records before they can be counted as completed.
+
+This phase does not claim to track video watch duration, live-class attendance, or Question Bank/Question Pool activity completion. It records a student opening a link and explicit lesson/assignment/assessment submission events. The app should continue to present those distinctions plainly.
+
+### Phase 2 validation and safety
+
+- Added `qa_academy_student_topic_progress_v88.mjs` to the full `npm run check` workflow.
+- Added `academy-progress-v88.css` and loaded it after the shared dark foundation.
+- Refreshed the `app.js` and `student-workspace-v59.js` cache keys for this branch's updated bundles.
+- No production database migration, Supabase data mutation, student record mutation or deployment has been performed for this phase.
+- The new Academy progress path uses the existing student/lesson progress, assignments/submissions, CBT attempts and Daily Challenge submission records. The v86 plan-version migration remains un-applied.
+
+The full GitHub Actions result for the current branch head must be green before Phase 2 is considered verified. Static QA does not replace a browser-based acceptance test using at least one student with incomplete work, one student with submitted work, an untracked Question Pool/Question Bank topic, and a live-class link.
+
+### Remaining priority gaps
+
+1. Add student-linked Question Pool practice and Question Bank answer records so those activities can participate in progress.
+2. Add an administrator-controlled subject sequence field/editor rather than relying on programme subject creation order.
+3. Add reliable media access/preview handling and the Cloudinary upload/migration compatibility layer.
+4. Implement Study Planner and the wider Preparation Centre (Mistake Book, flashcards, AI Tutor and readiness indicators).
+5. Implement the separate exam-and-subject multiple-choice Daily Challenge generator and the three distinct leaderboard calculations. Preserve the existing written-response Daily Challenge.
+6. Continue the remaining quality/security/mobile acceptance work, then prepare a reviewed deployment plan.

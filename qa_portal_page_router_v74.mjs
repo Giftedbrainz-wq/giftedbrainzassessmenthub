@@ -54,7 +54,7 @@ assert.ok(app.includes('class="gb-portal-nav"'));
 assert.ok(app.includes('class="gb-portal-actions"'));
 assert.ok(html.includes('portal-v52.css?v=65.9.6'));
 
-assert.ok(html.includes('app.js?v=65.9.20'),
+assert.ok(html.includes('app.js?v=65.9.21'),
   'The repaired app must use a new cache key.');
 assert.equal(pkg.version, '65.9.19');
 assert.match(pkg.scripts.check, /qa_portal_page_router_v74\.mjs/,

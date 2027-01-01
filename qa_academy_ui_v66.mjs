@@ -98,11 +98,17 @@ assert.ok(topicPageStart > subjectPageStart && resourcePageStart > topicPageStar
 const programmePage = workspace.slice(programmePageStart, subjectPageStart);
 const subjectPage = workspace.slice(subjectPageStart, topicPageStart);
 const topicPage = workspace.slice(topicPageStart, resourcePageStart);
-assert.match(programmePage, /PROGRAMME DETAILS/);
-assert.match(programmePage, /Available subjects/);
-assert.doesNotMatch(programmePage, /topics\.length|completed.*topic/i,
-  'Programme page should not mix topic lists or topic progress into subject selection.');
+assert.match(programmePage, /PROGRAMME DASHBOARD/);
+assert.match(programmePage, /Programme subjects/);
+assert.match(programmePage, /completedTopics/);
+assert.match(programmePage, /CURRENT STUDYING/);
+assert.match(programmePage, /UP NEXT/);
+assert.match(programmePage, /studentAccountContinueLearning/);
+assert.doesNotMatch(programmePage, /studentAccountOpenTopic/,
+  'Programme dashboard must not render the detailed topic list; that stays on the subject page.');
 assert.match(subjectPage, /gb-academy-learning-subject-intro/);
+assert.match(subjectPage, /YOUR PROGRESS/);
+assert.match(subjectPage, /TOPIC SEQUENCE/);
 assert.match(subjectPage, /studentAccountOpenTopic/);
 assert.doesNotMatch(subjectPage, /course\.description|topic\.description|resource\(s\)|topic\(s\)/i,
   'Subject page should focus on topic selection rather than descriptions and resource counts.');

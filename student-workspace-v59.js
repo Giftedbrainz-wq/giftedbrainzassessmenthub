@@ -723,28 +723,49 @@
     var course=studentAcademyCourseById(state.studentSubjectCourseId);
     if(!course)return portalShell('<section class="gb-academy-learning-page">'+academyStudentBack('Programme','studentAccountOpenProgramme(state.studentProgrammeId)')+'<div class="gb-academy-learning-empty"><strong>Subject not found</strong><p>Return to the programme and choose an available subject.</p></div></section>');
     var modules=(course.modules||[]).slice().sort(function(a,b){return Number(a.sort_order||0)-Number(b.sort_order||0);});
+    var totalTopics=Number(course.totalTopics)||modules.length;
+    var completedTopics=Number(course.completedTopics)||modules.filter(function(topic){return topic.studentCompleted===true;}).length;
+    var percent=Number(course.progressPercent)||0;
+    var currentIndex=modules.findIndex(function(topic){return !(topic.studentCompleted===true||topic.is_completed===true);});
+    var currentTopic=currentIndex>=0?modules[currentIndex]:null;
+    var nextTopic=currentIndex>=0?modules.slice(currentIndex+1).find(function(topic){return !(topic.studentCompleted===true||topic.is_completed===true);})||null:null;
     var hasSupplementary=(course.programmeResources||[]).some(function(item){return !item.module_id;})||(course.assignments||[]).some(function(item){return !item.module_id;});
     var cards=modules.map(function(topic){
+      var completed=topic.studentCompleted===true||topic.is_completed===true;
+      var tracked=Number(topic.totalTrackedResources)||0;
+      var recorded=Number(topic.completedTrackedResources)||0;
+      var topicPercent=Number(topic.studentProgressPercent)||0;
+      var status=completed?'Completed':tracked?recorded+'/'+tracked+' activities recorded':'Ready to start';
       return '<button type="button" class="gb-academy-learning-card gb-academy-topic-card" onclick="studentAccountOpenTopic(&quot;'+escAttr(topic.id)+'&quot;)">'+
-        '<span class="gb-academy-learning-card-icon">'+academyOutlineIcon('file-text',20)+'</span>'+
-        '<span class="gb-academy-learning-card-copy"><strong>'+esc(topic.title)+'</strong></span>'+
-        (topic.is_completed?'<span class="gb-academy-topic-complete" title="Completed by administrator" aria-label="Completed by administrator">'+academyOutlineIcon('check',16)+'</span>':'')+
+        '<span class="gb-academy-learning-card-icon">'+academyOutlineIcon(completed?'check-circle':'file-text',20)+'</span>'+
+        '<span class="gb-academy-learning-card-copy"><strong>'+esc(topic.title)+'</strong><small>'+esc(status)+'</small><span class="gb-academy-subject-progress"><span style="width:'+topicPercent+'%"></span></span></span>'+
+        (completed?'<span class="gb-academy-topic-complete" title="Completed" aria-label="Completed">'+academyOutlineIcon('check',16)+'</span>':'')+
         '<span class="gb-academy-learning-card-arrow">'+academyOutlineIcon('arrow-right',17)+'</span></button>';
     }).join('');
     if(hasSupplementary){
       cards+='<button type="button" class="gb-academy-learning-card gb-academy-topic-card gb-academy-supplementary-card" onclick="studentAccountOpenTopic(&quot;__supplementary__&quot;)">'+
         '<span class="gb-academy-learning-card-icon">'+academyOutlineIcon('clipboard',20)+'</span>'+
-        '<span class="gb-academy-learning-card-copy"><strong>Additional practice and resources</strong></span>'+
+        '<span class="gb-academy-learning-card-copy"><strong>Additional practice and resources</strong><small>Subject-wide activities and materials</small></span>'+
         '<span class="gb-academy-learning-card-arrow">'+academyOutlineIcon('arrow-right',17)+'</span></button>';
+    }
+    var sequence='';
+    if(currentTopic){
+      sequence='<section class="gb-academy-subject-sequence"><div><span class="gb-portal-kicker">CURRENT STUDYING</span><strong>'+esc(currentTopic.title)+'</strong></div>'+
+        (nextTopic?'<div><span class="gb-portal-kicker">UP NEXT</span><strong>'+esc(nextTopic.title)+'</strong></div>':'<div><span class="gb-portal-kicker">UP NEXT</span><strong>No further topic in this subject</strong></div>')+
+        '<button type="button" class="gb-btn gb-btn-gold" onclick="studentAccountContinueLearning(&quot;'+escAttr(course.id)+'&quot;,&quot;'+escAttr(currentTopic.id)+'&quot;)">Continue learning</button></section>';
+    }else if(totalTopics){
+      sequence='<section class="gb-academy-subject-sequence complete"><div><span class="gb-portal-kicker">SUBJECT PROGRESS</span><strong>All tracked topics are complete</strong></div></section>';
     }
     return portalShell('<section class="gb-academy-learning-page">'+
       academyStudentBack('Programme','studentAccountOpenProgramme(state.studentProgrammeId)')+
-      '<header class="gb-academy-learning-intro gb-academy-learning-subject-intro"><h1>'+esc(course.title)+'</h1></header>'+
-      '<section class="gb-academy-learning-section">'+
+      '<header class="gb-academy-learning-intro gb-academy-learning-subject-intro"><span class="gb-portal-kicker">SUBJECT OVERVIEW</span><h1>'+esc(course.title)+'</h1><p>'+esc(course.description||'Work through the topics in the order set for this subject.')+'</p></header>'+
+      '<section class="gb-academy-programme-progress"><div class="gb-academy-progress-heading"><div><span class="gb-portal-kicker">YOUR PROGRESS</span><h2>'+percent+'% complete</h2></div><strong>'+completedTopics+' / '+totalTopics+' topics</strong></div><div class="gb-academy-programme-progress-track"><span style="width:'+percent+'%"></span></div><div class="gb-academy-progress-metrics"><span>'+Number(course.completedLessons||0)+' / '+Number(course.totalLessons||0)+' lessons accessed or completed</span><span>'+Number(course.completedTrackedResources||0)+' / '+Number(course.totalTrackedResources||0)+' recorded activities</span></div></section>'+
+      sequence+
+      '<section class="gb-academy-learning-section"><div class="gb-academy-learning-section-head"><div><span class="gb-portal-kicker">TOPIC SEQUENCE</span><h2>Topics</h2></div><small>'+modules.length+' topic(s)</small></div>'+
       (cards?'<div class="gb-academy-learning-list">'+cards+'</div>':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('file-text',24)+'<strong>No topics have been published yet</strong></div>')+
       '</section></section>');
   }
-  function studentAccountTopicPage(){
+function studentAccountTopicPage(){
     var course=studentAcademyCourseById(state.studentSubjectCourseId);
     if(!course)return portalShell('<section class="gb-academy-learning-page">'+academyStudentBack('My Academy','studentAccountBackToAcademy()')+'<div class="gb-academy-learning-empty"><strong>Subject not found</strong></div></section>');
     var supplementary=state.studentTopicId==='__supplementary__';
@@ -785,10 +806,18 @@
       });
     }
     var title=supplementary?'Additional practice and resources':topic.title;
-    var completed=topic&&topic.is_completed===true;
+    var completed=topic&&topic.studentCompleted===true;
+    var totalTracked=topic?Number(topic.totalTrackedResources)||0:0;
+    var recorded=topic?Number(topic.completedTrackedResources)||0:0;
+    var progressPercent=topic?Number(topic.studentProgressPercent)||0:0;
+    var topicStatus=completed?'Completed':totalTracked?recorded+' of '+totalTracked+' activities recorded':'No tracked activities have been recorded yet';
+    var progressPanel=!supplementary
+      ?'<section class="gb-academy-topic-progress"><div class="gb-academy-progress-heading"><div><span class="gb-portal-kicker">YOUR TOPIC PROGRESS</span><h2>'+esc(topicStatus)+'</h2></div><strong>'+progressPercent+'%</strong></div><div class="gb-academy-programme-progress-track"><span style="width:'+progressPercent+'%"></span></div></section>'
+      :'';
     return portalShell('<section class="gb-academy-learning-page">'+
       academyStudentBack('Subject','studentAccountOpenSubject(state.studentSubjectCourseId)')+
-      '<header class="gb-academy-learning-intro gb-academy-learning-topic-intro"><h1>'+esc(title)+'</h1>'+(completed?'<span class="gb-academy-learning-access">'+academyOutlineIcon('check',14)+' Completed by administrator</span>':'')+'</header>'+
+      '<header class="gb-academy-learning-intro gb-academy-learning-topic-intro"><h1>'+esc(title)+'</h1>'+(completed?'<span class="gb-academy-learning-access">'+academyOutlineIcon('check',14)+' Completed</span>':'')+'</header>'+
+      progressPanel+
       (resources?'<div class="gb-academy-resource-list">'+resources+'</div>':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('file-text',24)+'<strong>No resources have been added yet</strong></div>')+
       '</section>');
   }

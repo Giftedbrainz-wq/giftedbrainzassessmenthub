@@ -79,7 +79,7 @@ assert.match(academyRefinementCss, /\.gb63-compact-indicator\.is-visible/);
 assert.match(academyRefinementCss, /font:600 16px/);
 assert.match(academyRefinementCss, /inset:auto auto auto 50%/);
 assert.match(typography, /body\{font-size:14px/);
-assert.match(html, /global-feedback-v63\.js\?v=65\.9\.16/);
+assert.match(html, /global-feedback-v63\.js\?v=65\.8\.10/);
 assert.match(html, /brand-and-loading-v63\.css\?v=65\.8\.1/);
 assert.match(html, /unified-typography\.css\?v=64\.2\.0/);
 const portalHomeFallback = app.slice(app.indexOf('function portalHome()'), app.indexOf('function portalPage()'));

@@ -2883,6 +2883,18 @@ async function handler(context) {
       const poolTopicMap=new Map((poolTopicRows||[]).map(topic=>[String(topic.id),topic]));
       const resourceQuizMap=new Map((resourceQuizRows||[]).map(quiz=>[String(quiz.id),quiz]));
       const theoryQuestionMap=new Map((theoryQuestionRows||[]).map(question=>[String(question.id),question]));
+      // A topic is completed from this student's own recorded learning work,
+      // not from the administrator-level module completion flag.
+      const [submittedAssessmentRows, submittedTheorySubmissionRows] = await Promise.all([
+        assessmentResourceIds.length
+          ? sbAll(context,'attempts',`select=id,quiz_id,submitted_at&student_id=eq.${enc(student.id)}&status=eq.submitted&quiz_id=in.(${assessmentResourceIds.map(enc).join(',')})&order=submitted_at.desc`,250,15000)
+          : Promise.resolve([]),
+        challengeIds.length
+          ? sbAll(context,'daily_challenge_submissions',`select=id,challenge_id,submitted_at&student_id=eq.${enc(student.id)}&challenge_id=in.(${challengeIds.map(enc).join(',')})&order=submitted_at.desc`,250,15000)
+          : Promise.resolve([])
+      ]);
+      const submittedAssessmentIds = new Set((submittedAssessmentRows||[]).map(row=>String(row.quiz_id)));
+      const submittedTheoryQuestionIds = new Set((submittedTheorySubmissionRows||[]).filter(row=>row.submitted_at).map(row=>String(row.challenge_id)));
 
       const result = visibleCourses.map(course => {
         const programmeId=String(course.portal_programme_id||'');
@@ -2892,14 +2904,6 @@ async function handler(context) {
           status:'active',enrolled_by:programme?.access_mode==='private'?'programme-subscription':'public-programme',
           enrolled_at:null,completed_at:null
         };
-        const modules = moduleRows.filter(m=>String(m.course_id)===String(course.id)).map(module=>({
-          ...module,
-          lessons:lessonRows.filter(l=>String(l.module_id)===String(module.id)).map(lesson=>({
-            ...lesson,
-            progress:progressMap.get(String(lesson.id))||null,
-            linkedQuiz:lesson.linked_quiz_id?quizMap.get(String(lesson.linked_quiz_id))||null:null
-          }))
-        }));
         const courseAssignments=(assignments||[]).filter(a=>String(a.course_id)===String(course.id)).map(a=>({...a,submission:submissionMap.get(String(a.id))||null}));
         const subjectResources=resourceRows.filter(r=>String(r.programme_id)===programmeId&&(!r.subject_course_id||String(r.subject_course_id)===String(course.id))).map(r=>({
           ...r,
@@ -2910,16 +2914,57 @@ async function handler(context) {
           assignment:r.resource_type==='assignment'?theoryQuestionMap.get(String(r.resource_id))||null:null,
           theoryQuestion:r.resource_type==='theory_question'?theoryQuestionMap.get(String(r.resource_id))||null:null
         })).filter(r=>(r.resource_type!=='assessment'||r.assessment)&&(r.resource_type!=='question_pool'||(r.questionPool&&(!r.pool_topic_id||r.poolTopic)))&&(r.resource_type!=='assignment'||r.assignment)&&(r.resource_type!=='theory_question'||r.theoryQuestion));
-        const modulesWithProgrammeResources=modules.map(module=>({...module,programmeResources:subjectResources.filter(resource=>String(resource.module_id||'')===String(module.id))}));
+        const modules = moduleRows.filter(m=>String(m.course_id)===String(course.id)).map(module=>{
+          const lessons=lessonRows.filter(l=>String(l.module_id)===String(module.id)).map(lesson=>({
+            ...lesson,
+            progress:progressMap.get(String(lesson.id))||null,
+            linkedQuiz:lesson.linked_quiz_id?quizMap.get(String(lesson.linked_quiz_id))||null:null
+          }));
+          const topicResources=subjectResources.filter(resource=>String(resource.module_id||'')===String(module.id));
+          const topicAssignments=courseAssignments.filter(assignment=>String(assignment.module_id||'')===String(module.id));
+          const lessonComplete=lessons.filter(lesson=>lesson.progress?.status==='completed').length;
+          const assignmentComplete=topicAssignments.filter(assignment=>Boolean(assignment.submission?.submitted_at)).length;
+          const assessmentResources=topicResources.filter(resource=>resource.resource_type==='assessment');
+          const theoryResources=topicResources.filter(resource=>resource.resource_type==='assignment'||resource.resource_type==='theory_question');
+          const assessmentComplete=assessmentResources.filter(resource=>submittedAssessmentIds.has(String(resource.resource_id))).length;
+          const theoryComplete=theoryResources.filter(resource=>submittedTheoryQuestionIds.has(String(resource.resource_id))).length;
+          const trackedResources=lessons.length+topicAssignments.length+assessmentResources.length+theoryResources.length;
+          const completedResources=lessonComplete+assignmentComplete+assessmentComplete+theoryComplete;
+          const studentCompleted=trackedResources>0&&completedResources===trackedResources;
+          return {
+            ...module,
+            adminIsCompleted:Boolean(module.is_completed),
+            adminCompletedAt:module.completed_at||null,
+            adminCompletedBy:module.completed_by||null,
+            is_completed:studentCompleted,
+            studentCompleted,
+            studentProgressPercent:trackedResources?Math.round(completedResources/trackedResources*100):0,
+            totalTrackedResources:trackedResources,
+            completedTrackedResources:completedResources,
+            topicStatus:studentCompleted?'completed':completedResources?'in_progress':'not_started',
+            lessons,
+            programmeResources:topicResources
+          };
+        });
+        const modulesWithProgrammeResources=modules;
         const totalLessons=modules.reduce((n,m)=>n+m.lessons.length,0);
         const completedLessons=modules.reduce((n,m)=>n+m.lessons.filter(l=>l.progress?.status==='completed').length,0);
         const totalTopics=modules.length;
-        const completedTopics=modules.filter(m=>m.is_completed===true).length;
+        const completedTopics=modules.filter(m=>m.studentCompleted).length;
+        const totalTrackedResources=modules.reduce((n,m)=>n+(Number(m.totalTrackedResources)||0),0);
+        const completedTrackedResources=modules.reduce((n,m)=>n+(Number(m.completedTrackedResources)||0),0);
+        const currentIndex=modules.findIndex(module=>!module.studentCompleted);
+        const currentModule=currentIndex>=0?modules[currentIndex]:null;
+        const nextModule=currentIndex>=0?modules.slice(currentIndex+1).find(module=>!module.studentCompleted)||null:null;
+        const topicSummary=module=>module?({id:module.id,title:module.title,sort_order:module.sort_order,progressPercent:module.studentProgressPercent||0,status:module.topicStatus}):null;
         return {
           ...course,programme:programme?{...programme,price_ngn:Number(programme.price_kobo||0)/100}:null,
           enrollment,modules:modulesWithProgrammeResources,assignments:courseAssignments,programmeResources:subjectResources,
-          totalLessons,completedLessons,totalTopics,completedTopics,
-          progressPercent:totalLessons?Math.round(completedLessons/totalLessons*100):0
+          totalLessons,completedLessons,totalTopics,completedTopics,totalTrackedResources,completedTrackedResources,
+          progressPercent:totalTopics?Math.round(completedTopics/totalTopics*100):0,
+          lessonProgressPercent:totalLessons?Math.round(completedLessons/totalLessons*100):0,
+          currentStudyingTopic:topicSummary(currentModule),
+          upNextTopic:topicSummary(nextModule)
         };
       });
       return json({

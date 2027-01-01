@@ -2929,8 +2929,10 @@ async function handler(context) {
           const assessmentComplete=assessmentResources.filter(resource=>submittedAssessmentIds.has(String(resource.resource_id))).length;
           const theoryComplete=theoryResources.filter(resource=>submittedTheoryQuestionIds.has(String(resource.resource_id))).length;
           const trackedResources=lessons.length+topicAssignments.length+assessmentResources.length+theoryResources.length;
+          const untrackedResourceCount=topicResources.filter(resource=>resource.resource_type==='question_pool'||resource.resource_type==='question_bank').length;
+          const totalLearningActivities=trackedResources+untrackedResourceCount;
           const completedResources=lessonComplete+assignmentComplete+assessmentComplete+theoryComplete;
-          const studentCompleted=trackedResources>0&&completedResources===trackedResources;
+          const studentCompleted=trackedResources>0&&completedResources===trackedResources&&untrackedResourceCount===0;
           return {
             ...module,
             adminIsCompleted:Boolean(module.is_completed),
@@ -2938,21 +2940,25 @@ async function handler(context) {
             adminCompletedBy:module.completed_by||null,
             is_completed:studentCompleted,
             studentCompleted,
-            studentProgressPercent:trackedResources?Math.round(completedResources/trackedResources*100):0,
+            studentProgressPercent:totalLearningActivities?Math.round(completedResources/totalLearningActivities*100):0,
             totalTrackedResources:trackedResources,
             completedTrackedResources:completedResources,
-            topicStatus:studentCompleted?'completed':completedResources?'in_progress':'not_started',
+            untrackedResourceCount,
+            totalLearningActivities,
+            topicStatus:studentCompleted?'completed':completedResources?'in_progress':untrackedResourceCount?'tracking_incomplete':'not_started',
             lessons,
             programmeResources:topicResources
           };
         });
         const modulesWithProgrammeResources=modules;
         const totalLessons=modules.reduce((n,m)=>n+m.lessons.length,0);
-        const completedLessons=modules.reduce((n,m)=>n+m.lessons.filter(l=>l.progress?.status==='completed').length,0);
+        const completedLessons=modules.reduce((n,m)=>n+m.lessons.filter(l=>l.progress?.status==='completed'||(l.lesson_type==='live'&&l.progress?.status==='in_progress')).length,0);
         const totalTopics=modules.length;
         const completedTopics=modules.filter(m=>m.studentCompleted).length;
         const totalTrackedResources=modules.reduce((n,m)=>n+(Number(m.totalTrackedResources)||0),0);
         const completedTrackedResources=modules.reduce((n,m)=>n+(Number(m.completedTrackedResources)||0),0);
+        const totalUntrackedResources=modules.reduce((n,m)=>n+(Number(m.untrackedResourceCount)||0),0);
+        const totalLearningActivities=modules.reduce((n,m)=>n+(Number(m.totalLearningActivities)||0),0);
         const currentIndex=modules.findIndex(module=>!module.studentCompleted);
         const currentModule=currentIndex>=0?modules[currentIndex]:null;
         const nextModule=currentIndex>=0?modules.slice(currentIndex+1).find(module=>!module.studentCompleted)||null:null;
@@ -2960,7 +2966,7 @@ async function handler(context) {
         return {
           ...course,programme:programme?{...programme,price_ngn:Number(programme.price_kobo||0)/100}:null,
           enrollment,modules:modulesWithProgrammeResources,assignments:courseAssignments,programmeResources:subjectResources,
-          totalLessons,completedLessons,totalTopics,completedTopics,totalTrackedResources,completedTrackedResources,
+          totalLessons,completedLessons,totalTopics,completedTopics,totalTrackedResources,completedTrackedResources,totalUntrackedResources,totalLearningActivities,
           progressPercent:totalTopics?Math.round(completedTopics/totalTopics*100):0,
           lessonProgressPercent:totalLessons?Math.round(completedLessons/totalLessons*100):0,
           currentStudyingTopic:topicSummary(currentModule),

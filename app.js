@@ -838,13 +838,34 @@ function studentCourseWorkspace(){
   const nextModuleId=orderedModules.find(module=>!module.is_completed)?.id||'';
   const lessonNav=orderedModules.map((module,index)=>{
     const topicStatus=module.is_completed?'completed':String(module.id)===String(nextModuleId)?'next':'pending';
-    const topicLabel=topicStatus==='completed'?'✓ Completed by administrator':topicStatus==='next'?'Up next':'Upcoming';
+    const topicLabel=topicStatus==='completed'?'✓ Completed':topicStatus==='next'?'Current topic':'Upcoming';
     const resourceCount=(module.lessons||[]).length+(module.programmeResources||[]).length;
     return `<section class="gb-learning-module-nav"><div class="gb-learning-module-heading"><small>TOPIC ${index+1}</small><button type="button" class="gb-learning-module-select" onclick="state.studentActiveModuleId='${escAttr(module.id)}';state.studentLessonId='${escAttr((module.lessons||[])[0]?.id||'')}';render()">${esc(module.title)}</button><span class="gb-learning-status ${topicStatus}">${topicLabel}</span><small>${resourceCount} learning resource(s)</small></div>${(module.lessons||[]).map(item=>`<button class="gb-learning-lesson-link ${String(item.id)===String(lesson?.id)?'active':''} ${item.progress?.status==='completed'?'done':''}" onclick="state.studentActiveModuleId='${escAttr(module.id)}';state.studentLessonId='${escAttr(item.id)}';render()"><span>${item.progress?.status==='completed'?'✓':'⚪'}</span><span><strong>${esc(item.title)}</strong><small>${esc(item.lesson_type)}${item.duration_minutes?' · '+item.duration_minutes+' min':''}</small></span></button>`).join('')||'<small class="gb-learning-empty">Learning resources will appear here.</small>'}</section>`;
   }).join('');
   const moduleLearningResources=studentModuleLearningResources(course,activeModule);
   const assignmentCards=(course.assignments||[]).map(a=>{const submission=a.submission;const late=a.due_at&&Date.parse(a.due_at)<Date.now();return `<article class="gb-learning-assignment"><div class="gb-learning-assignment-head"><div><span class="gb-portal-kicker">ASSIGNMENT · MAX ${Number(a.max_score)||100} MARKS</span><h3>${esc(a.title)}</h3></div><span class="gb-learning-status ${submission?.status==='graded'?'completed':submission?'pending':'pending'}">${submission?.status==='graded'?'Graded':submission?'Submitted':late?'Deadline passed':'Not submitted'}</span></div><p>${esc(a.instructions||'Complete the assignment and submit your written response.')}</p>${a.due_at?`<small class="gb-learning-due">Due: ${esc(formatDateTime(a.due_at))}</small>`:''}${submission?`<div class="gb-learning-submission"><strong>Your submission</strong><p>${esc(submission.response_text||'Response submitted')}</p>${submission.status==='graded'?`<div class="gb-learning-grade"><strong>${Number(submission.score)||0} / ${Number(a.max_score)||100}</strong><span>${esc(submission.feedback||'No additional feedback.')}</span></div>`:`<small>Submitted ${esc(formatDateTime(submission.submitted_at))}. Awaiting marking.</small>`}</div>`:late?'<div class="gb-learning-empty">The deadline has passed. Contact your instructor if an extension is required.</div>':`<div class="gb-learning-submit-form"><label for="gbAssignment_${escAttr(a.id)}">Your response</label><textarea id="gbAssignment_${escAttr(a.id)}" rows="5" maxlength="20000" placeholder="Type your assignment response here…"></textarea><button class="gb-btn gb-btn-navy" onclick="studentSubmitAcademyAssignment('${escAttr(a.id)}')">Submit assignment </button></div>`}</article>`;}).join('');
   return portalShell(`<section class="gb-learning-workspace"><div class="gb-learning-course-head"><button class="gb-back-link" onclick="studentAccountNavigate('my-academy')"> My Academy</button><div class="gb-learning-course-title"><span class="gb-portal-kicker">GIFTED BRAINZ ACADEMY</span><h1>${esc(course.title)}</h1><p>${esc(course.description||'Your structured learning space.')}</p></div><div class="gb-learning-progress"><div><strong>${Number(course.progressPercent)||0}%</strong><small>SUBJECT PROGRESS</small></div><div class="gb-learning-progress-track"><span style="width:${Math.max(0,Math.min(100,Number(course.progressPercent)||0))}%"></span></div><small>${Number(course.completedLessons)||0} of ${Number(course.totalLessons)||0} resources completed</small></div></div><div class="gb-learning-layout"><aside class="gb-learning-sidebar"><div class="gb-learning-sidebar-head"><strong>Subject contents</strong><small>${allLessons.length} lessons</small></div>${lessonNav}</aside><div class="gb-learning-main">${lessonContent}${moduleLearningResources}<section class="gb-learning-assignments"><div class="gb-student-section-head"><div><span class="gb-portal-kicker">PUT YOUR LEARNING INTO PRACTICE</span><h2>Assignments</h2><p>Submit your work here and review your instructor's feedback.</p></div></div>${assignmentCards||'<div class="gb-learning-empty">There are no assignments for this course yet.</div>'}</section></div></div></section>`);
+}
+async function studentRecordAcademyResourceAccess(lessonId){
+  lessonId=String(lessonId||'').trim();
+  if(!lessonId)return;
+  const pending=Array.isArray(state.studentAcademyResourceAccessPending)?state.studentAcademyResourceAccessPending:[];
+  if(pending.includes(lessonId))return;
+  state.studentAcademyResourceAccessPending=pending.concat(lessonId);
+  try{
+    const result=await api('student-lesson-complete',{method:'POST',body:{lessonId,accessOnly:true}});
+    await loadStudentAcademyData(false);
+    if(result?.progress?.status==='in_progress'){
+      toast('Live-class link access recorded. This does not record attendance.');
+    }else{
+      toast('Learning resource access recorded.');
+    }
+    render();
+  }catch(error){
+    toast(error.message||'Resource access could not be recorded.');
+  }finally{
+    state.studentAcademyResourceAccessPending=(state.studentAcademyResourceAccessPending||[]).filter(id=>id!==lessonId);
+  }
 }
 async function studentMarkLessonComplete(lessonId){try{await api('student-lesson-complete',{method:'POST',body:{lessonId}});await loadStudentAcademyData(false);toast('Lesson progress saved.');render();}catch(error){toast(error.message||'Progress could not be saved.');}}
 async function studentSubmitAcademyAssignment(assignmentId){const responseText=$(`#gbAssignment_${CSS.escape(assignmentId)}`)?.value||'';if(!responseText.trim())return toast('Write your response before submitting.');if(!await appConfirm('Submit this assignment?','After submission, your instructor will be able to review and mark your response.','Submit assignment'))return;try{await api('student-assignment-submit',{method:'POST',body:{assignmentId,responseText}});await loadStudentAcademyData(false);toast('Assignment submitted successfully.');render();}catch(error){toast(error.message||'Assignment could not be submitted.');}}

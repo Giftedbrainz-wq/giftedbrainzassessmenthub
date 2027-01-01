@@ -670,6 +670,8 @@
     var completedTopics=subjects.reduce(function(total,course){return total+(Number(course.completedTopics)||0);},0);
     var totalTrackedResources=subjects.reduce(function(total,course){return total+(Number(course.totalTrackedResources)||0);},0);
     var completedTrackedResources=subjects.reduce(function(total,course){return total+(Number(course.completedTrackedResources)||0);},0);
+    var totalLearningActivities=subjects.reduce(function(total,course){return total+(Number(course.totalLearningActivities)||Number(course.totalTrackedResources)||0);},0);
+    var totalUntrackedResources=subjects.reduce(function(total,course){return total+(Number(course.totalUntrackedResources)||0);},0);
     var programmePercent=totalTopics?Math.round(completedTopics/totalTopics*100):0;
     var topicSequence=[];
     subjects.forEach(function(course){
@@ -713,7 +715,7 @@
       academyStudentBack('My Academy','studentAccountBackToAcademy()')+
       '<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">PROGRAMME DASHBOARD</span><h1>'+esc(programme.name)+'</h1><p>'+esc(programme.description||'Your programme, subjects and learning progress.')+'</p>'+accessNote+'</header>'+
       ((programme.image_url||programme.details)?'<article class="gb-academy-programme-overview">'+(programme.image_url?'<div class="gb-academy-programme-overview-image"><img src="'+escAttr(programme.image_url)+'" alt="'+escAttr(programme.name)+'"></div>':'')+(programme.details?'<div class="gb-academy-programme-overview-copy"><span class="gb-portal-kicker">PROGRAMME OVERVIEW</span><p>'+esc(programme.details)+'</p></div>':'')+'</article>':'')+
-      '<section class="gb-academy-programme-progress"><div class="gb-academy-progress-heading"><div><span class="gb-portal-kicker">YOUR PROGRESS</span><h2>'+programmePercent+'% complete</h2></div><strong>'+completedTopics+' / '+totalTopics+' topics</strong></div><div class="gb-academy-programme-progress-track"><span style="width:'+programmePercent+'%"></span></div><div class="gb-academy-progress-metrics"><span>'+subjects.length+' subjects</span><span>'+completedTrackedResources+' / '+totalTrackedResources+' recorded activities</span></div></section>'+
+      '<section class="gb-academy-programme-progress"><div class="gb-academy-progress-heading"><div><span class="gb-portal-kicker">YOUR PROGRESS</span><h2>'+programmePercent+'% complete</h2></div><strong>'+completedTopics+' / '+totalTopics+' topics</strong></div><div class="gb-academy-programme-progress-track"><span style="width:'+programmePercent+'%"></span></div><div class="gb-academy-progress-metrics"><span>'+subjects.length+' subjects</span><span>'+completedTrackedResources+' / '+totalLearningActivities+' recorded activities</span></div>'+(totalUntrackedResources?'<p class="gb-academy-progress-note">'+totalUntrackedResources+' Question Bank or Question Pool activities are not yet included in student completion tracking.</p>':'')+'</section>'+
       (refreshWarning?refreshWarning:'')+
       (paymentPanel?paymentPanel:'')+
       studySequence+
@@ -735,9 +737,10 @@
     var cards=modules.map(function(topic){
       var completed=topic.studentCompleted===true||topic.is_completed===true;
       var tracked=Number(topic.totalTrackedResources)||0;
+      var activityTotal=Number(topic.totalLearningActivities)||tracked;
       var recorded=Number(topic.completedTrackedResources)||0;
       var topicPercent=Number(topic.studentProgressPercent)||0;
-      var status=completed?'Completed':tracked?recorded+'/'+tracked+' activities recorded':'Ready to start';
+      var status=completed?'Completed':activityTotal?recorded+'/'+activityTotal+' activities recorded':'Ready to start';
       return '<button type="button" class="gb-academy-learning-card gb-academy-topic-card" onclick="studentAccountOpenTopic(&quot;'+escAttr(topic.id)+'&quot;)">'+
         '<span class="gb-academy-learning-card-icon">'+academyOutlineIcon(completed?'check-circle':'file-text',20)+'</span>'+
         '<span class="gb-academy-learning-card-copy"><strong>'+esc(topic.title)+'</strong><small>'+esc(status)+'</small><span class="gb-academy-subject-progress"><span style="width:'+topicPercent+'%"></span></span></span>'+
@@ -810,11 +813,13 @@ function studentAccountTopicPage(){
     var title=supplementary?'Additional practice and resources':topic.title;
     var completed=topic&&topic.studentCompleted===true;
     var totalTracked=topic?Number(topic.totalTrackedResources)||0:0;
+    var totalActivities=topic?Number(topic.totalLearningActivities)||totalTracked:0;
+    var untracked=topic?Number(topic.untrackedResourceCount)||0:0;
     var recorded=topic?Number(topic.completedTrackedResources)||0:0;
     var progressPercent=topic?Number(topic.studentProgressPercent)||0:0;
-    var topicStatus=completed?'Completed':totalTracked?recorded+' of '+totalTracked+' activities recorded':'No tracked activities have been recorded yet';
+    var topicStatus=completed?'Completed':totalActivities?recorded+' of '+totalActivities+' activities recorded':'No tracked activities have been recorded yet';
     var progressPanel=!supplementary
-      ?'<section class="gb-academy-topic-progress"><div class="gb-academy-progress-heading"><div><span class="gb-portal-kicker">YOUR TOPIC PROGRESS</span><h2>'+esc(topicStatus)+'</h2></div><strong>'+progressPercent+'%</strong></div><div class="gb-academy-programme-progress-track"><span style="width:'+progressPercent+'%"></span></div></section>'
+      ?'<section class="gb-academy-topic-progress"><div class="gb-academy-progress-heading"><div><span class="gb-portal-kicker">YOUR TOPIC PROGRESS</span><h2>'+esc(topicStatus)+'</h2></div><strong>'+progressPercent+'%</strong></div><div class="gb-academy-programme-progress-track"><span style="width:'+progressPercent+'%"></span></div>'+(untracked?'<p class="gb-academy-progress-note">Question Bank and Question Pool activity is not yet included in this completion record.</p>':'')+'</section>'
       :'';
     return portalShell('<section class="gb-academy-learning-page">'+
       academyStudentBack('Subject','studentAccountOpenSubject(state.studentSubjectCourseId)')+

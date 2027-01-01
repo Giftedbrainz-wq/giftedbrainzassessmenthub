@@ -2763,7 +2763,7 @@ async function handler(context) {
         studentEntitledResourceIds(context, student.id, 'programme'),
         studentProgrammeAccessIds(context, student.id),
         sbAll(context, 'gb_academy_programmes', 'select=id,name,description,status,access_mode,price_kobo,currency,subscription_days,duration_label,plan_id,access_password_enabled&status=eq.published', 100, 10000),
-        sbAll(context, 'gb_academy_courses', 'select=id,portal_programme_id,title,description,duration,cover_image_url,icon_emoji,enrollment_mode,status,certificate_on_completion,created_at&status=eq.published&order=created_at.desc', 100, 10000),
+        sbAll(context, 'gb_academy_courses', 'select=id,portal_programme_id,title,description,duration,cover_image_url,icon_emoji,enrollment_mode,status,certificate_on_completion,created_at&status=eq.published&order=created_at.asc', 100, 10000),
         sbAll(context, 'gb_subscriptions', `select=id,plan_id,plan_name,amount_kobo,currency,status,starts_at,ends_at,created_at&student_id=eq.${enc(student.id)}&order=created_at.desc`, 200, 10000),
         studentAcademySubjectAccess(context, student.id)
       ]);
@@ -2854,11 +2854,11 @@ async function handler(context) {
       const [progress, assignments, moduleRows, programmeResourceRows] = await Promise.all([
         sb(context, 'gb_academy_lesson_progress', { query: `select=lesson_id,status,last_position_seconds,completed_at,updated_at&student_id=eq.${enc(student.id)}` }),
         sbAll(context, 'gb_academy_assignments', `select=id,course_id,module_id,title,instructions,due_at,max_score,status&course_id=in.(${filter})&status=eq.published&order=created_at.asc`, 100, 20000),
-        sbAll(context, 'gb_academy_modules', `select=id,course_id,title,description,sort_order,status,is_completed,completed_at,completed_by&course_id=in.(${filter})&status=eq.published&order=sort_order.asc`, 200, 30000),
+        sbAll(context, 'gb_academy_modules', `select=id,course_id,title,description,sort_order,status,is_completed,completed_at,completed_by&course_id=in.(${filter})&status=eq.published&order=sort_order.asc,id.asc`, 200, 30000),
         accessibleProgrammeMap.size ? sbAll(context,'gb_academy_programme_resources',`select=programme_id,subject_course_id,module_id,resource_type,resource_id,pool_topic_id&programme_id=in.(${[...accessibleProgrammeMap.keys()].map(enc).join(',')})`,800,40000) : Promise.resolve([])
       ]);
       const moduleIds = moduleRows.map(m=>String(m.id));
-      const lessonRows = moduleIds.length ? await sbAll(context, 'gb_academy_lessons', `select=id,module_id,title,description,lesson_type,content,media_url,resource_url,duration_minutes,linked_quiz_id,sort_order,status&module_id=in.(${moduleIds.map(enc).join(',')})&status=eq.published&order=sort_order.asc`, 300, 50000) : [];
+      const lessonRows = moduleIds.length ? await sbAll(context, 'gb_academy_lessons', `select=id,module_id,title,description,lesson_type,content,media_url,resource_url,duration_minutes,linked_quiz_id,sort_order,status&module_id=in.(${moduleIds.map(enc).join(',')})&status=eq.published&order=sort_order.asc,id.asc`, 300, 50000) : [];
       const quizIds = [...new Set(lessonRows.map(l=>String(l.linked_quiz_id||'')).filter(Boolean))];
       const quizRows = quizIds.length ? await sb(context, 'quizzes', { query: `select=id,slug,title,status&id=in.(${quizIds.map(enc).join(',')})&status=eq.published` }) : [];
       const quizMap = new Map((quizRows||[]).map(q=>[String(q.id),q]));
@@ -2922,7 +2922,7 @@ async function handler(context) {
           }));
           const topicResources=subjectResources.filter(resource=>String(resource.module_id||'')===String(module.id));
           const topicAssignments=courseAssignments.filter(assignment=>String(assignment.module_id||'')===String(module.id));
-          const lessonComplete=lessons.filter(lesson=>lesson.progress?.status==='completed').length;
+          const lessonComplete=lessons.filter(lesson=>lesson.progress?.status==='completed'||(lesson.lesson_type==='live'&&lesson.progress?.status==='in_progress')).length;
           const assignmentComplete=topicAssignments.filter(assignment=>Boolean(assignment.submission?.submitted_at)).length;
           const assessmentResources=topicResources.filter(resource=>resource.resource_type==='assessment');
           const theoryResources=topicResources.filter(resource=>resource.resource_type==='assignment'||resource.resource_type==='theory_question');
@@ -3010,7 +3010,7 @@ async function handler(context) {
       if (!student) return json({ error: 'Sign in again to update your lesson progress.', studentAccountRequired: true }, 401);
       const lessonId = cleanText(body.lessonId);
       if (!isUuid(lessonId)) return bad('Choose a valid lesson.');
-      const lessonRows = await sb(context, 'gb_academy_lessons', { query: `select=id,module_id,status&status=eq.published&id=eq.${enc(lessonId)}&limit=1` });
+      const lessonRows = await sb(context, 'gb_academy_lessons', { query: `select=id,module_id,status,lesson_type&status=eq.published&id=eq.${enc(lessonId)}&limit=1` });
       if (!lessonRows?.length) return bad('Lesson not found or not published.', 404);
       const moduleRows = await sb(context, 'gb_academy_modules', { query: `select=id,course_id&status=eq.published&id=eq.${enc(lessonRows[0].module_id)}&limit=1` });
       if (!moduleRows?.length) return bad('This lesson is not currently available.', 404);
@@ -3031,9 +3031,14 @@ async function handler(context) {
       if (!programmeAccess && !enrollment?.length) return bad('You are not enrolled in this course.', 403);
       const planLinks = await sb(context, 'gb_plan_entitlements', { query: `select=id&resource_type=eq.course&resource_id=eq.${enc(course.id)}&limit=1` });
       if (!course.portal_programme_id && planLinks?.length && enrollment[0].enrolled_by !== 'admin' && !(await studentHasEntitlement(context, student.id, 'course', course.id))) return bad('Your paid access to this course is not currently active.', 403);
-      const saved = await sb(context, 'gb_academy_lesson_progress', { method: 'POST', query: 'on_conflict=lesson_id,student_id&select=id,lesson_id,status,completed_at,updated_at', body: { lesson_id: lessonId, student_id: student.id, status: 'completed', completed_at: new Date().toISOString(), updated_at: new Date().toISOString() }, headers: { prefer: 'resolution=merge-duplicates,return=representation' } });
-      const certificate = await maybeIssueCourseCertificate(context, student, course.id, course);
-      return json({ ok: true, progress: saved?.[0] || null, certificate: certificate || null });
+      const priorProgress = await sb(context, 'gb_academy_lesson_progress', { query: `select=id,status,completed_at&lesson_id=eq.${enc(lessonId)}&student_id=eq.${enc(student.id)}&limit=1` });
+      const prior = priorProgress?.[0] || null;
+      const liveLink = lessonRows[0].lesson_type === 'live';
+      const nextStatus = liveLink && prior?.status !== 'completed' ? 'in_progress' : 'completed';
+      const now = new Date().toISOString();
+      const saved = await sb(context, 'gb_academy_lesson_progress', { method: 'POST', query: 'on_conflict=lesson_id,student_id&select=id,lesson_id,status,completed_at,updated_at', body: { lesson_id: lessonId, student_id: student.id, status: nextStatus, completed_at: nextStatus === 'completed' ? (prior?.completed_at || now) : null, updated_at: now }, headers: { prefer: 'resolution=merge-duplicates,return=representation' } });
+      const certificate = nextStatus === 'completed' ? await maybeIssueCourseCertificate(context, student, course.id, course) : null;
+      return json({ ok: true, accessOnly: liveLink, progress: saved?.[0] || null, certificate: certificate || null });
     }
     if (action === 'student-assignment-submit' && request.method === 'POST') {
       const student = await studentSessionForRequest(context, request);

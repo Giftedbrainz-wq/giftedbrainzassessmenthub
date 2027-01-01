@@ -32,7 +32,7 @@ assert.match(mobile, /\.gb61-programme-topbar-account \{ display: none !importan
 assert.match(html, /global-feedback-v63\.js\?v=65\.9\.11/);
 assert.match(html, /auth-gateway-v59\.js\?v=65\.9\.14/);
 assert.ok(html.includes('app.js?v=65.9.21'));
-assert.match(html, /student-workspace-v59\.js\?v=65\.9\.11/);
+assert.match(html, /student-workspace-v59\.js\?v=65\.9\.16/);
 assert.match(html, /mobile-polish-v77\.css\?v=65\.9\.11/);
 assert.equal(pkg.version, '65.9.19');
 console.log('PASS: SVG system icons, Unicode arrows, preserved Academy subject emoji, mobile programme header and Google-profile CBT identity.');

@@ -765,7 +765,7 @@
     }
     return portalShell('<section class="gb-academy-learning-page">'+
       academyStudentBack('Programme','studentAccountOpenProgramme(state.studentProgrammeId)')+
-      '<header class="gb-academy-learning-intro gb-academy-learning-subject-intro"><span class="gb-portal-kicker">SUBJECT OVERVIEW</span><h1>'+esc(course.title)+'</h1><p>'+esc(course.description||'Work through the topics in the order set for this subject.')+'</p></header>'+
+      '<header class="gb-academy-learning-intro gb-academy-learning-subject-intro"><span class="gb-portal-kicker">SUBJECT OVERVIEW</span><h1>'+esc(course.title)+'</h1></header>'+
       '<section class="gb-academy-programme-progress"><div class="gb-academy-progress-heading"><div><span class="gb-portal-kicker">YOUR PROGRESS</span><h2>'+percent+'% complete</h2></div><strong>'+completedTopics+' / '+totalTopics+' topics</strong></div><div class="gb-academy-programme-progress-track"><span style="width:'+percent+'%"></span></div><div class="gb-academy-progress-metrics"><span>'+Number(course.completedLessons||0)+' / '+Number(course.totalLessons||0)+' lessons accessed or completed</span><span>'+Number(course.completedTrackedResources||0)+' / '+totalLearningActivities+' recorded activities</span></div>'+(totalUntrackedResources?'<p class="gb-academy-progress-note">'+totalUntrackedResources+' Question Bank or Question Pool activities are not yet included in student completion tracking.</p>':'')+'</section>'+
       sequence+
       '<section class="gb-academy-learning-section"><div class="gb-academy-learning-section-head"><div><span class="gb-portal-kicker">TOPIC SEQUENCE</span><h2>Topics</h2></div><small>'+modules.length+' topic(s)</small></div>'+

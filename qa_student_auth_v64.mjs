@@ -44,7 +44,7 @@ assert.match(api, /programme access is now active/);
 assert.match(api, /renewalScheduled/);
 assert.match(api, /current access remains active until then/);
 assert.match(html, /academy-lms-v54\.css\?v=65\.6\.0/);
-assert.match(html, /student-workspace-v59\.js\?v=65\.9\.11/);
+assert.match(html, /student-workspace-v59\.js\?v=65\.9\.16/);
 assert.doesNotMatch(adminApp, /Import CBT Library assessments|programme-library-migrate|admin-academy-library-migrate/,
   'Whole-library CBT imports must be removed from the Academy topic workflow.');
 assert.doesNotMatch(api, /admin-academy-library-migrate/,

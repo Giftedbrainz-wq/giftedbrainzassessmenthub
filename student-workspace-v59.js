@@ -730,6 +730,8 @@
     var totalTopics=Number(course.totalTopics)||modules.length;
     var completedTopics=Number(course.completedTopics)||modules.filter(function(topic){return topic.studentCompleted===true;}).length;
     var percent=Number(course.progressPercent)||0;
+    var totalLearningActivities=Number(course.totalLearningActivities)||Number(course.totalTrackedResources)||0;
+    var totalUntrackedResources=Number(course.totalUntrackedResources)||0;
     var currentIndex=modules.findIndex(function(topic){return !(topic.studentCompleted===true||topic.is_completed===true);});
     var currentTopic=currentIndex>=0?modules[currentIndex]:null;
     var nextTopic=currentIndex>=0?modules.slice(currentIndex+1).find(function(topic){return !(topic.studentCompleted===true||topic.is_completed===true);})||null:null;
@@ -764,7 +766,7 @@
     return portalShell('<section class="gb-academy-learning-page">'+
       academyStudentBack('Programme','studentAccountOpenProgramme(state.studentProgrammeId)')+
       '<header class="gb-academy-learning-intro gb-academy-learning-subject-intro"><span class="gb-portal-kicker">SUBJECT OVERVIEW</span><h1>'+esc(course.title)+'</h1><p>'+esc(course.description||'Work through the topics in the order set for this subject.')+'</p></header>'+
-      '<section class="gb-academy-programme-progress"><div class="gb-academy-progress-heading"><div><span class="gb-portal-kicker">YOUR PROGRESS</span><h2>'+percent+'% complete</h2></div><strong>'+completedTopics+' / '+totalTopics+' topics</strong></div><div class="gb-academy-programme-progress-track"><span style="width:'+percent+'%"></span></div><div class="gb-academy-progress-metrics"><span>'+Number(course.completedLessons||0)+' / '+Number(course.totalLessons||0)+' lessons accessed or completed</span><span>'+Number(course.completedTrackedResources||0)+' / '+Number(course.totalTrackedResources||0)+' recorded activities</span></div></section>'+
+      '<section class="gb-academy-programme-progress"><div class="gb-academy-progress-heading"><div><span class="gb-portal-kicker">YOUR PROGRESS</span><h2>'+percent+'% complete</h2></div><strong>'+completedTopics+' / '+totalTopics+' topics</strong></div><div class="gb-academy-programme-progress-track"><span style="width:'+percent+'%"></span></div><div class="gb-academy-progress-metrics"><span>'+Number(course.completedLessons||0)+' / '+Number(course.totalLessons||0)+' lessons accessed or completed</span><span>'+Number(course.completedTrackedResources||0)+' / '+totalLearningActivities+' recorded activities</span></div>'+(totalUntrackedResources?'<p class="gb-academy-progress-note">'+totalUntrackedResources+' Question Bank or Question Pool activities are not yet included in student completion tracking.</p>':'')+'</section>'+
       sequence+
       '<section class="gb-academy-learning-section"><div class="gb-academy-learning-section-head"><div><span class="gb-portal-kicker">TOPIC SEQUENCE</span><h2>Topics</h2></div><small>'+modules.length+' topic(s)</small></div>'+
       (cards?'<div class="gb-academy-learning-list">'+cards+'</div>':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('file-text',24)+'<strong>No topics have been published yet</strong></div>')+
@@ -795,7 +797,9 @@ function studentAccountTopicPage(){
         var icon=item.lesson_type==='video'||item.lesson_type==='live'?'video':item.lesson_type==='resource'?'file':'file-text';
         var description=item.description||String(item.lesson_type||'lesson').replace(/_/g,' ');
         var complete=item.progress&&item.progress.status==='completed';
-        resources+='<button type="button" class="gb-academy-resource-row" onclick="studentAccountOpenAcademyResource(&quot;lesson&quot;,&quot;'+escAttr(item.id)+'&quot;)"><span class="gb-academy-resource-icon">'+academyOutlineIcon(icon,19)+'</span><span><strong>'+esc(item.title)+'</strong><small>'+esc(description)+(item.duration_minutes?' · '+Number(item.duration_minutes)+' min':'')+'</small></span><span class="gb-academy-resource-status">'+(complete?academyOutlineIcon('check',15):academyOutlineIcon('arrow-right',16))+'</span></button>';
+        var linkOpened=item.lesson_type==='live'&&item.progress&&item.progress.status==='in_progress';
+        var resourceStatus=complete?'Access recorded':linkOpened?'Link access recorded':'';
+        resources+='<button type="button" class="gb-academy-resource-row" onclick="studentAccountOpenAcademyResource(&quot;lesson&quot;,&quot;'+escAttr(item.id)+'&quot;)"><span class="gb-academy-resource-icon">'+academyOutlineIcon(icon,19)+'</span><span><strong>'+esc(item.title)+'</strong><small>'+esc(description)+(item.duration_minutes?' · '+Number(item.duration_minutes)+' min':'')+(resourceStatus?' · '+resourceStatus:'')+'</small></span><span class="gb-academy-resource-status">'+(complete||linkOpened?academyOutlineIcon('check',15):academyOutlineIcon('arrow-right',16))+'</span></button>';
       });
       (course.programmeResources||[]).filter(function(row){return String(row.module_id||'')===String(topic.id);}).forEach(function(row){
         if(row.resource_type==='assessment'&&row.assessment){

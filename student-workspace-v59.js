@@ -834,12 +834,21 @@ function studentAccountTopicPage(){
       });
       if(!lesson)return portalShell('<section class="gb-academy-learning-page">'+back+'<div class="gb-academy-learning-empty"><strong>Learning resource not found</strong></div></section>');
       var complete=lesson.progress&&lesson.progress.status==='completed';
+      var liveLesson=lesson.lesson_type==='live';
+      var hasExternalResource=Boolean(lesson.media_url||lesson.resource_url);
+      var linkOpened=Boolean(lesson.progress&&(lesson.progress.status==='in_progress'||lesson.progress.status==='completed'));
       var body='<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">'+esc(String(lesson.lesson_type||'lesson').replace(/_/g,' ').toUpperCase())+'</span><h1>'+esc(lesson.title)+'</h1><p>'+esc(lesson.description||topic&&topic.title||course.title)+'</p></header>';
       if(lesson.content)body+='<article class="gb-academy-resource-content">'+esc(lesson.content).replace(/\n/g,'<br>')+'</article>';
-      if(lesson.media_url)body+='<a class="gb-academy-resource-row gb-academy-resource-link" href="'+escAttr(lesson.media_url)+'" target="_blank" rel="noopener noreferrer"><span class="gb-academy-resource-icon">'+academyOutlineIcon('video',19)+'</span><span><strong>Open video lesson</strong><small>Opens the lesson media in a new tab.</small></span>'+academyOutlineIcon('arrow-up-right',16)+'</a>';
-      if(lesson.resource_url)body+='<a class="gb-academy-resource-row gb-academy-resource-link" href="'+escAttr(lesson.resource_url)+'" target="_blank" rel="noopener noreferrer"><span class="gb-academy-resource-icon">'+academyOutlineIcon('file',19)+'</span><span><strong>Open learning material</strong><small>Supplementary resource</small></span>'+academyOutlineIcon('arrow-up-right',16)+'</a>';
+      if(lesson.media_url)body+='<a class="gb-academy-resource-row gb-academy-resource-link" href="'+escAttr(lesson.media_url)+'" target="_blank" rel="noopener noreferrer" onclick="studentRecordAcademyResourceAccess(&quot;'+escAttr(lesson.id)+'&quot;)"><span class="gb-academy-resource-icon">'+academyOutlineIcon('video',19)+'</span><span><strong>'+ (liveLesson?'Open live class link':'Open video lesson')+'</strong><small>Opens the lesson media in a new tab.</small></span>'+academyOutlineIcon('arrow-up-right',16)+'</a>';
+      if(lesson.resource_url)body+='<a class="gb-academy-resource-row gb-academy-resource-link" href="'+escAttr(lesson.resource_url)+'" target="_blank" rel="noopener noreferrer" onclick="studentRecordAcademyResourceAccess(&quot;'+escAttr(lesson.id)+'&quot;)"><span class="gb-academy-resource-icon">'+academyOutlineIcon('file',19)+'</span><span><strong>'+(liveLesson?'Open live class link':'Open learning material')+'</strong><small>Supplementary resource</small></span>'+academyOutlineIcon('arrow-up-right',16)+'</a>';
       if(lesson.linkedQuiz)body+='<button type="button" class="gb-academy-resource-row" onclick="studentAccountOpenAssessment(&quot;'+escAttr(lesson.linkedQuiz.slug)+'&quot;)"><span class="gb-academy-resource-icon">'+academyOutlineIcon('clipboard',19)+'</span><span><strong>'+esc(lesson.linkedQuiz.title)+'</strong><small>Knowledge check</small></span>'+academyOutlineIcon('arrow-right',16)+'</button>';
-      body+='<div class="gb-academy-resource-completion"><span>'+ (complete?'Completed':'Not yet completed')+'</span><button type="button" class="gb-btn gb-btn-gold" '+(complete?'disabled':'')+' onclick="studentMarkLessonComplete(&quot;'+escAttr(lesson.id)+'&quot;)">'+(complete?'Completed':'Mark as complete')+'</button></div>';
+      if(liveLesson){
+        body+='<div class="gb-academy-resource-completion"><span>'+(linkOpened?'Live-class link access recorded':'Live-class link not yet opened')+'</span><small>Link access is recorded only. This is not attendance.</small></div>';
+      }else if(hasExternalResource){
+        body+='<div class="gb-academy-resource-completion"><span>'+(complete?'Resource access recorded':'Open the material to record access')+'</span>'+(complete?'<span class="gb-academy-learning-access">'+academyOutlineIcon('check',14)+' Access recorded</span>':'')+'</div>';
+      }else{
+        body+='<div class="gb-academy-resource-completion"><span>'+(complete?'Completed':'Not yet completed')+'</span><button type="button" class="gb-btn gb-btn-gold" '+(complete?'disabled':'')+' onclick="studentMarkLessonComplete(&quot;'+escAttr(lesson.id)+'&quot;)">'+(complete?'Completed':'Mark as complete')+'</button></div>';
+      }
       return portalShell('<section class="gb-academy-learning-page">'+back+body+'</section>');
     }
     if(type==='assignment'){

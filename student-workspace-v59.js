@@ -698,7 +698,7 @@
       var percent=Number(course.progressPercent)||0;
       var current=course.currentStudyingTopic||null;
       return '<article class="gb-academy-learning-card gb-academy-subject-card">'+
-        '<span class="gb-academy-learning-card-icon">'+academyOutlineIcon('book-open',20)+'</span>'+
+        '<span class="gb-academy-learning-card-icon gb-subject-inline-emoji">'+esc(course.icon_emoji||'📘')+'</span>'+
         '<span class="gb-academy-learning-card-copy"><strong>'+esc(course.title)+'</strong><small>'+esc(course.description||'Explore this subject and its learning topics.')+'</small><em>'+completed+'/'+topicCount+' topics completed · '+percent+'%</em>'+
         '<span class="gb-academy-subject-progress"><span style="width:'+percent+'%"></span></span>'+
         (current?'<small>Current: '+esc(current.title)+'</small>':'<small>'+(topicCount?'All tracked topics completed':'Topics ready to begin')+'</small>')+'</span>'+

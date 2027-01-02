@@ -17,7 +17,7 @@ const cases=[
  ['Main CBT auto next protected',app.includes('gbAutoNextTimer=setTimeout(')&&app.includes('nextStudent()')],
  ['Pool Practice auto next protected',app.includes('gbPoolAutoNextTimer=setTimeout(')],
  ['Countdown every second',app.includes('gbScheduleClock=setInterval(tick,1000)')],
- ['AI quiz review after submission',app.includes('gbLoadPersonalReview(false)')&&api.includes("action==='attempt-ai-review'")],
+ ['AI review reports missed topics only',app.includes('function gbMissedTopicsListHtml(')&&app.includes('Review missed topics')&&api.includes("action==='attempt-ai-review'")&&!app.includes('gbLoadPersonalReview(false)')],
  ['Math batch validation',api.includes('function checkGeneratedMath(q)')],
  ['Photo camera & preview',daily.includes('capture="environment"')&&daily.includes('dailyPhotoPreview')],
  ['Photo transport + vision transcription',daily.includes('answerImageData:photoMode?dailyUi.photoImage')&&api.includes('async function challengeTranscribePhoto')],

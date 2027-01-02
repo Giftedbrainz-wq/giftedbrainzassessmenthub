@@ -553,6 +553,16 @@
     state.studentPortalPage='topic';
     render();
   }
+  async function studentAccountContinueLearning(programmeId,courseId,topicId){
+    await studentAccountOpenProgramme(programmeId);
+    var course=studentAcademyCourseById(courseId);
+    if(!course||!topicId||!(course.modules||[]).some(function(module){return String(module.id)===String(topicId);})){
+      toast('Your current learning topic is not available in this programme.');
+      return;
+    }
+    studentAccountOpenSubject(courseId);
+    studentAccountOpenTopic(topicId);
+  }
   function studentAccountOpenAcademyResource(type,resourceId){
     type=String(type||'');
     resourceId=String(resourceId||'');
@@ -659,6 +669,42 @@
     if(hasPrice&&paidActive&&subscription.endsAt){
       accessNote='<span class="gb-academy-learning-access">'+academyOutlineIcon('shield',14)+' Access ends '+esc(formatDateTime(subscription.endsAt))+'</span>';
     }
+    var programmeTopicTotal=subjects.reduce(function(total,course){return total+(Number(course.totalTopics)||0);},0);
+    var programmeTopicComplete=subjects.reduce(function(total,course){return total+(Number(course.completedTopics)||0);},0);
+    var programmeResourceTotal=subjects.reduce(function(total,course){return total+(Number(course.totalLessons)||0)+(course.programmeResources||[]).length;},0);
+    var programmeAssessmentMap=new Map();
+    subjects.forEach(function(course){
+      (course.programmeResources||[]).forEach(function(resource){
+        if(resource.resource_type==='assessment'&&resource.assessment)programmeAssessmentMap.set(String(resource.assessment.id),resource.assessment);
+      });
+      (course.modules||[]).forEach(function(module){
+        (module.lessons||[]).forEach(function(lesson){
+          if(lesson.linkedQuiz)programmeAssessmentMap.set(String(lesson.linkedQuiz.id),lesson.linkedQuiz);
+        });
+      });
+    });
+    var programmeAssessments=Array.from(programmeAssessmentMap.values());
+    var programmeAssessmentComplete=programmeAssessments.filter(function(item){return item.completed===true;}).length;
+    var programmeProgress=programmeTopicTotal?Math.round(programmeTopicComplete/programmeTopicTotal*100):0;
+    var currentCourse=subjects.find(function(course){return course.currentTopic&&course.currentTopic.id;})||null;
+    var currentTopic=currentCourse&&currentCourse.currentTopic||null;
+    var nextTopic=currentCourse&&currentCourse.upNextTopic||null;
+    var programmeDashboard='<section class="gb-academy-programme-dashboard">'+
+      '<div class="gb-academy-programme-progress-head"><div><span class="gb-portal-kicker">OVERALL PROGRAMME PROGRESS</span><strong>'+programmeProgress+'%</strong></div><span>'+programmeTopicComplete+' of '+programmeTopicTotal+' topics completed</span></div>'+
+      '<div class="gb-academy-programme-progress-track"><span style="width:'+programmeProgress+'%"></span></div>'+
+      '<div class="gb-academy-programme-metrics">'+
+        '<div><strong>'+subjects.length+'</strong><span>Subjects</span></div>'+
+        '<div><strong>'+programmeTopicTotal+'</strong><span>Topics</span></div>'+
+        '<div><strong>'+programmeResourceTotal+'</strong><span>Learning resources</span></div>'+
+        '<div><strong>'+programmeAssessmentComplete+'/'+programmeAssessments.length+'</strong><span>Assigned CBTs completed</span></div>'+
+      '</div>'+
+      '<div class="gb-academy-programme-next">'+
+        '<article><span class="gb-portal-kicker">CURRENT STUDYING</span><strong>'+(currentTopic?esc(currentTopic.title):'All available topics completed')+'</strong><small>'+(currentCourse?esc(currentCourse.title):'Your programme')+'</small>'+
+          (currentTopic?'<button type="button" class="gb-btn gb-btn-gold" onclick="studentAccountContinueLearning(&quot;'+escAttr(programme.id)+'&quot;,&quot;'+escAttr(currentCourse.id)+'&quot;,&quot;'+escAttr(currentTopic.id)+'&quot;)">Continue learning</button>':'')+
+        '</article>'+
+        '<article><span class="gb-portal-kicker">UP NEXT</span><strong>'+(nextTopic?esc(nextTopic.title):'Next topic will appear here')+'</strong><small>'+(nextTopic&&currentCourse?esc(currentCourse.title):'Complete your current topic to advance.')+'</small></article>'+
+      '</div>'+
+    '</section>';
     var cards=subjects.map(function(course){
       var topicCount=Number(course.totalTopics)||0;
       var resourceCount=Number(course.totalLessons)||0;
@@ -681,6 +727,7 @@
       '<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">PROGRAMME DETAILS</span><h1>'+esc(programme.name)+'</h1><p>'+esc(programme.description||'Explore the subjects and guided learning resources in this programme.')+'</p>'+accessNote+'</header>'+
       ((programme.image_url||programme.details)?'<article class="gb-academy-programme-overview">'+(programme.image_url?'<div class="gb-academy-programme-overview-image"><img src="'+escAttr(programme.image_url)+'" alt="'+escAttr(programme.name)+'"></div>':'')+(programme.details?'<div class="gb-academy-programme-overview-copy"><span class="gb-portal-kicker">PROGRAMME OVERVIEW</span><p>'+esc(programme.details)+'</p></div>':'')+'</article>':'')+
       (refreshWarning?refreshWarning:'')+
+      programmeDashboard+
       (paymentPanel?paymentPanel:'')+
       '<section class="gb-academy-learning-section"><div class="gb-academy-learning-section-head"><div><span class="gb-portal-kicker">LEARNING CONTENT</span><h2>Available subjects</h2></div><small>'+subjects.length+' subject(s)</small></div>'+
       (cards?'<div class="gb-academy-learning-list">'+cards+'</div>':(paymentRequired?'':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('book-open',24)+'<strong>No subjects have been published yet</strong><p>The administrator will add subjects to this programme.</p></div>'))+
@@ -1071,6 +1118,7 @@
   window.studentAccountOpenPool=studentAccountOpenPool;
   window.studentAccountBackToAcademy=studentAccountBackToAcademy;
   window.studentAccountOpenProgramme=studentAccountOpenProgramme;
+  window.studentAccountContinueLearning=studentAccountContinueLearning;
   window.studentSubmitProgrammePassword=studentSubmitProgrammePassword;
   window.studentOpenProgrammePaymentOptions=studentOpenProgrammePaymentOptions;
   window.studentAccountOpenSubject=studentAccountOpenSubject;

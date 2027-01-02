@@ -148,3 +148,53 @@ Each phase is blocked until its tests pass. Schema work must use additive, data-
 1. Finish the route-by-route audit of Academy resource CRUD, student progress, authentication, AI, leaderboards, corrections, upload and service-worker paths.
 2. Add a baseline acceptance test inventory for the observed behaviour before code changes.
 3. Implement the first complete feature slice on this branch, beginning with the global design foundation and Academy model mapping; no change is to be deployed to `main` or production before the relevant gates pass.
+
+
+## 8. Work completed on the isolated implementation branch (2027-01-02)
+
+The following changes have been committed only to `master-spec-implementation-2027-01-02` and are proposed for review in draft PR #6. They have **not** been deployed to EdgeOne or merged into `main`.
+
+### Phase 1 — Design foundation (partial implementation)
+- Added `master-dark-system-v67.css` and loaded it after the existing feature stylesheets.
+- Added dark design tokens and common surfaces for administrator, student workspace, CBT, results, Daily Challenge and modal states.
+- Added responsive treatments, focus-visible styling and reduced-motion handling.
+- Replaced the administrator, student workspace and public homepage menu glyphs with the shared SVG menu icon.
+- Added automated checks for the dark design foundation.
+- Remaining: icon audit across every functional screen, all desktop/tablet/mobile visual checks, typography/overflow review, and confirmation that existing theme-dependent flows still behave correctly.
+
+### Phase 2 — Academy progress (implementation slice; migration not applied)
+- Changed the student Academy API to derive topic completion from student-specific lesson progress, recorded assignment submissions and successfully submitted CBT attempts. It no longer uses the administrator's module-completion flag as a student's completion state.
+- Added Current Studying and Up Next selection based on the administrator's topic order.
+- Added student progress percentages and per-topic resource completion summaries.
+- Added programme-level topic/resource/assigned-CBT metrics and a direct Continue Learning action on the programme page and My Academy overview.
+- Replaced the manual “Mark as complete” action with server-validated resource-access events.
+- Added idempotent per-student access metadata to an additive migration: `20270102101000_academy_resource_access_tracking_v87.sql`.
+- Live-class link access is recorded as access only and is not described as attendance. Video access is not described as proof of full viewing.
+- Added Academy progress regression tests.
+- **Critical deployment dependency:** the migration has not been applied to any database. The new API fields require the migration. A dedicated staging database and migration rehearsal/rollback validation are required before deployment. Do not apply it directly to production as part of this draft.
+
+### Phase 9 — AI Review simplification (implementation slice)
+- Replaced the prior AI lesson-generation route with a deterministic missed-topic report from stored answers and question metadata.
+- Missing topic metadata is classified as `Unclassified`.
+- Simplified the student result interface to show topic/count information only and removed the result-page AI Focus On / lesson-generation path.
+- Added an automated regression test for the missed-topic-only response.
+- Remaining: end-to-end tests for assessments with subject selections, unanswered items, private access codes, historical result tokens and legacy results; confirm the separate AI Tutor remains available and unaffected.
+
+### Verification state
+- The repository's GitHub Actions suite has repeatedly exposed stale tests that asserted the previous light/navigation/Academy wording or an earlier package version. Those assertions have been updated where they conflict with the new specification or the current implementation.
+- The latest workflow for the most recent branch revision was still running/being checked at the time of this document update. A green full regression run has **not yet been confirmed**.
+- App and student-workspace syntax checks, API syntax check through the repository's Node workflow, full tests, and browser/staging acceptance still need to pass before merge.
+- No production data rows were changed. No production migration was applied. No EdgeOne deployment was initiated.
+
+### Remaining master-prompt phases
+- Phase 3: resource form redesign by resource type, upload UX, and flashcard attachment.
+- Phase 4: central Cloudinary upload/delivery service with private access and backward-compatible asset records.
+- Phase 5: administrator syllabus/topic management, AI-assisted import with approval, student planning preferences, timetable, active-time timer, missed-session rescheduling.
+- Phase 6: Preparation Centre hub, Mistake Book, approved flashcards, AI Tutor integration, revision materials, readiness and study-group/academic-challenge foundation.
+- Phase 7: independent automated MCQ Daily Challenge at 7:00 AM Africa/Lagos with Question Bank-first generation, AI fallback, validation, idempotency, logs and history. Keep the existing manual theory challenge intact.
+- Phase 8: distinct Daily Challenge, Central Student and Individual CBT leaderboards.
+- Phase 9 remainder: dedicated CBT correction environment with green/red/white navigator, preservation of passages/media/math, and safe submission reconciliation.
+- Phase 10 remainder: complete cross-platform GUI and mobile acceptance at the required widths/orientations.
+- Phase 11: staging security/data-integrity tests, migration rollback verification, deployment and live verification.
+
+The draft PR must remain unmerged and the production branch unchanged until the remaining requirements and acceptance gates are satisfied.

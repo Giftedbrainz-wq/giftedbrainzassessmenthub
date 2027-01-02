@@ -27,12 +27,6 @@ async function cloudinaryUploadSignature(params, secret) {
     .sort().map(key => key + '=' + String(params[key])).join('&');
   return cloudinarySha1Hex(canonical + secret);
 }
-async function cloudinaryDeliverySignature(pathAfterSignature, secret) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(String(pathAfterSignature) + secret)));
-  let binary = '';
-  for (const byte of digest) binary += String.fromCharCode(byte);
-  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '').slice(0, 8);
-}
 async function cloudinaryDeleteUploadedAsset(context, asset) {
   const cloud = String(env(context, 'CLOUDINARY_CLOUD_NAME') || '');
   const apiKey = String(env(context, 'CLOUDINARY_API_KEY') || '');

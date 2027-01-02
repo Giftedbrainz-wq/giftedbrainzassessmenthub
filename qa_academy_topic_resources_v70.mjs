@@ -27,10 +27,8 @@ for (const [label, handler] of [['Question Bank read', bankRead], ['Question Ban
 assert.match(workspace, /function academyOutlineIcon\(name,size\)/);
 assert.match(workspace, /return window\.gb62Icon\?window\.gb62Icon\(name,fontSize\):''/,
   'Academy functional icons must use the shared SVG line-icon renderer.');
-assert.match(workspace, /esc\(course\.icon_emoji\|\|'📘'\)/,
-  'Administrator-selected subject emoji must remain visible on student subject cards.');
-assert.match(workspace, /esc\(course\.icon_emoji\|\|'📘'\)/,
-  'The administrator-selected subject emoji must appear on the student programme subject card.');
+assert.equal((workspace.match(/academyOutlineIcon\('book-open',20\)/g)||[]).length,2,
+  'Public preview and signed-in programme subject cards must use the shared vector book icon.');
 assert.ok(workspace.includes("if(name==='arrow-right')return '<span class=\"gb-academy-inline-arrow\""), 'Student subject navigation must use its dedicated arrow element.');
 assert.ok(workspace.includes('>→</span>'), 'Student subject navigation must use a plain Unicode arrow.');
 assert.match(workspace, /esc\(course\.description\|\|'Explore this subject and its learning topics\.'\)/, 'Student subject rows must show their description.');

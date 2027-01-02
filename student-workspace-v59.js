@@ -10,6 +10,7 @@
     studentTopicId:state.studentTopicId||'',
     studentResourceType:state.studentResourceType||'',
     studentResourceId:state.studentResourceId||'',
+    studentFlashcardSessions:state.studentFlashcardSessions||{},
     studentLearningCatalogue:state.studentLearningCatalogue||null,
     studentLearningCatalogueLoading:false,
     studentLearningCatalogueError:'',
@@ -563,6 +564,57 @@
     studentAccountOpenSubject(courseId);
     studentAccountOpenTopic(topicId);
   }
+  var GB_STUDENT_FLASHCARD_PREFIX='GB_FLASHCARDS_V1:';
+  function studentAcademyFlashcardsFromContent(content){
+    var value=String(content||'');
+    if(value.indexOf(GB_STUDENT_FLASHCARD_PREFIX)!==0)return null;
+    try{
+      var data=JSON.parse(value.slice(GB_STUDENT_FLASHCARD_PREFIX.length));
+      if(data?.version!==1||!Array.isArray(data.cards)||data.cards.length<2||data.cards.length>24)return null;
+      var cards=data.cards.map(function(card){return {front:String(card?.front||''),back:String(card?.back||'')};});
+      if(cards.some(function(card){return !card.front.trim()||!card.back.trim()||card.front.length>450||card.back.length>450;}))return null;
+      return cards;
+    }catch(error){return null;}
+  }
+  function studentAcademyFlashcardViewer(lesson,cards){
+    var id=String(lesson.id),sessions=state.studentFlashcardSessions||(state.studentFlashcardSessions={});
+    var session=sessions[id];
+    if(!session||Number(session.cardCount)!==cards.length){session={cardCount:cards.length,index:0,face:'front',seen:{}};sessions[id]=session;}
+    session.index=Math.max(0,Math.min(cards.length-1,Number(session.index)||0));
+    var current=cards[session.index],seenCount=Object.keys(session.seen||{}).filter(function(key){return session.seen[key];}).length;
+    var allReviewed=seenCount===cards.length,side=session.face==='back'?'back':'front',label=side==='back'?'BACK':'FRONT',text=side==='back'?current.back:current.front;
+    return '<section class="gb-academy-flashcard-viewer" aria-label="Interactive flashcards">'+
+      '<div class="gb-academy-flashcard-viewer-head"><span>Card '+(session.index+1)+' of '+cards.length+'</span><span>Flip each card to reveal its back</span></div>'+
+      '<button type="button" class="gb-academy-flashcard-face '+side+'" onclick="studentAcademyFlashcardFlip(&quot;'+escAttr(id)+'&quot;)" aria-label="Flip flashcard '+(session.index+1)+'">'+
+        '<span class="gb-academy-flashcard-face-label">'+label+'</span><strong>'+esc(text).replace(/\\n/g,'<br>')+'</strong><small>Tap to flip</small></button>'+
+      '<div class="gb-academy-flashcard-controls"><button type="button" class="gb-btn gb-btn-outline" onclick="studentAcademyFlashcardMove(&quot;'+escAttr(id)+'&quot;,-1)" '+(session.index===0?'disabled':'')+'>Previous</button>'+
+        '<button type="button" class="gb-btn gb-btn-outline" onclick="studentAcademyFlashcardFlip(&quot;'+escAttr(id)+'&quot;)">Flip card</button>'+
+        '<button type="button" class="gb-btn gb-btn-outline" onclick="studentAcademyFlashcardMove(&quot;'+escAttr(id)+'&quot;,1)" '+(session.index===cards.length-1?'disabled':'')+'>Next</button></div>'+
+      '<div class="gb-academy-flashcard-review-status"><span>'+seenCount+' of '+cards.length+' cards reviewed</span><span class="gb-academy-flashcard-review-track"><i style="width:'+Math.round(seenCount/cards.length*100)+'%"></i></span></div>'+
+      '<button type="button" class="gb-btn gb-btn-gold gb-academy-flashcard-complete" onclick="studentAcademyFlashcardCompleteReview(&quot;'+escAttr(id)+'&quot;,'+cards.length+')" '+(allReviewed?'':'disabled')+'>'+(allReviewed?'Mark flashcard set as reviewed':'Flip through every card to finish')+'</button>'+
+      '<p class="gb-academy-flashcard-honesty-note">Reviewing the set records that you have viewed every card. It does not measure mastery.</p></section>';
+  }
+  function studentAcademyFlashcardFlip(lessonId){
+    var id=String(lessonId||''),session=state.studentFlashcardSessions&&state.studentFlashcardSessions[id];
+    if(!session)return;
+    session.face=session.face==='back'?'front':'back';
+    if(session.face==='back')session.seen[String(session.index)]=true;
+    renderStudentAccountPage();
+  }
+  function studentAcademyFlashcardMove(lessonId,delta){
+    var id=String(lessonId||''),session=state.studentFlashcardSessions&&state.studentFlashcardSessions[id];
+    if(!session)return;
+    session.index=Math.max(0,Math.min(session.cardCount-1,Number(session.index||0)+Number(delta||0)));
+    session.face='front';renderStudentAccountPage();
+  }
+  async function studentAcademyFlashcardCompleteReview(lessonId,cardCount){
+    var id=String(lessonId||''),session=state.studentFlashcardSessions&&state.studentFlashcardSessions[id];
+    if(!session||Number(cardCount)!==Number(session.cardCount)||Object.keys(session.seen||{}).filter(function(key){return session.seen[key];}).length!==session.cardCount){
+      toast('Flip through the back of every card before completing this review.');return;
+    }
+    if(typeof window.studentTrackAcademyLessonAccess!=='function'){toast('The progress service is not available. Refresh and try again.');return;}
+    await window.studentTrackAcademyLessonAccess(id,'flashcards_reviewed',{reviewedCardCount:session.cardCount});
+  }
   function studentAccountOpenAcademyResource(type,resourceId){
     type=String(type||'');
     resourceId=String(resourceId||'');
@@ -581,7 +633,7 @@
         var match=(module.lessons||[]).find(function(item){return String(item.id)===resourceId;});
         if(match){lesson=match;return true;}return false;
       });
-      if(lesson&&lesson.lesson_type==='article'&&String(lesson.content||'').trim()&&lesson.progress?.status!=='completed'&&typeof studentTrackAcademyLessonAccess==='function'){
+      if(lesson&&lesson.lesson_type==='article'&&String(lesson.content||'').trim()&&!studentAcademyFlashcardsFromContent(lesson.content)&&lesson.progress?.status!=='completed'&&typeof studentTrackAcademyLessonAccess==='function'){
         setTimeout(function(){studentTrackAcademyLessonAccess(resourceId,'article_opened');},0);
       }
     }
@@ -786,8 +838,9 @@
       });
     }else{
       (topic.lessons||[]).forEach(function(item){
-        var icon=item.lesson_type==='video'||item.lesson_type==='live'?'video':item.lesson_type==='resource'?'file':'file-text';
-        var description=item.description||String(item.lesson_type||'lesson').replace(/_/g,' ');
+        var flashcards=studentAcademyFlashcardsFromContent(item.content);
+        var icon=flashcards?'layers':item.lesson_type==='video'||item.lesson_type==='live'?'video':item.lesson_type==='resource'?'file':'file-text';
+        var description=flashcards?'Interactive flashcard set':item.description||String(item.lesson_type||'lesson').replace(/_/g,' ');
         var complete=item.progress&&item.progress.status==='completed';
         resources+='<button type="button" class="gb-academy-resource-row" onclick="studentAccountOpenAcademyResource(&quot;lesson&quot;,&quot;'+escAttr(item.id)+'&quot;)"><span class="gb-academy-resource-icon">'+academyOutlineIcon(icon,19)+'</span><span><strong>'+esc(item.title)+'</strong><small>'+esc(description)+(item.duration_minutes?' · '+Number(item.duration_minutes)+' min':'')+'</small></span><span class="gb-academy-resource-status">'+(complete?academyOutlineIcon('check',15):academyOutlineIcon('arrow-right',16))+'</span></button>';
       });
@@ -827,8 +880,10 @@
       });
       if(!lesson)return portalShell('<section class="gb-academy-learning-page">'+back+'<div class="gb-academy-learning-empty"><strong>Learning resource not found</strong></div></section>');
       var complete=lesson.progress&&lesson.progress.status==='completed';
-      var body='<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">'+esc(String(lesson.lesson_type||'lesson').replace(/_/g,' ').toUpperCase())+'</span><h1>'+esc(lesson.title)+'</h1><p>'+esc(lesson.description||topic&&topic.title||course.title)+'</p></header>';
-      if(lesson.content)body+='<article class="gb-academy-resource-content">'+esc(lesson.content).replace(/\n/g,'<br>')+'</article>';
+      var flashcards=studentAcademyFlashcardsFromContent(lesson.content);
+      var body='<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">'+(flashcards?'INTERACTIVE FLASHCARD SET':esc(String(lesson.lesson_type||'lesson').replace(/_/g,' ').toUpperCase()))+'</span><h1>'+esc(lesson.title)+'</h1><p>'+esc(lesson.description||topic&&topic.title||course.title)+'</p></header>';
+      if(flashcards)body+=studentAcademyFlashcardViewer(lesson,flashcards);
+      else if(lesson.content)body+='<article class="gb-academy-resource-content">'+esc(lesson.content).replace(/\n/g,'<br>')+'</article>';
       if(lesson.media_url){
         var mediaEvent=lesson.lesson_type==='live'?'live_opened':lesson.lesson_type==='video'?'video_opened':'document_opened';
         body+='<button type="button" class="gb-academy-resource-row gb-academy-resource-link" onclick="studentLaunchAcademyLessonLink(&quot;'+escAttr(lesson.id)+'&quot;,&quot;'+escAttr(lesson.media_url)+'&quot;,&quot;'+mediaEvent+'&quot;)"><span class="gb-academy-resource-icon">'+academyOutlineIcon(lesson.lesson_type==='live'?'video':'play-circle',19)+'</span><span><strong>'+(lesson.lesson_type==='live'?'Open live-class link':lesson.lesson_type==='video'?'Open video lesson':'Open media resource')+'</strong><small>Opens in a new tab and records link access.</small></span>'+academyOutlineIcon('arrow-up-right',16)+'</button>';
@@ -1128,6 +1183,9 @@
   window.studentAccountOpenSubject=studentAccountOpenSubject;
   window.studentAccountOpenTopic=studentAccountOpenTopic;
   window.studentAccountOpenAcademyResource=studentAccountOpenAcademyResource;
+  window.studentAcademyFlashcardFlip=studentAcademyFlashcardFlip;
+  window.studentAcademyFlashcardMove=studentAcademyFlashcardMove;
+  window.studentAcademyFlashcardCompleteReview=studentAcademyFlashcardCompleteReview;
   window.openStudentAcademyCatalogue=openStudentAcademyCatalogue;
   window.openStudentAcademyProgramme=openStudentAcademyProgramme;
   window.studentOpenCourseFromAcademy=studentOpenCourseFromAcademy;

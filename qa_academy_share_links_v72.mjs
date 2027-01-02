@@ -25,7 +25,7 @@ assert.ok(workspace.includes('Continue with Google'));
 assert.ok(workspace.includes('Number(programme.price_kobo||0)>0?[]'),
   'Paid programme subjects must not be shown to guests before the access checks.');
 assert.ok(workspace.includes('function studentAccountProgrammePage()'));
-assert.ok(html.includes('app.js?v=65.9.21&google-only=1'));
+assert.ok(html.includes('app.js?v=65.9.22&google-only=1'));
 assert.ok(html.includes('student-workspace-v59.js?v=65.9.16'));
 assert.ok(html.includes('student-workspace-v59.css?v=65.9.7'));
 assert.equal(packageJson.version, '65.9.19');

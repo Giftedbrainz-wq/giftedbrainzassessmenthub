@@ -23,7 +23,7 @@ assert.match(app, /candidateApplyGoogleIdentity\(fields,profile/);
 assert.match(app, /fields\.filter\(field=>!\(usingGoogle&&candidateIdentityField\(field\)\)\)/);
 assert.match(app, /gb61-programme-topbar-account/);
 assert.match(student, /window\.gb62Icon\?window\.gb62Icon\(item\[1\],16\)/);
-assert.match(student, /course\.icon_emoji\|\|'📘'/);
+assert.equal((student.match(/academyOutlineIcon\('book-open',20\)/g)||[]).length, 2, 'Programme preview and signed-in subject cards must use the shared vector icon.');
 assert.match(student, /if\(name==='arrow-right'\)[\s\S]*?→/);
 assert.match(student, /if\(name==='arrow-up-right'\)[\s\S]*?↗/);
 assert.match(auth, /class="gb59-shortcut-icon"/);

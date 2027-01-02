@@ -146,3 +146,28 @@
 .gb-academy-modal .gb-academy-resource-picker-context strong{
   font-size:12px;color:#19395f;
 }
+
+
+/* Direct Academy media upload field and attachment state. */
+.gb-academy-modal input[type="file"]{
+  display:block;width:100%;min-height:44px;padding:9px 11px;
+  border:1px dashed #8297ad;border-radius:10px;background:#f6f9fc;
+  color:#29435f;font-size:12px;
+}
+.gb-academy-modal input[type="file"]::file-selector-button{
+  margin-right:10px;padding:7px 10px;border:0;border-radius:7px;
+  background:#173d65;color:#fff;font-size:11px;font-weight:800;cursor:pointer;
+}
+.gb-academy-uploaded-file{
+  display:flex;flex-direction:column;gap:4px;margin:9px 0;padding:11px 13px;
+  border:1px solid #d6e4d9;border-radius:10px;background:#f4faf5;
+}
+.gb-academy-uploaded-file>span{
+  color:#35774a;font-size:8px;font-weight:950;letter-spacing:.08em;text-transform:uppercase;
+}
+.gb-academy-uploaded-file strong{color:#1d3f2a;font-size:12px;overflow-wrap:anywhere}
+.gb-academy-uploaded-file small{color:#64806c;font-size:10px}
+@media(max-width:620px){
+  .gb-academy-modal input[type="file"]{font-size:11px;padding:8px}
+  .gb-academy-modal input[type="file"]::file-selector-button{margin-bottom:7px}
+}

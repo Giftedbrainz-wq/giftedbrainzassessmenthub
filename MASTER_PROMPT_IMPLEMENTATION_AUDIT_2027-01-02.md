@@ -180,6 +180,8 @@ The following changes have been committed only to `master-spec-implementation-20
 - Added an automated regression test for the missed-topic-only response.
 - Subject-selection filtering now uses the stored selected-section identity, so AI Review excludes questions from subjects the student did not sit. Legacy submitted attempts retain the historical full-assessment fallback.
 - Remaining: full end-to-end tests for private access codes, historical result tokens and legacy results; confirm the separate AI Tutor remains available and unaffected.
+- Added a dedicated CBT corrections review interface with one-question-at-a-time navigation, a question navigator, and GREEN/RED/WHITE states for correct, incorrect and unanswered responses. The view reuses the existing passage renderer, rich question-stem/math renderer, answer-option mapping and protected question-image loading route. A regression test is included in `npm run check`.
+- Remaining: real-browser checks for long assessments, keyboard navigation, small-screen layouts, private/historical result access and media-loading failure states; confirm the separate AI Tutor remains available and unaffected.
 
 ### Verification state
 - The full GitHub Actions `npm run check` workflow passed on code revision `608a291c35df8f19b1508e794696ac3d90593cc6` (run #53291354751, 2027-01-02).
@@ -194,7 +196,7 @@ The following changes have been committed only to `master-spec-implementation-20
 - Phase 6: Preparation Centre hub, Mistake Book, approved flashcards, AI Tutor integration, revision materials, readiness and study-group/academic-challenge foundation.
 - Phase 7: independent automated MCQ Daily Challenge at 7:00 AM Africa/Lagos with Question Bank-first generation, AI fallback, validation, idempotency, logs and history. Keep the existing manual theory challenge intact.
 - Phase 8: distinct Daily Challenge, Central Student and Individual CBT leaderboards.
-- Phase 9 remainder: dedicated CBT correction environment with green/red/white navigator, preservation of passages/media/math, and safe submission reconciliation.
+- Phase 9 remainder: staging/browser acceptance for the corrections navigator (including private/historical result access and media-load failure states), plus safe submission reconciliation.
 - Phase 10 remainder: complete cross-platform GUI and mobile acceptance at the required widths/orientations.
 - Phase 11: staging security/data-integrity tests, migration rollback verification, deployment and live verification.
 

@@ -1518,7 +1518,7 @@
       content='<div class="gb-preparation-empty"><span class="gb-preparation-empty-icon">'+(window.gb62Icon?window.gb62Icon('book-open',25):'')+'</span><h3>'+emptyTitle+'</h3><p>'+emptyCopy+'</p><button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountNavigate(\'results\')">View assessment results</button></div>';
       if(!hasAnalysedAttempts)content+='<p class="gb-preparation-limit-note">Only released assessments with correction review enabled are included.</p>';
     }
-    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('YOUR LEARNING PLAN','Preparation Centre','Plan your study sessions, monitor your study time and review topics that need more attention.')+
+    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('YOUR LEARNING PLAN','Preparation Centre','Plan your study sessions, monitor your study time and review topics that need more attention. The Mistake Book includes incorrect and unanswered questions from released assessments.')+
       studentAccountStudyPlannerPanel()+'<div class="gb-preparation-section-heading"><div><span class="gb-portal-kicker">MISTAKE BOOK</span><h2>Topics to revisit</h2><p>Open the original correction report for the full question, answer options, explanations, passages and diagrams.</p></div><button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentMistakeBook(true)">Refresh</button></div>'+content+studentAccountTutorPanel()+studentAccountPersonalFlashcardsPanel()+'</section>');
   }
 

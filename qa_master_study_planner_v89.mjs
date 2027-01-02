@@ -24,7 +24,7 @@ assert.match(api, /timeZone:timezone/);
 assert.match(api, /review_status=eq\.approved/);
 assert.match(api, /needsConfirmation:true/);
 assert.match(api, /status=eq\.planned&scheduled_date=gte\./);
-assert.match(api, /on_conflict=plan_id,scheduled_date,syllabus_topic_id/);
+assert.match(api, /on_conflict=plan_id,scheduled_date,scheduled_start_time,syllabus_topic_id/);
 assert.match(api, /duration_seconds:elapsed/);
 assert.match(api, /scheduled_start_time/);
 assert.match(api, /preferredStartMinutes\+slot\*duration/);

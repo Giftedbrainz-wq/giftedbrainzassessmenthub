@@ -100,8 +100,13 @@ const subjectPage = workspace.slice(subjectPageStart, topicPageStart);
 const topicPage = workspace.slice(topicPageStart, resourcePageStart);
 assert.match(programmePage, /PROGRAMME DETAILS/);
 assert.match(programmePage, /Available subjects/);
-assert.doesNotMatch(programmePage, /topics\.length|completed.*topic/i,
-  'Programme page should not mix topic lists or topic progress into subject selection.');
+assert.match(programmePage, /gb-academy-programme-dashboard/);
+assert.match(programmePage, /programmeTopicTotal/);
+assert.match(programmePage, /programmeTopicComplete/);
+assert.match(programmePage, /programmeAssessmentComplete/);
+assert.match(programmePage, /CURRENT STUDYING/);
+assert.match(programmePage, /UP NEXT/);
+assert.match(programmePage, /studentAccountContinueLearning/);
 assert.match(subjectPage, /gb-academy-learning-subject-intro/);
 assert.match(subjectPage, /studentAccountOpenTopic/);
 assert.doesNotMatch(subjectPage, /course\.description|topic\.description|resource\(s\)|topic\(s\)/i,

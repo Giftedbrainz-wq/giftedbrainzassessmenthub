@@ -272,7 +272,7 @@ assert.match(academyModalSource,/Price \(NGN, optional\)/);
 assert.match(academyModalSource,/Price is independent of visibility/);
 assert.match(academyModalSource,/Private programme password \(optional\)/);
 assert.match(academyModalSource,/Remove the existing programme password/);
-assert.match(academyModalSource,/Subscription duration \(days, only when a price is set\)/);
+assert.match(academyModalSource,/Activation period \(days\)/);
 assert.match(academyModalSource,/Gifted Brainz student code/);
 assert.match(subjectModalSource,/Subject name/);
 assert.doesNotMatch(subjectModalSource,/duration/i);

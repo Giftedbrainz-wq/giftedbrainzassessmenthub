@@ -49,4 +49,20 @@ assert.ok(html.includes('app.js?v=65.9.18&google-only=1&academy-topic-add-resour
 for (const selector of ['.gb-academy-resource-choice-list','.gb-academy-resource-choice','.gb-academy-add-resource-button','.gb-academy-resource-picker-context']) {
   assert.ok(css.includes(selector), 'Missing style: '+selector);
 }
+assert.match(app,/function academyFilterProgrammePoolTopics/);
+assert.match(app,/id="gbAcPoolSelect"/);
+assert.match(app,/data-pool-topic-group/);
+assert.match(app,/Only topics belonging to that pool are displayed below/);
+assert.match(app,/function academyRefreshLessonFields/);
+assert.match(app,/data-academy-type-fields="video"/);
+assert.match(app,/data-academy-type-fields="live"/);
+assert.match(app,/data-academy-type-fields="resource"/);
+assert.match(app,/Live class platform/);
+assert.match(app,/Video link \(HTTPS\)/);
+assert.match(app,/Duration \(minutes\)/);
+assert.match(app,/Document URL \(HTTPS\)/);
+assert.match(api,/Video lessons require a valid HTTPS link and a duration of at least one minute/);
+assert.match(api,/Live classes require a valid HTTPS link and a supported platform/);
+assert.match(api,/Documents require a resource title and a valid HTTPS resource link/);
+assert.match(api,/\['WhatsApp','Telegram','Zoom','Google Meet','Other'\]/);
 console.log('Academy single Add Resource workflow and selective CBT/assignment linking checks passed.');

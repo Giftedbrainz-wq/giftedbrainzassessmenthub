@@ -30,6 +30,11 @@
     studentMistakeBook:state.studentMistakeBook||null,
     studentMistakeBookLoading:false,
     studentMistakeBookError:'',
+    studentTutorMessages:Array.isArray(state.studentTutorMessages)?state.studentTutorMessages:[],
+    studentTutorSubject:state.studentTutorSubject||'General',
+    studentTutorTopic:state.studentTutorTopic||'',
+    studentTutorBusy:false,
+    studentTutorError:'',
     studentDashboardError:''
   });
 
@@ -1099,6 +1104,57 @@
     }
   }
 
+
+  function studentAccountTutorClear(){
+    state.studentTutorMessages=[];
+    state.studentTutorError='';
+    render();
+  }
+
+  async function studentAccountTutorSend(event){
+    if(event&&typeof event.preventDefault==='function')event.preventDefault();
+    if(state.studentTutorBusy)return;
+    var message=String(document.getElementById('gbPreparationTutorMessage')?.value||'').trim();
+    var subject=String(document.getElementById('gbPreparationTutorSubject')?.value||'General').trim().slice(0,80)||'General';
+    var topic=String(document.getElementById('gbPreparationTutorTopic')?.value||'').trim().slice(0,120);
+    if(!message){toast('Type a question for the AI Tutor first.');return;}
+    state.studentTutorSubject=subject;
+    state.studentTutorTopic=topic;
+    var history=(state.studentTutorMessages||[]).slice(-8).map(function(item){return {role:item.role,content:String(item.content||'').slice(0,1800)};});
+    state.studentTutorMessages=[...(state.studentTutorMessages||[]),{role:'user',content:message}].slice(-24);
+    state.studentTutorBusy=true;
+    state.studentTutorError='';
+    render();
+    try{
+      var response=await api('student-ai-tutor',{method:'POST',body:{subject:subject,topic:topic,message:message,history:history}});
+      state.studentTutorMessages=[...(state.studentTutorMessages||[]),{role:'assistant',content:String(response.answer||'No answer was returned.') }].slice(-24);
+    }catch(error){
+      if(handleStudentSessionError(error))return;
+      state.studentTutorError=error.message||'The AI Tutor could not respond. Please try again.';
+    }finally{
+      state.studentTutorBusy=false;
+      if(state.studentPortalPage==='preparation')render();
+    }
+  }
+
+  function studentAccountTutorPanel(){
+    var messages=Array.isArray(state.studentTutorMessages)?state.studentTutorMessages:[];
+    var transcript=messages.map(function(item){
+      return '<article class="gb-preparation-tutor-message '+(item.role==='assistant'?'assistant':'student')+'"><span>'+(item.role==='assistant'?'GIFTED BRAINZ AI TUTOR':'YOU')+'</span><div>'+richHtml(String(item.content||''),'smart')+'</div></article>';
+    }).join('');
+    if(!transcript)transcript='<div class="gb-preparation-tutor-welcome"><strong>Hello! I’m your AI Tutor.</strong><p>Ask me to explain a concept, work through a calculation, compare ideas or create a few practice questions. Choose a subject and topic to guide the response.</p></div>';
+    var options=['General','Use of English','Mathematics','Physics','Chemistry','Biology','Economics','Government','Literature','Christian Religious Studies'];
+    return '<section class="gb-preparation-tutor-panel"><div class="gb-preparation-tutor-heading"><div><span class="gb-portal-kicker">PERSONALISED LEARNING SUPPORT</span><h2>AI Tutor</h2><p>Get an explanation and ask follow-up questions in the same conversation.</p></div><button type="button" class="gb-btn gb-btn-outline" onclick="studentAccountTutorClear()" '+(messages.length?'':'disabled')+'>Clear chat</button></div>'+
+      '<div class="gb-preparation-tutor-transcript" id="gbPreparationTutorTranscript" aria-live="polite" aria-label="AI Tutor conversation">'+transcript+(state.studentTutorBusy?'<article class="gb-preparation-tutor-message assistant"><span>GIFTED BRAINZ AI TUTOR</span><div><span class="gb63-small-loading" aria-hidden="true"></span> Thinking through your question…</div></article>':'')+'</div>'+
+      (state.studentTutorError?'<div class="gb-preparation-tutor-error" role="alert">'+esc(state.studentTutorError)+'</div>':'')+
+      '<form class="gb-preparation-tutor-form" onsubmit="studentAccountTutorSend(event)"><div class="gb-preparation-tutor-context">'+
+        '<label>Subject<select id="gbPreparationTutorSubject">'+options.map(function(item){return '<option value="'+escAttr(item)+'" '+(state.studentTutorSubject===item?'selected':'')+'>'+esc(item)+'</option>';}).join('')+'</select></label>'+
+        '<label>Topic (optional)<input id="gbPreparationTutorTopic" maxlength="120" value="'+escAttr(state.studentTutorTopic||'')+'" placeholder="e.g. Simultaneous equations"></label></div>'+
+        '<label class="gb-preparation-tutor-prompt">Your question<textarea id="gbPreparationTutorMessage" rows="3" maxlength="1600" placeholder="What would you like help understanding?" '+(state.studentTutorBusy?'disabled':'')+'></textarea></label>'+
+        '<div class="gb-preparation-tutor-actions"><small>AI responses may contain errors. Check important facts against your approved learning materials.</small><button type="submit" class="gb-btn gb-btn-navy" '+(state.studentTutorBusy?'disabled':'')+'>'+(state.studentTutorBusy?'Thinking…':'Ask AI Tutor')+'</button></div></form>'+
+      '<p class="gb-preparation-tutor-privacy">This conversation is held in the current page session and is not saved as a permanent chat history.</p></section>';
+  }
+
   function studentAccountPreparationPage(){
     var data=state.studentMistakeBook||{};
     var groups=Array.isArray(data.groups)?data.groups:[];
@@ -1130,7 +1186,7 @@
       if(!hasAnalysedAttempts)content+='<p class="gb-preparation-limit-note">Only released assessments with correction review enabled are included.</p>';
     }
     return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('YOUR LEARNING PLAN','Preparation Centre','Use your assessment feedback to identify topics that need more attention. The Mistake Book includes incorrect and unanswered questions from released assessments.')+
-      '<div class="gb-preparation-section-heading"><div><span class="gb-portal-kicker">MISTAKE BOOK</span><h2>Topics to revisit</h2><p>Open the original correction report for the full question, answer options, explanations, passages and diagrams.</p></div><button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentMistakeBook(true)">Refresh</button></div>'+content+'</section>');
+      '<div class="gb-preparation-section-heading"><div><span class="gb-portal-kicker">MISTAKE BOOK</span><h2>Topics to revisit</h2><p>Open the original correction report for the full question, answer options, explanations, passages and diagrams.</p></div><button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentMistakeBook(true)">Refresh</button></div>'+content+studentAccountTutorPanel()+'</section>');
   }
 
   function studentAccountServicesPage(){
@@ -1227,6 +1283,8 @@
   window.loadStudentLearningCatalogue=loadStudentLearningCatalogue;
   window.loadStudentResultsPage=loadStudentResultsPage;
   window.loadStudentMistakeBook=loadStudentMistakeBook;
+  window.studentAccountTutorSend=studentAccountTutorSend;
+  window.studentAccountTutorClear=studentAccountTutorClear;
   window.loadStudentEngagementData=loadStudentEngagementData;
   window.loadStudentAcademyData=loadStudentAcademyData;
   window.loadStudentAccountDashboard=loadStudentAccountDashboard;

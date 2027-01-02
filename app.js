@@ -1231,6 +1231,43 @@ function academyProgrammeResourcePickerHtml(item,data,programme){
 }
 
 function academyLocalDateTime(value){if(!value)return '';try{const d=new Date(value);const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d);const get=k=>p.find(x=>x.type===k)?.value||'00';return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;}catch{return '';}}
+function academyFlashcardRowsFromDom(){
+  return $$('[data-gb-flashcard-row]').map((row,index)=>({
+    id:row.dataset.cardId||'',
+    front:row.querySelector('[data-flashcard-front]')?.value||'',
+    back:row.querySelector('[data-flashcard-back]')?.value||'',
+    explanation:row.querySelector('[data-flashcard-explanation]')?.value||'',
+    sortOrder:index+1
+  }));
+}
+function academyFlashcardAddCard(){
+  const modal=state.academyModal;if(!modal||modal.type!=='flashcard-set')return;
+  const cards=academyFlashcardRowsFromDom();cards.push({front:'',back:'',explanation:'',sortOrder:cards.length+1});
+  modal.item.cards=cards;render();
+}
+function academyFlashcardRemoveCard(index){
+  const modal=state.academyModal;if(!modal||modal.type!=='flashcard-set')return;
+  const cards=academyFlashcardRowsFromDom();cards.splice(Number(index),1);
+  modal.item.cards=cards;render();
+}
+function academyLessonTypeChange(){
+  const type=$('#gbAcLessonType')?.value||'article';
+  const visible={
+    gbAcDescription:['article','resource'].includes(type),
+    gbAcContent:type==='article',
+    gbAcMedia:['video','live'].includes(type),
+    gbAcResource:type==='resource',
+    gbAcDuration:type==='video',
+    gbAcPlatform:type==='live',
+    gbAcQuiz:type==='article'
+  };
+  Object.entries(visible).forEach(([id,show])=>{
+    const element=document.getElementById(id);
+    const field=element?.closest('.field');
+    if(field)field.hidden=!show;
+  });
+}
+
 function academyModalHtml(){
   const m=state.academyModal||{},i=m.item||{},d=academyAdminData(),programme=academySelectedProgramme(),course=academySelectedCourse();
   const close="state.academyModal=null;render()";
@@ -1255,9 +1292,31 @@ function academyModalHtml(){
     body=academyResourceTypeMenuHtml(i,d);
   }else if(m.type==='programme-resources'){
     const kind=String(i.resourceKind||'question-practice');
-    title=kind==='assessment'?'Add CBT assessments':kind==='assignment'?'Add assignments':'Add Question Pools and Theory Questions';
+    title=kind==='assessment'?'Add CBT assessments':kind==='assignment'?'Add assignments':kind==='flashcard_set'?'Add flashcard sets':'Add Question Pools and Theory Questions';
     saveLabel='Add selected resources';
     body=academyProgrammeResourcePickerHtml(i,d,programme);
+  }else if(m.type==='flashcard-set'){
+    title=m.id?'Edit flashcard set':'Create flashcard set';
+    saveLabel='Save flashcard set';
+    const cards=Array.isArray(i.cards)?i.cards:[];
+    const examOptions=['UTME','WAEC','NECO','Post-UTME','Other'].map(value=>'<option value="'+value+'" '+(String(i.exam||'UTME')===value?'selected':'')+'>'+value+'</option>').join('');
+    const cardRows=cards.map((card,index)=>
+      '<div class="gb-academy-flashcard-edit-row" data-gb-flashcard-row data-card-id="'+escAttr(card.id||'')+'">'+
+      '<div class="gb-academy-flashcard-edit-heading"><strong>Card '+(index+1)+'</strong><button type="button" class="mini danger" onclick="academyFlashcardRemoveCard('+index+')">Remove</button></div>'+
+      '<div class="field"><label>Front / question</label><textarea data-flashcard-front rows="2" maxlength="5000">'+esc(card.front||'')+'</textarea></div>'+
+      '<div class="field"><label>Back / answer</label><textarea data-flashcard-back rows="3" maxlength="5000">'+esc(card.back||'')+'</textarea></div>'+
+      '<div class="field"><label>Explanation (optional)</label><textarea data-flashcard-explanation rows="2" maxlength="8000">'+esc(card.explanation||'')+'</textarea></div></div>'
+    ).join('');
+    body='<div class="field gb-academy-span"><label>Flashcard set title</label><input id="gbAcFlashTitle" maxlength="180" required value="'+escAttr(i.title||'')+'"></div>'+
+      '<div class="field"><label>Examination</label><select id="gbAcFlashExam">'+examOptions+'</select></div>'+
+      '<div class="field"><label>Subject</label><input id="gbAcFlashSubject" maxlength="120" readonly value="'+escAttr(i.subject||'')+'"></div>'+
+      '<div class="field"><label>Topic</label><input id="gbAcFlashTopic" maxlength="180" readonly value="'+escAttr(i.topic||'')+'"></div>'+
+      '<div class="field gb-academy-span"><label>Description (optional)</label><textarea id="gbAcFlashDescription" rows="2" maxlength="2500">'+esc(i.description||'')+'</textarea></div>'+
+      '<div class="field gb-academy-span"><label>Source material / reference notes (optional)</label><textarea id="gbAcFlashSource" rows="4" maxlength="30000">'+esc(i.source_material||'')+'</textarea><small class="sub">Keep the source aligned with the selected examination, subject and topic.</small></div>'+
+      '<div class="field"><label>Review status</label><select id="gbAcFlashStatus"><option value="draft" '+(i.status==='draft'?'selected':'')+'>Draft · Not visible to students</option><option value="approved" '+(i.status==='approved'?'selected':'')+'>Approved · Available to attach</option><option value="archived" '+(i.status==='archived'?'selected':'')+'>Archived</option></select></div>'+
+      '<div class="gb-academy-flashcard-editor gb-academy-span"><div class="gb-academy-flashcard-editor-head"><div><strong>Cards</strong><small>Each card needs a front and a back.</small></div><span>'+cards.length+' card(s)</span></div>'+
+      (cardRows||'<p class="gb-academy-modal-help">No cards yet. Add the first card below.</p>')+
+      '<button type="button" class="btn btn-secondary" onclick="academyFlashcardAddCard()">＋ Add card</button></div>';
   }else if(m.type==='programme-enrolment'){
     title='Enrol student in private programme';saveLabel='Create enrolment / payment';
     body=`<div class="field"><label>Programme</label><strong>${esc(programme?.name||'')}</strong><small>₦${(Number(programme?.price_kobo||0)/100).toLocaleString('en-NG')} · ${Number(programme?.subscription_days)||0} days</small></div>
@@ -1311,7 +1370,7 @@ function academyModalHtml(){
       <div class="field"><label>Score (maximum ${Number(assignment?.max_score)||100})</label><input id="gbAcScore" type="number" min="0" max="${Number(assignment?.max_score)||100}" step="0.01" value="${i.score??''}"></div>
       <div class="field"><label>Feedback for student</label><textarea id="gbAcFeedback" rows="5" maxlength="5000">${esc(i.feedback||'')}</textarea></div>`;
   }
-  const modalSub=m.type==='topic-resource-menu'?'Choose the kind of learning resource to add to this topic.':'Only selected items are attached to the topic.';
+  const modalSub=m.type==='topic-resource-menu'?'Choose the kind of learning resource to add to this topic.':m.type==='flashcard-set'?'Write the front and back of each card, then approve the set before attaching it to a topic.':'Only selected items are attached to the topic.';
   const footer=m.type==='topic-resource-menu'
     ?'<div class="modal-actions"><button class="btn btn-ghost" onclick="'+close+'">Close</button></div>'
     :'<div class="modal-actions"><button class="btn btn-ghost" onclick="'+close+'">Cancel</button><button class="btn btn-primary" onclick="academySaveModal()">'+saveLabel+'</button></div>';
@@ -1373,11 +1432,15 @@ async function academySaveModal(){
     if(m.type==='assignment'){action='admin-academy-assignment-save';const due=$('#gbAcDue')?.value||'';Object.assign(body,{courseId:academySelectedCourse()?.id||'',moduleId:$('#gbAcModule')?.value||'',title:$('#gbAcTitle')?.value||'',instructions:$('#gbAcInstructions')?.value||'',dueAt:due?cbtWatIso(due):'',maxScore:$('#gbAcMaxScore')?.value||100,status:$('#gbAcStatus')?.value||'published'});}
     if(m.type==='enrolment'){action='admin-academy-enrolment-save';Object.assign(body,{courseId:academySelectedCourse()?.id||'',studentIds:$$('[data-academy-student]:checked').map(x=>x.dataset.academyStudent),groupIds:$$('[data-academy-group]:checked').map(x=>x.dataset.academyGroup),status:'active'});}
     if(m.type==='grade'){action='admin-academy-submission-grade';Object.assign(body,{submissionId:m.id,score:$('#gbAcScore')?.value,feedback:$('#gbAcFeedback')?.value||''});}
+    if(m.type==='flashcard-set'){
+      action='admin-academy-flashcard-set-save';
+      Object.assign(body,{id:m.id||'',title:$('#gbAcFlashTitle')?.value||'',description:$('#gbAcFlashDescription')?.value||'',exam:$('#gbAcFlashExam')?.value||'',subject:$('#gbAcFlashSubject')?.value||'',topic:$('#gbAcFlashTopic')?.value||'',sourceMaterial:$('#gbAcFlashSource')?.value||'',status:$('#gbAcFlashStatus')?.value||'draft',cards:academyFlashcardRowsFromDom()});
+    }
     result=await api(action,{method:'POST',body});
     if(m.type==='programme'&&result?.programme){state.academySelectedProgrammeId=result.programme.id;state.academySelectedCourseId='';state.academyAdminView='programme';}
     if(m.type==='course'&&result?.course){state.academySelectedProgrammeId=result.course.portal_programme_id;state.academySelectedCourseId=result.course.id;state.academyAdminView='subject';}
     state.academyModal=null;await loadAcademyAdminData(true);
-    toast(m.type==='grade'?'Assignment mark released.':m.type==='programme-enrolment'?'Programme enrolment/payment record created.':m.type==='programme-resources'?'Topic resources saved.':'Academy changes saved.');
+    toast(m.type==='grade'?'Assignment mark released.':m.type==='programme-enrolment'?'Programme enrolment/payment record created.':m.type==='programme-resources'?'Topic resources saved.':m.type==='flashcard-set'?(result?.set?.status==='approved'?'Approved flashcard set saved.':'Flashcard set saved as a draft.'):'Academy changes saved.');
   }catch(error){toast(error.message||'The Academy change could not be saved.');}
   finally{state.academySaving=false;if(saveButton?.isConnected){saveButton.disabled=false;saveButton.textContent=saveButtonLabel;}}
 }

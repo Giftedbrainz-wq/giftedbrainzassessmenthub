@@ -927,6 +927,10 @@
         var topics=programmeCourses.reduce(function(total,course){return total+(Number(course.totalTopics)||0);},0);
         var complete=programmeCourses.reduce(function(total,course){return total+(Number(course.completedTopics)||0);},0);
         var percent=topics?Math.round(complete/topics*100):0;
+        var currentSubject=programmeCourses.find(function(course){return course.currentTopic&&course.currentTopic.id;})||null;
+        var continueAction=currentSubject
+          ?'<button type="button" class="gb-btn gb-btn-gold gb-student-programme-continue" onclick="studentAccountContinueLearning(&quot;'+escAttr(programme.id)+'&quot;,&quot;'+escAttr(currentSubject.id)+'&quot;,&quot;'+escAttr(currentSubject.currentTopic.id)+'&quot;)">Continue learning</button>'
+          :'';
         var terms=privateProgramme?'₦'+(Number(programme.price_kobo||0)/100).toLocaleString('en-NG')+' · '+(Number(programme.subscription_days)||0)+' days':'Free public access';
         var subjectProgress=programmeCourses.map(function(course){
           var topicTotal=Number(course.totalTopics)||0,topicDone=Number(course.completedTopics)||0;
@@ -935,7 +939,7 @@
           var nextTitle=course.upNextTopic&&course.upNextTopic.title||'—';
           return '<div class="gb-student-programme-subject-progress"><span><strong>'+esc(course.title)+'</strong><small>'+subjectPercent+'% · '+topicDone+'/'+topicTotal+' topics</small></span><small>Current: '+esc(currentTitle)+'<br>Up next: '+esc(nextTitle)+'</small></div>';
         }).join('');
-        return '<article class="gb-student-course-card"><div class="gb-student-course-cover gb-academy-cover-icon">'+(window.gb62Icon?window.gb62Icon('graduation',26):'')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACADEMY PROGRAMME</span><h3>'+esc(programme.name)+'</h3><p>'+esc(programme.description||'Your programme learning space.')+'</p><div class="gb-student-course-progress"><span style="width:'+percent+'%"></span></div><small>'+programmeCourses.length+' subject(s) · '+complete+'/'+topics+' topics completed</small><small>'+esc(terms)+' · '+esc(statusLabel)+'</small>'+expiryNotice+renewalNotice+'<div class="gb-student-programme-subject-list">'+subjectProgress+'</div><button type="button" class="gb-btn gb-btn-navy" onclick="openStudentAcademyProgramme(&quot;'+escAttr(programme.id)+'&quot;)">'+(expiresSoon?'Renew programme ':active?'Open programme ':status==='pending'?'View payment status ':'Renew programme ')+'</button></div></article>';
+        return '<article class="gb-student-course-card"><div class="gb-student-course-cover gb-academy-cover-icon">'+(window.gb62Icon?window.gb62Icon('graduation',26):'')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACADEMY PROGRAMME</span><h3>'+esc(programme.name)+'</h3><p>'+esc(programme.description||'Your programme learning space.')+'</p><div class="gb-student-course-progress"><span style="width:'+percent+'%"></span></div><small>'+programmeCourses.length+' subject(s) · '+complete+'/'+topics+' topics completed</small><small>'+esc(terms)+' · '+esc(statusLabel)+'</small>'+expiryNotice+renewalNotice+'<div class="gb-student-programme-subject-list">'+subjectProgress+'</div>'+continueAction+'<button type="button" class="gb-btn gb-btn-navy" onclick="openStudentAcademyProgramme(&quot;'+escAttr(programme.id)+'&quot;)">'+(expiresSoon?'Renew programme ':active?'Open programme ':status==='pending'?'View payment status ':'Renew programme ')+'</button></div></article>';
       }).join('');
       var visibleProgrammeIds=new Set(programmes.map(function(programme){return String(programme.id);}));
       var subscriptionCards=subscriptions.filter(function(item){return item.programmeId&&!visibleProgrammeIds.has(String(item.programmeId));}).map(function(item){

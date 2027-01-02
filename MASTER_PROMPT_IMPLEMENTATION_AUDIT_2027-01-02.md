@@ -72,8 +72,11 @@ Status labels: **Existing** = observed in source/database; **Partial** = a relat
 
 ### Phase 3 — Simplified resource management
 - Existing: programme resource assignments support assessment, Question Pool, Question Bank, theory question and assignment resources. Question Pool-to-topic association is present.
-- Partial: lesson rows support lesson type, content, media URL, resource URL, duration and linked CBT. The Add Resource flow must be assessed against the prompt's exact video, live-class, document, CBT, pool-topic, assignment/theory and flashcard workflows.
-- Gap: no approved flashcard-set resource workflow was found in the inspected schema/source.
+- Partial: lesson rows support lesson type, content, media URL, resource URL, duration and linked CBT. The remaining resource form and upload UX still need a complete redesign and browser acceptance.
+- Implemented on the isolated branch: an interactive flashcard-set option is now available in the topic Add Resource menu. Administrators can create and edit 2–24 front/back cards (450 characters per side); students flip through every card and submit a review-completion action.
+- Compatibility: flashcard data is stored in a versioned content envelope inside the existing gb_academy_lessons record using the already-supported article lesson type. No new table or resource-link type was added, and existing lesson records remain unchanged.
+- Progress: flashcards are not auto-completed when opened. The student interface requires each card to be flipped; the server checks that the submitted reviewed-card count matches the validated card set before recording flashcards_reviewed. This records review interaction, not demonstrated mastery.
+- QA: qa_master_academy_flashcards_v87.mjs is included in npm run check.
 
 ### Phase 4 — Cloudinary storage
 - Gap: no Cloudinary integration was found in the inspected app/API source. Existing Supabase storage and URL-based resources must remain backward compatible during any future integration.
@@ -173,6 +176,14 @@ The following changes have been committed only to `master-spec-implementation-20
 - Added Academy progress regression tests.
 - **Critical deployment dependency:** the migration has not been applied to any database. The new API fields require the migration. A dedicated staging database and migration rehearsal/rollback validation are required before deployment. Do not apply it directly to production as part of this draft.
 
+### Phase 3 — Interactive Academy flashcard sets (implementation slice)
+- Added a dedicated flashcard resource choice to the Academy topic Add Resource menu.
+- Added administrator authoring, editing, card insertion/removal and validation for 2–24 front/back cards; content is size-capped and HTML-escaped on display.
+- Added a student viewer with flip, previous/next navigation, reviewed-card progress and a final review action.
+- Uses the existing published lesson record and article lesson type with a versioned content marker; no new public table, resource-link type or migration is needed for storage.
+- Added flashcards_reviewed to the existing access-event constraint and server-side lesson validation. The migration remains unapplied and continues to be a staging-only deployment dependency for the Academy progress work.
+- Added qa_master_academy_flashcards_v87.mjs to npm run check.
+- Remaining: browser/device acceptance, accessibility review and integration into the separate Preparation Centre flashcard collection.
 ### Phase 9 — AI Review simplification (implementation slice)
 - Replaced the prior AI lesson-generation route with a deterministic missed-topic report from stored answers and question metadata.
 - Missing topic metadata is classified as `Unclassified`.
@@ -187,12 +198,13 @@ The following changes have been committed only to `master-spec-implementation-20
 ### Verification state
 - The full GitHub Actions `npm run check` workflow passed on code revision `608a291c35df8f19b1508e794696ac3d90593cc6` (run #53291354751, 2027-01-02).
 - After the CBT corrections navigator was added, the full `npm run check` workflow passed again on code revision `04faac827a23004eb8d8846827566e7ec1583018` (run #53305839840, 2027-01-02), including `qa_master_cbt_corrections_v67.mjs`.
+- After the Academy flashcard resource workflow was added, the full `npm run check` workflow passed on code revision `5cb179f7274e0876672a03d4bf2f0109dba87cb3` (run #53307127371, 2027-01-02), including `qa_master_academy_flashcards_v87.mjs`.
 - The passing suite included the existing regression tests plus the new dark-system, missed-topic-only AI Review and Academy progress tests. Static syntax checks and smoke/API-route checks passed in that run.
 - Browser visual acceptance, real student-account flows, production-like staging API checks, and migration rehearsal/rollback have **not** been performed. The green automated suite is not a substitute for these gates.
 - No production data rows were changed. No production migration was applied. No EdgeOne deployment was initiated.
 
 ### Remaining master-prompt phases
-- Phase 3: resource form redesign by resource type, upload UX, and flashcard attachment.
+- Phase 3 remainder: complete the resource form redesign, upload UX and browser acceptance for each resource type.
 - Phase 4: central Cloudinary upload/delivery service with private access and backward-compatible asset records.
 - Phase 5: administrator syllabus/topic management, AI-assisted import with approval, student planning preferences, timetable, active-time timer, missed-session rescheduling.
 - Phase 6: Preparation Centre hub, Mistake Book, approved flashcards, AI Tutor integration, revision materials, readiness and study-group/academic-challenge foundation.

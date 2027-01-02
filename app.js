@@ -370,6 +370,27 @@ const api=async(action,{method='GET',query={},body,timeoutMs=0,feedback='auto'}=
   }
   throw gbStudentSafeError(lastError||new Error('Request failed.'));
 };
+const apiUpload=async(action,{form,query={}}={})=>{
+  const url=new URL(API,location.origin);
+  url.searchParams.set('action',action);
+  Object.entries(query||{}).forEach(([key,value])=>url.searchParams.set(key,value));
+  const headers={accept:'application/json'};
+  if(auth.token)headers.authorization='Bearer '+auth.token;
+  if(studentAuth.token)headers['x-student-session']=studentAuth.token;
+  let response,textValue,data={};
+  try{
+    response=await fetch(url,{method:'POST',headers,body:form});
+    textValue=await response.text();
+  }catch(error){
+    const networkError=new Error('The upload service could not be reached. Check your connection and retry.');
+    networkError.status=0;throw gbStudentSafeError(networkError);
+  }
+  try{data=textValue?JSON.parse(textValue):{};}catch{data={error:'The upload service returned an unreadable response.'};}
+  if(response.ok)return data;
+  const uploadError=new Error(data.error||'The file upload failed ('+response.status+').');
+  uploadError.status=response.status;uploadError.payload=data;
+  throw gbStudentSafeError(uploadError);
+};
 function formatDateTime(value){try{const d=new Date(value);return Number.isNaN(d.getTime())?'Recently':d.toLocaleString(undefined,{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});}catch{return 'Recently';}}
 function closeAdminNavigation(){
   const sidebar=document.getElementById('sidebar');

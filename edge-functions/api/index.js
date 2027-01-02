@@ -2858,7 +2858,7 @@ async function handler(context) {
         accessibleProgrammeMap.size ? sbAll(context,'gb_academy_programme_resources',`select=programme_id,subject_course_id,module_id,resource_type,resource_id,pool_topic_id&programme_id=in.(${[...accessibleProgrammeMap.keys()].map(enc).join(',')})`,800,40000) : Promise.resolve([])
       ]);
       const moduleIds = moduleRows.map(m=>String(m.id));
-      const lessonRows = moduleIds.length ? await sbAll(context, 'gb_academy_lessons', `select=id,module_id,title,description,lesson_type,content,media_url,resource_url,duration_minutes,linked_quiz_id,sort_order,status&module_id=in.(${moduleIds.map(enc).join(',')})&status=eq.published&order=sort_order.asc,id.asc`, 300, 50000) : [];
+      const lessonRows = moduleIds.length ? await sbAll(context, 'gb_academy_lessons', `select=id,module_id,title,description,lesson_type,content,media_url,resource_url,platform,duration_minutes,linked_quiz_id,sort_order,status&module_id=in.(${moduleIds.map(enc).join(',')})&status=eq.published&order=sort_order.asc,id.asc`, 300, 50000) : [];
       const quizIds = [...new Set(lessonRows.map(l=>String(l.linked_quiz_id||'')).filter(Boolean))];
       const quizRows = quizIds.length ? await sb(context, 'quizzes', { query: `select=id,slug,title,status&id=in.(${quizIds.map(enc).join(',')})&status=eq.published` }) : [];
       const quizMap = new Map((quizRows||[]).map(q=>[String(q.id),q]));
@@ -2872,17 +2872,23 @@ async function handler(context) {
       const assessmentResourceIds=[...new Set(resourceRows.filter(r=>r.resource_type==='assessment').map(r=>String(r.resource_id)).filter(isUuid))];
       const resourceAssignmentQuestionIds=[...new Set(resourceRows.filter(r=>r.resource_type==='assignment').map(r=>String(r.resource_id)).filter(isUuid))];
       const theoryQuestionIds=[...new Set(resourceRows.filter(r=>r.resource_type==='theory_question').map(r=>String(r.resource_id)).filter(isUuid))];
+      const flashcardSetIds=[...new Set(resourceRows.filter(r=>r.resource_type==='flashcard_set').map(r=>String(r.resource_id)).filter(isUuid))];
       const challengeIds=[...new Set([...resourceAssignmentQuestionIds,...theoryQuestionIds])];
-      const [poolRows,resourceQuizRows,theoryQuestionRows]=await Promise.all([
+      const [poolRows,resourceQuizRows,theoryQuestionRows,flashcardSetRows,flashcardRows]=await Promise.all([
         poolResourceIds.length?sb(context,'question_pools',{query:`select=id,slug,name,description,access_mode&id=in.(${poolResourceIds.map(enc).join(',')})`}):Promise.resolve([]),
         assessmentResourceIds.length?sb(context,'quizzes',{query:`select=id,slug,title,description,duration,status&id=in.(${assessmentResourceIds.map(enc).join(',')})&status=eq.published`}):Promise.resolve([]),
-        challengeIds.length?sb(context,'daily_challenges',{query:`select=id,slug,title,subject,topic,difficulty,image_url,max_marks,release_at,close_at,status&id=in.(${challengeIds.map(enc).join(',')})&status=eq.published`}):Promise.resolve([])
+        challengeIds.length?sb(context,'daily_challenges',{query:`select=id,slug,title,subject,topic,difficulty,image_url,max_marks,release_at,close_at,status&id=in.(${challengeIds.map(enc).join(',')})&status=eq.published`}):Promise.resolve([]),
+        flashcardSetIds.length?sb(context,'gb_flashcard_sets',{query:`select=id,title,description,exam,subject,topic,status&id=in.(${flashcardSetIds.map(enc).join(',')})&status=eq.approved`}):Promise.resolve([]),
+        flashcardSetIds.length?sbAll(context,'gb_flashcards',`select=id,flashcard_set_id,front,back,explanation,sort_order&flashcard_set_id=in.(${flashcardSetIds.map(enc).join(',')})&order=sort_order.asc,id.asc`,500,20000):Promise.resolve([])
       ]);
       const poolMap=new Map((poolRows||[]).map(pool=>[String(pool.id),pool]));
       const poolTopicRows=poolTopicIds.length?await sb(context,'pool_topics',{query:`select=id,pool_id,name&id=in.(${poolTopicIds.map(enc).join(',')})`}):[];
       const poolTopicMap=new Map((poolTopicRows||[]).map(topic=>[String(topic.id),topic]));
       const resourceQuizMap=new Map((resourceQuizRows||[]).map(quiz=>[String(quiz.id),quiz]));
       const theoryQuestionMap=new Map((theoryQuestionRows||[]).map(question=>[String(question.id),question]));
+      const flashcardsBySet=new Map();
+      for(const card of flashcardRows||[]){const key=String(card.flashcard_set_id||'');if(!flashcardsBySet.has(key))flashcardsBySet.set(key,[]);flashcardsBySet.get(key).push(card);}
+      const flashcardSetMap=new Map((flashcardSetRows||[]).map(set=>[String(set.id),{...set,cards:flashcardsBySet.get(String(set.id))||[]} ]));
       // A topic is completed from this student's own recorded learning work,
       // not from the administrator-level module completion flag.
       const [submittedAssessmentRows, submittedTheorySubmissionRows] = await Promise.all([
@@ -2912,8 +2918,9 @@ async function handler(context) {
           poolTopic:r.resource_type==='question_pool'&&r.pool_topic_id?poolTopicMap.get(String(r.pool_topic_id))||null:null,
           assessment:r.resource_type==='assessment'?resourceQuizMap.get(String(r.resource_id))||null:null,
           assignment:r.resource_type==='assignment'?theoryQuestionMap.get(String(r.resource_id))||null:null,
-          theoryQuestion:r.resource_type==='theory_question'?theoryQuestionMap.get(String(r.resource_id))||null:null
-        })).filter(r=>(r.resource_type!=='assessment'||r.assessment)&&(r.resource_type!=='question_pool'||(r.questionPool&&(!r.pool_topic_id||r.poolTopic)))&&(r.resource_type!=='assignment'||r.assignment)&&(r.resource_type!=='theory_question'||r.theoryQuestion));
+          theoryQuestion:r.resource_type==='theory_question'?theoryQuestionMap.get(String(r.resource_id))||null:null,
+          flashcardSet:r.resource_type==='flashcard_set'?flashcardSetMap.get(String(r.resource_id))||null:null
+        })).filter(r=>(r.resource_type!=='assessment'||r.assessment)&&(r.resource_type!=='question_pool'||(r.questionPool&&(!r.pool_topic_id||r.poolTopic)))&&(r.resource_type!=='assignment'||r.assignment)&&(r.resource_type!=='theory_question'||r.theoryQuestion)&&(r.resource_type!=='flashcard_set'||r.flashcardSet));
         const modules = moduleRows.filter(m=>String(m.course_id)===String(course.id)).map(module=>{
           const lessons=lessonRows.filter(l=>String(l.module_id)===String(module.id)).map(lesson=>({
             ...lesson,
@@ -2929,7 +2936,7 @@ async function handler(context) {
           const assessmentComplete=assessmentResources.filter(resource=>submittedAssessmentIds.has(String(resource.resource_id))).length;
           const theoryComplete=theoryResources.filter(resource=>submittedTheoryQuestionIds.has(String(resource.resource_id))).length;
           const trackedResources=lessons.length+topicAssignments.length+assessmentResources.length+theoryResources.length;
-          const untrackedResourceCount=topicResources.filter(resource=>resource.resource_type==='question_pool'||resource.resource_type==='question_bank').length;
+          const untrackedResourceCount=topicResources.filter(resource=>resource.resource_type==='question_pool'||resource.resource_type==='question_bank'||resource.resource_type==='flashcard_set').length;
           const totalLearningActivities=trackedResources+untrackedResourceCount;
           const completedResources=lessonComplete+assignmentComplete+assessmentComplete+theoryComplete;
           const studentCompleted=trackedResources>0&&completedResources===trackedResources&&untrackedResourceCount===0;
@@ -3533,7 +3540,7 @@ async function handler(context) {
     if (action.startsWith('admin-academy')) {
       if (!(await isAdmin(context, request))) return bad('Administrator authentication required.', 401);
       if (action === 'admin-academy' && request.method === 'GET') {
-        const [courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, allSubscriptions, allPayments, libraries, libraryItems, theoryQuestions] = await Promise.all([
+        const [courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, allSubscriptions, allPayments, libraries, libraryItems, theoryQuestions, flashcardSets, flashcards] = await Promise.all([
           sbAll(context, 'gb_academy_courses', 'select=*&order=created_at.desc', 100, 10000),
           sbAll(context, 'gb_academy_modules', 'select=*&order=sort_order.asc', 200, 30000),
           sbAll(context, 'gb_academy_lessons', 'select=*&order=sort_order.asc', 300, 50000),
@@ -3551,7 +3558,9 @@ async function handler(context) {
           sbAll(context, 'gb_payments', 'select=id,student_id,subscription_id,amount_kobo,currency,payment_method,reference,status,paid_at,verified_at,created_at&order=created_at.desc', 200, 30000),
           sbAll(context, 'cbt_libraries', 'select=id,name,description,slug,access_mode&order=name.asc', 100, 10000),
           sbAll(context, 'cbt_library_items', 'select=library_id,quiz_id,position&order=position.asc,created_at.asc', 500, 50000),
-          sbAll(context, 'daily_challenges', 'select=id,slug,title,subject,topic,difficulty,max_marks,status,created_at&order=created_at.desc', 250, 25000)
+          sbAll(context, 'daily_challenges', 'select=id,slug,title,subject,topic,difficulty,max_marks,status,created_at&order=created_at.desc', 250, 25000),
+          sbAll(context, 'gb_flashcard_sets', 'select=id,title,description,exam,subject,topic,source_material,status,created_at,updated_at&order=updated_at.desc', 500, 30000),
+          sbAll(context, 'gb_flashcards', 'select=id,flashcard_set_id,front,back,explanation,sort_order,created_at,updated_at&order=sort_order.asc,id.asc', 1000, 50000)
         ]);
         const programmePlanIds = new Set((programmes||[]).map(p=>String(p.plan_id||'')).filter(Boolean));
         const studentMap = new Map((students||[]).map(student=>[String(student.id),student]));
@@ -3591,7 +3600,10 @@ async function handler(context) {
           libraryItemCounts.set(key,(libraryItemCounts.get(key)||0)+1);
         }
         const academyLibraries=(libraries||[]).map(library=>({...library,item_count:libraryItemCounts.get(String(library.id))||0}));
-        return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, libraries:academyLibraries, libraryItems, theoryQuestions, programmeSubscriptions });
+        const flashcardCounts=new Map();
+        for(const card of flashcards||[]){const key=String(card.flashcard_set_id||'');if(key)flashcardCounts.set(key,(flashcardCounts.get(key)||0)+1);}
+        const academyFlashcardSets=(flashcardSets||[]).map(set=>({...set,card_count:flashcardCounts.get(String(set.id))||0}));
+        return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, libraries:academyLibraries, libraryItems, theoryQuestions, flashcardSets:academyFlashcardSets, flashcards, programmeSubscriptions });
       }
       if (action === 'admin-academy-programme-delete' && request.method === 'POST') {
         const id = cleanText(body.id || body.programmeId).slice(0,100);
@@ -3701,6 +3713,37 @@ async function handler(context) {
         });
         return json({ok:true,...saved});
       }
+      if (action === 'admin-academy-flashcard-set-save' && request.method === 'POST') {
+        const id=cleanText(body.id);
+        const title=cleanText(body.title).slice(0,180);
+        const description=String(body.description||'').trim().slice(0,2500);
+        const exam=cleanText(body.exam).slice(0,80);
+        const subject=cleanText(body.subject).slice(0,120);
+        const topic=cleanText(body.topic).slice(0,180);
+        const sourceMaterial=String(body.sourceMaterial||'').trim().slice(0,30000);
+        const status=['draft','approved','archived'].includes(body.status)?body.status:'draft';
+        const cards=Array.isArray(body.cards)?body.cards.slice(0,200).map((card,index)=>({
+          id:cleanText(card?.id),front:String(card?.front||'').trim().slice(0,5000),
+          back:String(card?.back||'').trim().slice(0,5000),
+          explanation:String(card?.explanation||'').trim().slice(0,8000),
+          sortOrder:Number.isInteger(Number(card?.sortOrder))?Math.max(0,Math.min(10000,Number(card.sortOrder))):index+1
+        })) : [];
+        if((id&&!isUuid(id))||!title||!exam||!subject||!topic||!cards.length)return bad('Enter the title, examination, subject and topic, then add at least one complete flashcard.');
+        if(cards.some(card=>!card.front||!card.back))return bad('Every flashcard needs both a front and a back.');
+        for(const card of cards)if(card.id&&!isUuid(card.id))return bad('A flashcard identifier is invalid.');
+        const saved=await sbRpc(context,'gb_admin_save_flashcard_set',{
+          p_set_id:id||null,p_title:title,p_description:description,p_exam:exam,
+          p_subject:subject,p_topic:topic,p_source_material:sourceMaterial,
+          p_status:status,p_cards:cards
+        });
+        return json({ok:true,...saved});
+      }
+      if (action === 'admin-academy-flashcard-set-archive' && request.method === 'POST') {
+        const id=cleanText(body.id);if(!isUuid(id))return bad('Choose a valid flashcard set.');
+        const rows=await sb(context,'gb_flashcard_sets',{method:'PATCH',query:`id=eq.${enc(id)}&select=id,status`,body:{status:'archived',updated_at:new Date().toISOString()},headers:{prefer:'return=representation'}});
+        if(!rows?.length)return bad('Flashcard set not found.',404);
+        return json({ok:true,set:rows[0]});
+      }
       if (action === 'admin-academy-topic-complete' && request.method === 'POST') {
         const topicId = cleanText(body.topicId);
         if (!isUuid(topicId)) return bad('Choose a valid Academy topic.');
@@ -3753,9 +3796,13 @@ async function handler(context) {
         const safeLink = value => { if (!value) return ''; try { const u = new URL(String(value)); return u.protocol === 'https:' && !u.username && !u.password ? u.href.slice(0, 1000) : null; } catch { return null; } };
         const mediaUrl = safeLink(body.mediaUrl), resourceUrl = safeLink(body.resourceUrl);
         if (mediaUrl === null || resourceUrl === null) return bad('Lesson video and resource links must be valid HTTPS URLs.');
-        const quizId = cleanText(body.linkedQuizId); if (quizId && !isUuid(quizId)) return bad('Choose a valid linked CBT assessment.');
+        if (lessonType === 'video' && (!mediaUrl || durationMinutes < 1)) return bad('Enter the video link and its duration.');
+        if (lessonType === 'live' && (!mediaUrl || !platform)) return bad('Enter the live-class link and choose its platform.');
+        if (lessonType === 'resource' && !resourceUrl) return bad('Add a valid document or learning-material link.');
+        const quizId = lessonType === 'article' ? cleanText(body.linkedQuizId) : '';
+        if (quizId && !isUuid(quizId)) return bad('Choose a valid linked CBT assessment.');
         if (quizId) { const quiz = await sb(context, 'quizzes', { query: `select=id&id=eq.${enc(quizId)}&limit=1` }); if (!quiz.length) return bad('The linked CBT could not be found.', 404); }
-        const values = { module_id: moduleId, title, description, lesson_type: lessonType, content, media_url: mediaUrl, resource_url: resourceUrl, duration_minutes: durationMinutes, linked_quiz_id: quizId || null, sort_order: sortOrder, status, updated_at: new Date().toISOString() };
+        const values = { module_id: moduleId, title, description: ['article','resource'].includes(lessonType)?description:'', lesson_type: lessonType, content: lessonType==='article'?content:'', media_url: ['video','live'].includes(lessonType)?mediaUrl:'', resource_url: lessonType==='resource'?resourceUrl:'', platform: lessonType==='live'?platform:'', duration_minutes: lessonType==='video'?durationMinutes:0, linked_quiz_id: quizId || null, sort_order: sortOrder, status, updated_at: new Date().toISOString() };
         const rows = id ? await sb(context, 'gb_academy_lessons', { method: 'PATCH', query: `id=eq.${enc(id)}&select=*`, body: values, headers: { prefer: 'return=representation' } }) : await sb(context, 'gb_academy_lessons', { method: 'POST', query: 'select=*', body: values, headers: { prefer: 'return=representation' } });
         if (!rows?.length) return bad('Lesson could not be saved.', 500);
         return json({ lesson: rows[0] });

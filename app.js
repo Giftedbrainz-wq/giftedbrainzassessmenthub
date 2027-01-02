@@ -1004,7 +1004,9 @@ function academyTopicCard(topic,index,lessons,assignedResources=[]){
     const title=type==='assessment'?(quiz?.title||'CBT assessment'):type==='question_pool'?(pool?.name||'Question Pool'):type==='flashcard_set'?(flashcards?.title||'Flashcard set'):(type==='assignment'?(theory?.title||'Assignment'):(theory?.title||'Theory Question'));
     const label=type==='assessment'?'CBT assessment':type==='question_pool'?'Question Pool':type==='assignment'?'Assignment':type==='flashcard_set'?'Flashcard set':'Theory Question';
     const icon=type==='assessment'?'clipboard':type==='question_pool'?'brain':type==='flashcard_set'?'layers':'file-text';
-    return '<div class="gb-academy-lesson-row gb-academy-assigned-resource-row"><span class="gb-academy-admin-resource-icon">'+(window.gb62Icon?window.gb62Icon(icon,17):'')+'</span><div><strong>'+esc(title)+'</strong><small>'+label+(type==='assignment'?' · From Theory Questions':' · Learning resource')+'</small></div><span class="gb-academy-resource-type-label">Assigned</span></div>';
+    const flashcardActions=type==='flashcard_set'?'<button class="mini" onclick="academyOpenModal(&quot;flashcard-set&quot;,&quot;'+escAttr(resource.resource_id)+'&quot;,&quot;'+escAttr(topic.id)+'&quot;)">Edit</button><button class="mini danger" onclick="academyArchiveFlashcardSet(&quot;'+escAttr(resource.resource_id)+'&quot;)">Archive</button>':'';
+    const detail=type==='flashcard_set'?(flashcards?.exam||'')+' · '+Number(flashcards?.card_count||0)+' cards':label+(type==='assignment'?' · From Theory Questions':' · Learning resource');
+    return '<div class="gb-academy-lesson-row gb-academy-assigned-resource-row"><span class="gb-academy-admin-resource-icon">'+(window.gb62Icon?window.gb62Icon(icon,17):'')+'</span><div><strong>'+esc(title)+'</strong><small>'+esc(detail)+'</small></div>'+flashcardActions+'<span class="gb-academy-resource-type-label">Assigned</span></div>';
   }).join('');
   const count=lessons.length+assignedResources.length;
   const allRows=lessonRows+assignedRows;
@@ -1436,7 +1438,7 @@ async function academySaveModal(){
       body={id:m.id||'',title:$('#gbAcTitle')?.value||'',iconEmoji:$('#gbAcEmoji')?.value||i.icon_emoji||'📘',portalProgrammeId:programmeId,description:$('#gbAcDescription')?.value||'',duration:'',coverImageUrl:$('#gbAcCover')?.value||'',enrollmentMode:$('#gbAcMode')?.value||'assigned_only',certificateOnCompletion:false,status:$('#gbAcStatus')?.value||'draft'};
     }
     if(m.type==='module'){action='admin-academy-module-save';Object.assign(body,{courseId:$('#gbAcCourse')?.value||'',title:$('#gbAcTitle')?.value||'',description:$('#gbAcDescription')?.value||'',sortOrder:$('#gbAcOrder')?.value||0,status:$('#gbAcStatus')?.value||'published'});}
-    if(m.type==='lesson'){action='admin-academy-lesson-save';Object.assign(body,{moduleId:$('#gbAcModule')?.value||'',title:$('#gbAcTitle')?.value||'',description:$('#gbAcDescription')?.value||'',lessonType:$('#gbAcLessonType')?.value||'article',content:$('#gbAcContent')?.value||'',mediaUrl:$('#gbAcMedia')?.value||'',resourceUrl:$('#gbAcResource')?.value||'',durationMinutes:$('#gbAcDuration')?.value||0,sortOrder:$('#gbAcOrder')?.value||0,linkedQuizId:$('#gbAcQuiz')?.value||'',status:$('#gbAcStatus')?.value||'published'});}
+    if(m.type==='lesson'){action='admin-academy-lesson-save';Object.assign(body,{moduleId:$('#gbAcModule')?.value||'',title:$('#gbAcTitle')?.value||'',description:$('#gbAcDescription')?.value||'',lessonType:$('#gbAcLessonType')?.value||'article',content:$('#gbAcContent')?.value||'',mediaUrl:$('#gbAcMedia')?.value||'',resourceUrl:$('#gbAcResource')?.value||'',platform:$('#gbAcPlatform')?.value||'',durationMinutes:$('#gbAcDuration')?.value||0,sortOrder:$('#gbAcOrder')?.value||0,linkedQuizId:$('#gbAcQuiz')?.value||'',status:$('#gbAcStatus')?.value||'published'});}
     if(m.type==='assignment'){action='admin-academy-assignment-save';const due=$('#gbAcDue')?.value||'';Object.assign(body,{courseId:academySelectedCourse()?.id||'',moduleId:$('#gbAcModule')?.value||'',title:$('#gbAcTitle')?.value||'',instructions:$('#gbAcInstructions')?.value||'',dueAt:due?cbtWatIso(due):'',maxScore:$('#gbAcMaxScore')?.value||100,status:$('#gbAcStatus')?.value||'published'});}
     if(m.type==='enrolment'){action='admin-academy-enrolment-save';Object.assign(body,{courseId:academySelectedCourse()?.id||'',studentIds:$$('[data-academy-student]:checked').map(x=>x.dataset.academyStudent),groupIds:$$('[data-academy-group]:checked').map(x=>x.dataset.academyGroup),status:'active'});}
     if(m.type==='grade'){action='admin-academy-submission-grade';Object.assign(body,{submissionId:m.id,score:$('#gbAcScore')?.value,feedback:$('#gbAcFeedback')?.value||''});}
@@ -1452,6 +1454,14 @@ async function academySaveModal(){
   }catch(error){toast(error.message||'The Academy change could not be saved.');}
   finally{state.academySaving=false;if(saveButton?.isConnected){saveButton.disabled=false;saveButton.textContent=saveButtonLabel;}}
 }
+async function academyArchiveFlashcardSet(id){
+  if(!await appConfirm('Archive this flashcard set?','The set will no longer be available to students. Its cards and historical resource links will be retained.','Archive set'))return;
+  try{
+    await api('admin-academy-flashcard-set-archive',{method:'POST',body:{id}});
+    await loadAcademyAdminData(true);toast('Flashcard set archived.');
+  }catch(error){toast(error.message||'The flashcard set could not be archived.');}
+}
+
 async function academyDeleteItem(type,id){
   const labels={programme:'programme and its resource assignments and inactive access plan',course:'course and all its modules, lessons, enrolments, progress records and submissions',module:'module and its lessons',lesson:'lesson and its completion records',assignment:'assignment and its submissions'};
   if(!await appConfirm(`Delete this ${type}?`,`This permanently removes the ${labels[type]||type}. This cannot be undone.`,`Delete ${type}`))return;

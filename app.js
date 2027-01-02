@@ -882,8 +882,32 @@ async function studentTrackAcademyLessonAccess(lessonId,eventType,details={}){
     return null;
   }
 }
-function studentLaunchAcademyLessonLink(lessonId,url,eventType){
+async function studentLaunchAcademyLessonLink(lessonId,url,eventType){
   const safe=String(url||'').trim();
+  const isProtectedAcademyFile=/^\/api\?action=student-academy-media-download&assetId=[0-9a-f-]{36}$/i.test(safe);
+  if(isProtectedAcademyFile){
+    if(!studentAuth.token){openStudentAccount();return;}
+    try{
+      const response=await fetch(safe,{method:'GET',headers:{'x-student-session':studentAuth.token,'accept':'application/octet-stream'}});
+      if(!response.ok){
+        let payload={};try{payload=await response.json();}catch{}
+        throw new Error(payload.error||'The learning material could not be downloaded. Please try again.');
+      }
+      const blob=await response.blob();
+      if(!blob.size)throw new Error('The learning material is empty. Please contact your instructor.');
+      const disposition=response.headers.get('content-disposition')||'';
+      const match=disposition.match(/filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i);
+      let filename='learning-material';
+      try{filename=decodeURIComponent(match?.[1]||match?.[2]||filename);}catch{filename=match?.[2]||filename;}
+      const objectUrl=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.href=objectUrl;link.download=filename;link.rel='noopener';
+      document.body.appendChild(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+      await studentTrackAcademyLessonAccess(lessonId,eventType);
+      return;
+    }catch(error){toast(error.message||'The learning material could not be downloaded.');return;}
+  }
   if(!/^https:\/\//i.test(safe)){toast('This learning resource does not have a valid secure link.');return;}
   const opened=window.open(safe,'_blank');
   if(!opened){toast('Your browser blocked the new tab. Allow pop-ups and try again.');return;}

@@ -28,6 +28,11 @@ assert.match(api, /status: 'pending'/);
 assert.match(api, /status: 'attached'/);
 assert.match(api, /status: 'orphaned'/);
 assert.match(api, /cloudinaryAuthenticatedDeliveryUrl/);
+assert.match(api, /upload_request_id: uploadRequestId/);
+assert.match(api, /select=id,module_id,original_filename,mime_type,file_size_bytes,status&upload_request_id=eq/);
+assert.match(api, /String\(asset\.upload_request_id\) === retryRequestId/);
+assert.match(api, /return json\(\{ lesson: priorLesson, reused: true \}\)/);
+
 assert.match(api, /expiresAt = timestamp \+ 1800/);
 assert.match(api, /type: 'authenticated'/);
 assert.match(api, /resource_type/);
@@ -49,6 +54,7 @@ assert.match(css, /\.gb-academy-modal input\[type="file"\]/);
 assert.match(css, /\.gb-academy-uploaded-file/);
 
 assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.gb_academy_media_assets/);
+assert.match(migration, /upload_request_id uuid UNIQUE/);
 assert.match(migration, /cloudinary_asset_id text NOT NULL UNIQUE/);
 assert.match(migration, /cloudinary_public_id text NOT NULL UNIQUE/);
 assert.match(migration, /cloudinary_delivery_type text NOT NULL DEFAULT 'authenticated'/);

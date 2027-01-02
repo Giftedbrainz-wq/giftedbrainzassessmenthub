@@ -16,7 +16,7 @@ assert.match(review, /selectedAnswer===null\|\|row\?\.selectedAnswer===undefined
 assert.match(review, /row\?\.isCorrect===true\?'correct':'incorrect'/);
 for (const state of ['correct', 'incorrect', 'unanswered']) {
   assert.ok(review.includes("'" + state + "'"), 'Missing correction state: ' + state);
-  assert.ok(review.includes('data-state="'+state+'"') || review.includes("data-state=\"' + state + '\""), 'Missing navigator state styling hook: ' + state);
+  assert.match(review, /data-state="'\+itemState\+'"/, 'Question navigator buttons must expose the row state.');
 }
 assert.match(review, /aria-label="Question navigator"/);
 assert.match(review, /aria-current="step"/);

@@ -3030,7 +3030,7 @@ async function handler(context) {
       if (!student) return json({ error: 'Sign in again to update your lesson progress.', studentAccountRequired: true }, 401);
       const lessonId = cleanText(body.lessonId);
       if (!isUuid(lessonId)) return bad('Choose a valid lesson.');
-      const lessonRows = await sb(context, 'gb_academy_lessons', { query: `select=id,module_id,status&status=eq.published&id=eq.${enc(lessonId)}&limit=1` });
+      const lessonRows = await sb(context, 'gb_academy_lessons', { query: `select=id,module_id,status,lesson_type,content,media_url,resource_url,linked_quiz_id&status=eq.published&id=eq.${enc(lessonId)}&limit=1` });
       if (!lessonRows?.length) return bad('Lesson not found or not published.', 404);
       const moduleRows = await sb(context, 'gb_academy_modules', { query: `select=id,course_id&status=eq.published&id=eq.${enc(lessonRows[0].module_id)}&limit=1` });
       if (!moduleRows?.length) return bad('This lesson is not currently available.', 404);
@@ -3051,9 +3051,45 @@ async function handler(context) {
       if (!programmeAccess && !enrollment?.length) return bad('You are not enrolled in this course.', 403);
       const planLinks = await sb(context, 'gb_plan_entitlements', { query: `select=id&resource_type=eq.course&resource_id=eq.${enc(course.id)}&limit=1` });
       if (!course.portal_programme_id && planLinks?.length && enrollment[0].enrolled_by !== 'admin' && !(await studentHasEntitlement(context, student.id, 'course', course.id))) return bad('Your paid access to this course is not currently active.', 403);
-      const saved = await sb(context, 'gb_academy_lesson_progress', { method: 'POST', query: 'on_conflict=lesson_id,student_id&select=id,lesson_id,status,completed_at,updated_at', body: { lesson_id: lessonId, student_id: student.id, status: 'completed', completed_at: new Date().toISOString(), updated_at: new Date().toISOString() }, headers: { prefer: 'resolution=merge-duplicates,return=representation' } });
-      const certificate = await maybeIssueCourseCertificate(context, student, course.id, course);
-      return json({ ok: true, progress: saved?.[0] || null, certificate: certificate || null });
+      const lesson=lessonRows[0];
+      const eventType=cleanText(body.eventType);
+      const validEventByLessonType={
+        article_opened:lesson.lesson_type==='article'&&Boolean(String(lesson.content||'').trim()),
+        video_opened:lesson.lesson_type==='video'&&Boolean(String(lesson.media_url||'').trim()),
+        document_opened:lesson.lesson_type==='resource'&&Boolean(String(lesson.resource_url||'').trim()),
+        live_opened:lesson.lesson_type==='live'&&Boolean(String(lesson.media_url||lesson.resource_url||'').trim())
+      };
+      if(eventType==='assessment_submitted'){
+        if(!lesson.linked_quiz_id)return bad('This lesson has no linked assessment.',409);
+        const attempts=await sb(context,'attempts',{query:`select=id&student_id=eq.${enc(student.id)}&quiz_id=eq.${enc(lesson.linked_quiz_id)}&status=eq.submitted&limit=1`});
+        if(!attempts?.length)return bad('The linked assessment has not been successfully submitted yet.',409);
+      }else if(!validEventByLessonType[eventType]){
+        return bad('Record progress only after successfully opening the lesson resource.',400);
+      }
+      const now=new Date().toISOString();
+      const existingProgress=await sb(context,'gb_academy_lesson_progress',{
+        query:`select=status,completed_at&lesson_id=eq.${enc(lessonId)}&student_id=eq.${enc(student.id)}&limit=1`
+      });
+      const wasCompleted=existingProgress?.[0]?.status==='completed';
+      const isLiveAccess=eventType==='live_opened';
+      const nextStatus=wasCompleted||!isLiveAccess?'completed':'in_progress';
+      const completedAt=wasCompleted?existingProgress[0].completed_at:(nextStatus==='completed'?now:null);
+      const saved = await sb(context, 'gb_academy_lesson_progress', {
+        method: 'POST',
+        query: 'on_conflict=lesson_id,student_id&select=id,lesson_id,status,completed_at,last_accessed_at,last_access_type,updated_at',
+        body: {
+          lesson_id:lessonId,student_id:student.id,status:nextStatus,completed_at:completedAt,
+          last_accessed_at:now,last_access_type:eventType,updated_at:now
+        },
+        headers: { prefer: 'resolution=merge-duplicates,return=representation' }
+      });
+      const certificate = nextStatus==='completed'?await maybeIssueCourseCertificate(context,student,course.id,course):null;
+      return json({
+        ok:true,progress:saved?.[0]||null,completed:nextStatus==='completed',
+        accessOnly:isLiveAccess&&!wasCompleted,
+        message:isLiveAccess?'Live-class link access recorded. This is not attendance.':'Lesson progress recorded.',
+        certificate:certificate||null
+      });
     }
     if (action === 'student-assignment-submit' && request.method === 'POST') {
       const student = await studentSessionForRequest(context, request);

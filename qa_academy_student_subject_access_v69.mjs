@@ -96,5 +96,5 @@ assert.ok(html.includes('implementation-v65.8.6.css?v=65.8.6'));
 assert.ok(migration.includes('gb_academy_student_subject_restrictions'));
 assert.ok(migration.includes('gb_admin_set_student_academy_subject_access'));
 const packageJson=JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8'));
-assert.equal(packageJson.version,'65.9.18');
+assert.equal(packageJson.version,'65.9.19');
 console.log('Academy subject allowlist, full-page navigation and CBT v86 regression checks passed.');

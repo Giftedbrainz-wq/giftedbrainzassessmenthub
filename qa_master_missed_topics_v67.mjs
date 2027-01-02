@@ -27,6 +27,7 @@ assert.doesNotMatch(grouping, /General revision/,
 assert.match(app, /function gbMissedTopicsListHtml\(/);
 assert.match(app, /question\x27\+\(count===1\?\x27\x27:\x27s\x27\)\+\x27 missed/);
 assert.match(app, /Review missed topics/);
+assert.match(app, /'attempt-ai-review'/, 'AI Review requests must include device binding and private-resource activation metadata.');
 assert.doesNotMatch(app, /gbPersonalAiReview|gbLoadPersonalReview|AI Personalised Revision|AI Focus On/,
   'Remove the old AI lesson-generation flow and Focus On language from the student result interface.');
 

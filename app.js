@@ -1498,7 +1498,6 @@ async function academySaveModal(){
           const uploaded=await apiUpload('admin-academy-media-upload',{form:uploadForm});
           mediaAsset={id:uploaded.assetId,original_filename:uploaded.fileName,mime_type:uploaded.mimeType,file_size_bytes:uploaded.size,status:uploaded.status};
           i.academyMediaAsset=mediaAsset;
-          i.academyUploadRequestId='';
           const fileInput=$('#gbAcFile');if(fileInput)fileInput.value='';
           resourceUrl='';
         }else if(resourceUrl.trim()){
@@ -1515,12 +1514,13 @@ async function academySaveModal(){
         linkedQuizId=$('#gbAcQuiz')?.value||'';
         if(!title)throw new Error('Enter a resource title.');
       }
-      Object.assign(body,{moduleId:$('#gbAcModule')?.value||i.module_id||i.moduleId||'',title,description,lessonType,content:lessonContent,mediaUrl,resourceUrl,durationMinutes,sortOrder:Number(i.sort_order)||1,linkedQuizId,livePlatform:livePlatform||description,status:i.status||'published'});
+      Object.assign(body,{moduleId:$('#gbAcModule')?.value||i.module_id||i.moduleId||'',title,description,lessonType,content:lessonContent,mediaUrl,resourceUrl,durationMinutes,sortOrder:Number(i.sort_order)||1,linkedQuizId,livePlatform:livePlatform||description,uploadRequestId:i.academyUploadRequestId||'',status:i.status||'published'});
     }
     if(m.type==='assignment'){action='admin-academy-assignment-save';const due=$('#gbAcDue')?.value||'';Object.assign(body,{courseId:academySelectedCourse()?.id||'',moduleId:$('#gbAcModule')?.value||'',title:$('#gbAcTitle')?.value||'',instructions:$('#gbAcInstructions')?.value||'',dueAt:due?cbtWatIso(due):'',maxScore:$('#gbAcMaxScore')?.value||100,status:$('#gbAcStatus')?.value||'published'});}
     if(m.type==='enrolment'){action='admin-academy-enrolment-save';Object.assign(body,{courseId:academySelectedCourse()?.id||'',studentIds:$$('[data-academy-student]:checked').map(x=>x.dataset.academyStudent),groupIds:$$('[data-academy-group]:checked').map(x=>x.dataset.academyGroup),status:'active'});}
     if(m.type==='grade'){action='admin-academy-submission-grade';Object.assign(body,{submissionId:m.id,score:$('#gbAcScore')?.value,feedback:$('#gbAcFeedback')?.value||''});}
     result=await api(action,{method:'POST',body});
+    if(m.type==='lesson'&&i.academyUploadRequestId)i.academyUploadRequestId='';
     if(m.type==='programme'&&result?.programme){state.academySelectedProgrammeId=result.programme.id;state.academySelectedCourseId='';state.academyAdminView='programme';}
     if(m.type==='course'&&result?.course){state.academySelectedProgrammeId=result.course.portal_programme_id;state.academySelectedCourseId=result.course.id;state.academyAdminView='subject';}
     state.academyModal=null;await loadAcademyAdminData(true);

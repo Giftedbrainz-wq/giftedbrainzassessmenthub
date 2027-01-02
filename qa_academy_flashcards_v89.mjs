@@ -51,9 +51,9 @@ assert.ok(app.includes("resource_type==='flashcard_set'&&r.flashcardSet"));
 assert.ok(app.includes("resource.resource_type==='flashcard_set'"));
 
 assert.ok(app.includes("function academyLessonTypeChange()"));
-assert.ok(app.includes("type==='video' &&"));
-assert.ok(app.includes("type==='live' &&"));
-assert.ok(app.includes("type==='resource' &&"));
+assert.ok(api.includes("lessonType === 'video' &&"));
+assert.ok(api.includes("lessonType === 'live' &&"));
+assert.ok(api.includes("lessonType === 'resource' &&"));
 assert.ok(app.includes("platform:$('#gbAcPlatform')?.value||''"));
 assert.ok(app.includes("item.platform?' · '+esc(item.platform):''"));
 

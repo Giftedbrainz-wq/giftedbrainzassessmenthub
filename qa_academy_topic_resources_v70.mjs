@@ -32,7 +32,7 @@ assert.equal((workspace.match(/academyOutlineIcon\('book-open',20\)/g)||[]).leng
 assert.ok(workspace.includes("if(name==='arrow-right')return '<span class=\"gb-academy-inline-arrow\""), 'Student subject navigation must use its dedicated arrow element.');
 assert.ok(workspace.includes('>→</span>'), 'Student subject navigation must use a plain Unicode arrow.');
 assert.match(workspace, /esc\(course\.description\|\|'Explore this subject and its learning topics\.'\)/, 'Student subject rows must show their description.');
-assert.match(workspace, /topicCount\+' topics · '\+resourceCount\+' resources<\/em>/, 'Student subject rows must show topic and resource counts.');
+assert.match(workspace, /topicCount\+' topics · '\+resourceCount\+' resources · '\+progress\+'% complete<\/em>/, 'Student subject rows must show topic, resource and progress counts.');
 assert.ok(read('./academy-refinement-v66.css').includes('grid-template-columns:minmax(0,1fr)'), 'Student Academy subjects must use a full-width single-column list.');
 assert.match(workspace, /String\(row\.module_id\|\|''\)===String\(topic\.id\)/,
   'Topic resources must stay within their exact topic.');

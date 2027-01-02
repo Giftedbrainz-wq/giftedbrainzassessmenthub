@@ -35,7 +35,7 @@ for (const event of ['article_opened','video_opened','document_opened','live_ope
 }
 assert.match(access, /status=eq\.submitted/);
 assert.match(access, /accessOnly:isLiveAccess&&!wasCompleted/);
-assert.match(access, /live_opened\?'Live-class link access recorded\. This is not attendance\.'/);
+assert.match(access, /message:isLiveAccess\?'Live-class link access recorded\. This is not attendance\.'/);
 assert.match(access, /on_conflict=lesson_id,student_id/);
 assert.match(access, /last_accessed_at:now,last_access_type:eventType/);
 

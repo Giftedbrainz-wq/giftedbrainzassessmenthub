@@ -54,7 +54,7 @@ assert.ok(!app.includes('Completed by administrator'));
 
 // The new styles and refreshed bundle keys are loaded in the app shell.
 assert.ok(html.includes('academy-progress-v88.css?v=88.0.0'));
-assert.ok(html.includes('app.js?v=65.9.21'));
+assert.ok(html.includes('app.js?v=65.9.22'));
 assert.ok(html.includes('student-workspace-v59.js?v=65.9.16'));
 assert.equal(pkg.version, '65.9.19');
 

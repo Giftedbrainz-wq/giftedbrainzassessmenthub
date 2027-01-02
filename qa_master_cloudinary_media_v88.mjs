@@ -38,9 +38,15 @@ assert.match(api, /type: 'authenticated'/);
 assert.match(api, /resource_type/);
 assert.match(api, /\/download\?/);
 
-assert.match(api, /signedMediaUrlByLesson/);
+assert.match(api, /student-academy-media-download/);
+assert.match(api, /studentCanAccessAcademyLesson\(context, student\.id, asset\.lesson_id\)/,
+  'A learner must be re-authorised against the lesson, topic, course, programme and subject entitlements when downloading protected media.');
+assert.match(api, /return new Response\(cloudResponse\.body/);
+assert.match(api, /'cache-control': 'private, no-store, max-age=0'/);
+assert.match(api, /String\(lessonRef\[0\]\.module_id\) !== String\(asset\.module_id\)/);
 assert.match(api, /resource_url:mediaAssetByLesson\.has\(String\(lesson\.id\)\)/,
-  'Students must receive a signed media URL only through the already access-filtered Academy response.');
+  'The Academy response must expose an app-local protected download endpoint, not a Cloudinary signed URL.');
+assert.doesNotMatch(api, /resource_url:mediaAssetByLesson\.has\(String\(lesson\.id\)\)\?\(signedUrl/);
 
 assert.match(app, /const apiUpload=async/);
 assert.match(app, /id="gbAcFile"/);
@@ -48,6 +54,11 @@ assert.match(app, /apiUpload\('admin-academy-media-upload'/);
 assert.match(app, /body\.mediaAssetId=mediaAsset\.id/);
 assert.match(app, /External document link \(optional\)/);
 assert.match(app, /academyMediaAsset/);
+assert.match(app, /student-academy-media-download&assetId=/);
+assert.match(app, /'x-student-session':studentAuth\.token/);
+assert.match(app, /URL\.createObjectURL\(blob\)/);
+assert.match(app, /studentTrackAcademyLessonAccess\(lessonId,eventType\)/);
+
 assert.match(app, /const fileInput=\$\('#gbAcFile'\);if\(fileInput\)fileInput\.value=''/,
   'A successful upload must clear the browser file field so a retry does not upload a duplicate.');
 assert.match(css, /\.gb-academy-modal input\[type="file"\]/);

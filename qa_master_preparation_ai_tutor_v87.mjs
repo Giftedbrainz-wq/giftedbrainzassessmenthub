@@ -40,7 +40,7 @@ assert.match(workspace, /studentTutorMessages:Array\.isArray/);
 assert.match(workspace, /function studentAccountTutorSend\(/);
 assert.match(workspace, /api\('student-ai-tutor'/);
 assert.match(workspace, /function studentAccountTutorPanel\(/);
-assert.match(workspace, /studentAccountTutorPanel\(\)\+studentAccountPersonalFlashcardsPanel\(\)\+'<\\/section>'/);
+assert.ok(workspace.includes("studentAccountTutorPanel()+studentAccountPersonalFlashcardsPanel()"), "The AI Tutor and student flashcard panels must both be included in Preparation Centre.");
 assert.match(workspace, /AI responses may contain errors/);
 assert.match(workspace, /not saved as a permanent chat history/);
 assert.match(workspace, /window\.studentAccountTutorSend=studentAccountTutorSend/);

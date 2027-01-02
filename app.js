@@ -1429,6 +1429,7 @@ async function academySaveModal(){
       let lessonContent='',mediaUrl='',resourceUrl='',linkedQuizId='',durationMinutes=0;
       let title=String($('#gbAcTitle')?.value||i.title||'').trim();
       let description=String($('#gbAcDescription')?.value||i.description||'').trim();
+      let livePlatform=String($('#gbAcPlatform')?.value||i.live_platform||'');
       if(flashcardMode){
         const cards=academyCaptureFlashcardDraft().map(card=>({front:String(card.front||'').trim(),back:String(card.back||'').trim()}));
         if(cards.length<2||cards.length>24)throw new Error('A flashcard set must contain between 2 and 24 cards.');
@@ -1446,10 +1447,10 @@ async function academySaveModal(){
         title='Video lesson · '+host;description='';
       }else if(lessonType==='live'){
         mediaUrl=$('#gbAcMedia')?.value||'';
-        const platform=$('#gbAcPlatform')?.value||'';
+        livePlatform=$('#gbAcPlatform')?.value||i.live_platform||'Zoom';
         if(!mediaUrl)throw new Error('Enter the live-class link.');
-        if(!['WhatsApp','Telegram','Zoom','Google Meet','Other'].includes(platform))throw new Error('Choose a supported live-class platform.');
-        title='Live class · '+platform;description=platform;
+        if(!['WhatsApp','Telegram','Zoom','Google Meet','Other'].includes(livePlatform))throw new Error('Choose a supported live-class platform.');
+        title='Live class · '+livePlatform;description=livePlatform;
       }else if(lessonType==='resource'){
         title=String($('#gbAcTitle')?.value||'').trim();
         description=String($('#gbAcDescription')?.value||'').trim();
@@ -1465,7 +1466,7 @@ async function academySaveModal(){
         linkedQuizId=$('#gbAcQuiz')?.value||'';
         if(!title)throw new Error('Enter a resource title.');
       }
-      Object.assign(body,{moduleId:$('#gbAcModule')?.value||i.module_id||'',title,description,lessonType,content:lessonContent,mediaUrl,resourceUrl,durationMinutes,sortOrder:Number(i.sort_order)||1,linkedQuizId,livePlatform:description,status:i.status||'published'});
+      Object.assign(body,{moduleId:$('#gbAcModule')?.value||i.module_id||'',title,description,lessonType,content:lessonContent,mediaUrl,resourceUrl,durationMinutes,sortOrder:Number(i.sort_order)||1,linkedQuizId,livePlatform:livePlatform||description,status:i.status||'published'});
     }
     if(m.type==='assignment'){action='admin-academy-assignment-save';const due=$('#gbAcDue')?.value||'';Object.assign(body,{courseId:academySelectedCourse()?.id||'',moduleId:$('#gbAcModule')?.value||'',title:$('#gbAcTitle')?.value||'',instructions:$('#gbAcInstructions')?.value||'',dueAt:due?cbtWatIso(due):'',maxScore:$('#gbAcMaxScore')?.value||100,status:$('#gbAcStatus')?.value||'published'});}
     if(m.type==='enrolment'){action='admin-academy-enrolment-save';Object.assign(body,{courseId:academySelectedCourse()?.id||'',studentIds:$$('[data-academy-student]:checked').map(x=>x.dataset.academyStudent),groupIds:$$('[data-academy-group]:checked').map(x=>x.dataset.academyGroup),status:'active'});}

@@ -586,7 +586,7 @@
     return '<section class="gb-academy-flashcard-viewer" aria-label="Interactive flashcards">'+
       '<div class="gb-academy-flashcard-viewer-head"><span>Card '+(session.index+1)+' of '+cards.length+'</span><span>Flip each card to reveal its back</span></div>'+
       '<button type="button" class="gb-academy-flashcard-face '+side+'" onclick="studentAcademyFlashcardFlip(&quot;'+escAttr(id)+'&quot;)" aria-label="Flip flashcard '+(session.index+1)+'">'+
-        '<span class="gb-academy-flashcard-face-label">'+label+'</span><strong>'+esc(text).replace(/\\n/g,'<br>')+'</strong><small>Tap to flip</small></button>'+
+        '<span class="gb-academy-flashcard-face-label">'+label+'</span><strong>'+esc(text).replace(/\n/g,'<br>')+'</strong><small>Tap to flip</small></button>'+
       '<div class="gb-academy-flashcard-controls"><button type="button" class="gb-btn gb-btn-outline" onclick="studentAcademyFlashcardMove(&quot;'+escAttr(id)+'&quot;,-1)" '+(session.index===0?'disabled':'')+'>Previous</button>'+
         '<button type="button" class="gb-btn gb-btn-outline" onclick="studentAcademyFlashcardFlip(&quot;'+escAttr(id)+'&quot;)">Flip card</button>'+
         '<button type="button" class="gb-btn gb-btn-outline" onclick="studentAcademyFlashcardMove(&quot;'+escAttr(id)+'&quot;,1)" '+(session.index===cards.length-1?'disabled':'')+'>Next</button></div>'+

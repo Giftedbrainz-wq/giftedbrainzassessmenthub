@@ -3060,16 +3060,30 @@ async function handler(context) {
       if (!course.portal_programme_id && planLinks?.length && enrollment[0].enrolled_by !== 'admin' && !(await studentHasEntitlement(context, student.id, 'course', course.id))) return bad('Your paid access to this course is not currently active.', 403);
       const lesson=lessonRows[0];
       const eventType=cleanText(body.eventType);
+      const flashcardPrefix='GB_FLASHCARDS_V1:';
+      let flashcardSet=null;
+      if(lesson.lesson_type==='article'&&String(lesson.content||'').startsWith(flashcardPrefix)){
+        try{
+          const parsed=JSON.parse(String(lesson.content).slice(flashcardPrefix.length));
+          if(parsed?.version===1&&Array.isArray(parsed.cards)&&parsed.cards.length>=2&&parsed.cards.length<=24&&parsed.cards.every(card=>
+            typeof card?.front==='string'&&typeof card?.back==='string'&&card.front.trim()&&card.back.trim()&&card.front.length<=450&&card.back.length<=450
+          ))flashcardSet=parsed;
+        }catch{}
+      }
       const validEventByLessonType={
-        article_opened:lesson.lesson_type==='article'&&Boolean(String(lesson.content||'').trim()),
+        article_opened:lesson.lesson_type==='article'&&!flashcardSet&&Boolean(String(lesson.content||'').trim()),
         video_opened:lesson.lesson_type==='video'&&Boolean(String(lesson.media_url||'').trim()),
         document_opened:lesson.lesson_type!=='live'&&Boolean(String(lesson.resource_url||lesson.media_url||'').trim()),
-        live_opened:lesson.lesson_type==='live'&&Boolean(String(lesson.media_url||lesson.resource_url||'').trim())
+        live_opened:lesson.lesson_type==='live'&&Boolean(String(lesson.media_url||lesson.resource_url||'').trim()),
+        flashcards_reviewed:Boolean(flashcardSet)
       };
       if(eventType==='assessment_submitted'){
         if(!lesson.linked_quiz_id)return bad('This lesson has no linked assessment.',409);
         const attempts=await sb(context,'attempts',{query:`select=id&student_id=eq.${enc(student.id)}&quiz_id=eq.${enc(lesson.linked_quiz_id)}&status=eq.submitted&limit=1`});
         if(!attempts?.length)return bad('The linked assessment has not been successfully submitted yet.',409);
+      }else if(eventType==='flashcards_reviewed'){
+        const claimedCount=Number(body.reviewedCardCount);
+        if(!flashcardSet||!Number.isInteger(claimedCount)||claimedCount!==flashcardSet.cards.length)return bad('Review every card in this flashcard set before recording completion.',409);
       }else if(!validEventByLessonType[eventType]){
         return bad('Record progress only after successfully opening the lesson resource.',400);
       }
@@ -3094,7 +3108,7 @@ async function handler(context) {
       return json({
         ok:true,progress:saved?.[0]||null,completed:nextStatus==='completed',
         accessOnly:isLiveAccess&&!wasCompleted,
-        message:isLiveAccess?'Live-class link access recorded. This is not attendance.':'Lesson progress recorded.',
+        message:isLiveAccess?'Live-class link access recorded. This is not attendance.':eventType==='flashcards_reviewed'?'Flashcard set review recorded.':'Lesson progress recorded.',
         certificate:certificate||null
       });
     }

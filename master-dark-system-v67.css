@@ -1482,3 +1482,176 @@ option {
   .gb-academy-flashcard-face { min-height: 220px; padding: 18px 14px; }
   .gb-academy-flashcard-controls .gb-btn { flex: 1 1 30%; padding: 9px 8px; }
 }
+
+
+/* Preparation Centre / Mistake Book surfaces. */
+.gb-preparation-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 24px 0 14px;
+}
+.gb-preparation-section-heading h2 {
+  margin: 4px 0;
+  color: var(--gb-dark-text);
+}
+.gb-preparation-section-heading p {
+  margin: 4px 0 0;
+  max-width: 720px;
+  color: var(--gb-dark-muted);
+  line-height: 1.6;
+  font-size: .86rem;
+}
+.gb-preparation-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.gb-preparation-stats article {
+  display: grid;
+  gap: 5px;
+  padding: 15px;
+  border: 1px solid var(--gb-dark-border);
+  border-radius: 13px;
+  background: var(--gb-dark-card);
+}
+.gb-preparation-stats small {
+  color: var(--gb-dark-muted);
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+}
+.gb-preparation-stats strong {
+  color: var(--gb-dark-text);
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+.gb-preparation-mistake-list {
+  display: grid;
+  gap: 11px;
+}
+.gb-preparation-mistake-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 18px;
+  padding: 16px;
+  border: 1px solid var(--gb-dark-border);
+  border-radius: 14px;
+  background: var(--gb-dark-card);
+}
+.gb-preparation-mistake-kicker {
+  color: var(--gb-dark-blue);
+  font-size: .7rem;
+  font-weight: 850;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.gb-preparation-mistake-main h3 {
+  margin: 5px 0;
+  color: var(--gb-dark-text);
+  font-size: 1rem;
+}
+.gb-preparation-mistake-main p {
+  margin: 0;
+  color: var(--gb-dark-muted);
+  font-size: .82rem;
+  line-height: 1.5;
+}
+.gb-preparation-mistake-meta {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 64px;
+  min-height: 64px;
+  padding: 8px;
+  border: 1px solid #8b3b3b;
+  border-radius: 13px;
+  background: #482424;
+  color: #ffd0cc;
+}
+.gb-preparation-mistake-meta strong {
+  font-size: 1.3rem;
+  line-height: 1.1;
+}
+.gb-preparation-mistake-meta small {
+  font-size: .65rem;
+  font-weight: 800;
+}
+.gb-preparation-mistake-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  grid-column: 1 / -1;
+  padding-top: 11px;
+  border-top: 1px solid var(--gb-dark-border);
+}
+.gb-preparation-mistake-result-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--gb-dark-border);
+  border-radius: 9px;
+  background: var(--gb-dark-panel);
+  color: var(--gb-dark-blue);
+  font-size: .76rem;
+  font-weight: 750;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.gb-preparation-mistake-result-link:hover { text-decoration: underline; }
+.gb-preparation-empty {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  margin: 18px 0;
+  padding: 35px 20px;
+  border: 1px dashed var(--gb-dark-border);
+  border-radius: 16px;
+  background: var(--gb-dark-card);
+  text-align: center;
+}
+.gb-preparation-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--gb-dark-panel);
+  color: var(--gb-dark-blue);
+}
+.gb-preparation-empty h3 {
+  margin: 3px 0;
+  color: var(--gb-dark-text);
+}
+.gb-preparation-empty p {
+  max-width: 620px;
+  margin: 0 0 5px;
+  color: var(--gb-dark-muted);
+  font-size: .86rem;
+  line-height: 1.65;
+}
+.gb-preparation-limit-note {
+  margin: 12px 0;
+  color: var(--gb-dark-muted);
+  font-size: .76rem;
+  line-height: 1.55;
+}
+.gb-preparation-section-heading .btn { flex-shrink: 0; }
+@media (max-width: 650px) {
+  .gb-preparation-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .gb-preparation-section-heading > button { align-self: flex-start; }
+  .gb-preparation-stats { gap: 7px; }
+  .gb-preparation-stats article { padding: 11px 9px; }
+  .gb-preparation-stats small { font-size: .58rem; letter-spacing: .02em; }
+  .gb-preparation-stats strong { font-size: 1.25rem; }
+  .gb-preparation-mistake-card { padding: 12px; gap: 8px; }
+  .gb-preparation-mistake-meta { min-width: 54px; min-height: 54px; }
+  .gb-preparation-mistake-links { flex-direction: column; }
+  .gb-preparation-mistake-result-link { width: 100%; }
+}

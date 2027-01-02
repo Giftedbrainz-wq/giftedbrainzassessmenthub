@@ -26,6 +26,9 @@ assert.match(api, /needsConfirmation:true/);
 assert.match(api, /status=eq\.planned&scheduled_date=gte\./);
 assert.match(api, /on_conflict=plan_id,scheduled_date,syllabus_topic_id/);
 assert.match(api, /duration_seconds:elapsed/);
+assert.match(api, /scheduled_start_time/);
+assert.match(api, /preferredStartMinutes\+slot\*duration/);
+assert.match(api, /extend past midnight/);
 assert.match(api, /gb_student_study_sessions_one_active_per_student_idx/);
 assert.match(api, /A study timer is already running/);
 assert.match(api, /Your subject selection includes a subject that is not approved/);
@@ -53,6 +56,7 @@ assert.match(workspace, /data-study-plan-day/);
 assert.match(workspace, /data-study-plan-subject/);
 assert.match(workspace, /Replace future planned tasks/);
 assert.match(workspace, /data-study-plan-timer/);
+assert.match(workspace, /item\.scheduled_start_time/);
 
 assert.match(adminApp, /academyOpenSyllabusManager/);
 assert.match(adminApp, /academySyllabusManagerHtml/);

@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS public.gb_student_study_plan_items (
   topic text NOT NULL,
   subtopic text NOT NULL DEFAULT '',
   scheduled_date date NOT NULL,
+  scheduled_start_time time NOT NULL DEFAULT '18:00',
   planned_minutes smallint NOT NULL DEFAULT 30
     CHECK (planned_minutes >= 5 AND planned_minutes <= 240),
   status text NOT NULL DEFAULT 'planned'

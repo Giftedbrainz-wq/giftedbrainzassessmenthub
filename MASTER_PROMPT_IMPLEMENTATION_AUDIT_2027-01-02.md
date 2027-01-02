@@ -184,6 +184,14 @@ The following changes have been committed only to `master-spec-implementation-20
 - Added flashcards_reviewed to the existing access-event constraint and server-side lesson validation. The migration remains unapplied and continues to be a staging-only deployment dependency for the Academy progress work.
 - Added qa_master_academy_flashcards_v87.mjs to npm run check.
 - Remaining: browser/device acceptance, accessibility review and integration into the separate Preparation Centre flashcard collection.
+### Phase 6 — Preparation Centre Mistake Book (implementation slice)
+- Added a student-facing Preparation Centre entry to the student workspace navigation.
+- Added a Mistake Book API that analyses only the signed-in student's own submitted attempts, bounded to the 20 most recent attempts.
+- The API includes only assessments with published/archived results that have been released and have both result display and correction review enabled.
+- It respects saved optional-subject choices using the same `questionsForStoredChoice` logic as the released result route. Incorrect and unanswered questions are counted and grouped by subject/topic; absent metadata is shown as Unclassified.
+- Each topic group links to the original account-protected result token, where the full correction navigator preserves question options, explanations, passages, diagrams and mathematical rendering. The Mistake Book response itself returns topic counts and result links, not question-answer data.
+- Added responsive Preparation Centre/Mistake Book UI and `qa_master_preparation_mistake_book_v87.mjs` to `npm run check`.
+- Remaining: connect the separate revision-materials and learner flashcard collection, AI Tutor, study planner/readiness, and study-group/academic-challenge features; browser/device and real-account acceptance are also outstanding.
 ### Phase 9 — AI Review simplification (implementation slice)
 - Replaced the prior AI lesson-generation route with a deterministic missed-topic report from stored answers and question metadata.
 - Missing topic metadata is classified as `Unclassified`.
@@ -199,6 +207,7 @@ The following changes have been committed only to `master-spec-implementation-20
 - The full GitHub Actions `npm run check` workflow passed on code revision `608a291c35df8f19b1508e794696ac3d90593cc6` (run #53291354751, 2027-01-02).
 - After the CBT corrections navigator was added, the full `npm run check` workflow passed again on code revision `04faac827a23004eb8d8846827566e7ec1583018` (run #53305839840, 2027-01-02), including `qa_master_cbt_corrections_v67.mjs`.
 - After the Academy flashcard resource workflow was added, the full `npm run check` workflow passed on code revision `5cb179f7274e0876672a03d4bf2f0109dba87cb3` (run #53307127371, 2027-01-02), including `qa_master_academy_flashcards_v87.mjs`.
+- After the Preparation Centre Mistake Book was added, the full `npm run check` workflow passed on code revision `d7caab44d405f3da67ee0d9de62932f72b17d245` (run #53307720519, 2027-01-02), including `qa_master_preparation_mistake_book_v87.mjs`.
 - The passing suite included the existing regression tests plus the new dark-system, missed-topic-only AI Review and Academy progress tests. Static syntax checks and smoke/API-route checks passed in that run.
 - Browser visual acceptance, real student-account flows, production-like staging API checks, and migration rehearsal/rollback have **not** been performed. The green automated suite is not a substitute for these gates.
 - No production data rows were changed. No production migration was applied. No EdgeOne deployment was initiated.
@@ -207,7 +216,7 @@ The following changes have been committed only to `master-spec-implementation-20
 - Phase 3 remainder: complete the resource form redesign, upload UX and browser acceptance for each resource type.
 - Phase 4: central Cloudinary upload/delivery service with private access and backward-compatible asset records.
 - Phase 5: administrator syllabus/topic management, AI-assisted import with approval, student planning preferences, timetable, active-time timer, missed-session rescheduling.
-- Phase 6: Preparation Centre hub, Mistake Book, approved flashcards, AI Tutor integration, revision materials, readiness and study-group/academic-challenge foundation.
+- Phase 6 remainder: Preparation Centre revision-materials and learner flashcard collection, AI Tutor integration, study planner/readiness, study groups and academic challenges. Mistake Book is implemented as an initial slice.
 - Phase 7: independent automated MCQ Daily Challenge at 7:00 AM Africa/Lagos with Question Bank-first generation, AI fallback, validation, idempotency, logs and history. Keep the existing manual theory challenge intact.
 - Phase 8: distinct Daily Challenge, Central Student and Individual CBT leaderboards.
 - Phase 9 remainder: staging/browser acceptance for the corrections navigator (including private/historical result access and media-load failure states), plus safe submission reconciliation.

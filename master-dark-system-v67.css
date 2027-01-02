@@ -857,3 +857,137 @@ option {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* Student programme dashboards and direct continuation actions. */
+.gb-academy-programme-dashboard {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0 22px;
+}
+
+.gb-academy-programme-progress-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gb-academy-programme-progress-head > div {
+  display: grid;
+  gap: 4px;
+}
+
+.gb-academy-programme-progress-head strong {
+  color: var(--gb-dark-text);
+  font-size: clamp(1.6rem, 4vw, 2.15rem);
+  line-height: 1;
+}
+
+.gb-academy-programme-progress-head > span {
+  color: var(--gb-dark-muted);
+  font-size: .86rem;
+  text-align: right;
+}
+
+.gb-academy-programme-progress-track {
+  overflow: hidden;
+  height: 10px;
+  border: 1px solid var(--gb-dark-border);
+  border-radius: 999px;
+  background: #26384e;
+}
+
+.gb-academy-programme-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4e92cb, var(--gb-dark-gold));
+}
+
+.gb-academy-programme-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.gb-academy-programme-metrics > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--gb-dark-border);
+  border-radius: 13px;
+  background: var(--gb-dark-panel);
+}
+
+.gb-academy-programme-metrics strong {
+  color: var(--gb-dark-text);
+  font-size: 1.15rem;
+}
+
+.gb-academy-programme-metrics span {
+  color: var(--gb-dark-muted);
+  font-size: .78rem;
+  line-height: 1.35;
+}
+
+.gb-academy-programme-next {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.gb-academy-programme-next article {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  padding: 15px 16px;
+  border: 1px solid var(--gb-dark-border);
+  border-radius: 14px;
+  background: var(--gb-dark-panel);
+}
+
+.gb-academy-programme-next article:first-child {
+  border-color: #426d94;
+  box-shadow: inset 3px 0 0 var(--gb-dark-blue);
+}
+
+.gb-academy-programme-next article strong {
+  color: var(--gb-dark-text);
+  font-size: 1rem;
+}
+
+.gb-academy-programme-next article small {
+  color: var(--gb-dark-muted);
+}
+
+.gb-academy-programme-next .gb-btn {
+  justify-self: start;
+  margin-top: 4px;
+}
+
+.gb-student-programme-continue {
+  margin: 8px 0;
+}
+
+@media (max-width: 760px) {
+  .gb-academy-programme-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .gb-academy-programme-progress-head {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  .gb-academy-programme-progress-head > span {
+    text-align: left;
+  }
+
+  .gb-academy-programme-next {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

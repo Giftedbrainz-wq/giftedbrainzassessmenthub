@@ -336,9 +336,10 @@ async function bulkDeleteQuestions(){
   if(!await appConfirm('Delete selected questions?',`${ids.length} question${ids.length===1?'':'s'} will be permanently removed from the Question Bank.`,'Delete selected'))return;
   try{const r=await api('question-bulk-delete',{method:'POST',body:{ids}});state.selectedQuestionIds.clear();await refreshAdmin(`${r.removed||0} question${Number(r.removed)===1?'':'s'} deleted`);}catch(e){toast(e.message)}
 }
-const api=async(action,{method='GET',query={},body,timeoutMs=0,feedback='auto'}={})=>{
+const api=async(action,{method='GET',query={},body,timeoutMs=0,feedback='auto',responseType='json'}={})=>{
   const u=new URL(API,location.origin);u.searchParams.set('action',action);Object.entries(query||{}).forEach(([k,v])=>u.searchParams.set(k,v));
-  const h={'content-type':'application/json','accept':'application/json'};if(auth.token)h.authorization=`Bearer ${auth.token}`;if(studentAuth.token)h['x-student-session']=studentAuth.token;const activationActions=['resource-access-status','result-access','public-library','public-quiz','feedback-submit','question-media','attempt-study-feedback','attempt-study-ai','attempt-start','attempt','leaderboard','public-pool','pool-session-start','pool-study-answer'];const activationCodes=activationActions.includes(action)?getStoredResourceActivationCodes():[];if(activationCodes.length)h['x-gb-activation-codes']=JSON.stringify(activationCodes);if(['result-access','public-library','public-quiz','attempt-start','attempt','question-media','leaderboard','public-pool','pool-session-start','pool-study-answer','pool-study-ai','pool-study-position','pool-study-reset','pool-practice-submit','challenge-submit','biltz-public','biltz-register','biltz-leaderboard','boost-public','boost-register','boost-start','boost-submit'].includes(action))h['x-device-id']=getDeviceId();
+  const isFormData=typeof FormData!=='undefined'&&body instanceof FormData;
+  const h=isFormData?{'accept':'application/json'}:{'content-type':'application/json','accept':'application/json'};if(auth.token)h.authorization=`Bearer ${auth.token}`;if(studentAuth.token)h['x-student-session']=studentAuth.token;const activationActions=['resource-access-status','result-access','public-library','public-quiz','feedback-submit','question-media','attempt-study-feedback','attempt-study-ai','attempt-start','attempt','leaderboard','public-pool','pool-session-start','pool-study-answer'];const activationCodes=activationActions.includes(action)?getStoredResourceActivationCodes():[];if(activationCodes.length)h['x-gb-activation-codes']=JSON.stringify(activationCodes);if(['result-access','public-library','public-quiz','attempt-start','attempt','question-media','leaderboard','public-pool','pool-session-start','pool-study-answer','pool-study-ai','pool-study-position','pool-study-reset','pool-practice-submit','challenge-submit','biltz-public','biltz-register','biltz-leaderboard','boost-public','boost-register','boost-start','boost-submit'].includes(action))h['x-device-id']=getDeviceId();
   const safeToRetry=['GET','HEAD'].includes(String(method).toUpperCase()) || action==='attempt';
   const maxAttempts=safeToRetry?(action==='attempt'?2:action==='challenge-result'?2:3):1;
   let lastError=null;
@@ -347,7 +348,8 @@ const api=async(action,{method='GET',query={},body,timeoutMs=0,feedback='auto'}=
     const controller=timeoutMs>0?new AbortController():null;
     const timer=controller?setTimeout(()=>controller.abort(),timeoutMs):null;
     try{
-      r=await fetch(u,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body),...(controller?{signal:controller.signal}:{}),...(feedback!=='auto'?{gbFeedback:feedback}:{})});
+      r=await fetch(u,{method,headers:h,body:body===undefined?undefined:isFormData?body:JSON.stringify(body),...(controller?{signal:controller.signal}:{}),...(feedback!=='auto'?{gbFeedback:feedback}:{})});
+      if(responseType==='blob'&&r.ok){const blob=await r.blob();return {blob,contentDisposition:r.headers.get('content-disposition')||'',contentType:r.headers.get('content-type')||'application/octet-stream'};}
       text=await r.text();
     }catch(error){
       lastError=error;

@@ -35,7 +35,7 @@ assert.match(app, /Open assignment/);
 const studentPanel=app.slice(app.indexOf('function studentProgrammeResourcesPanel'),app.indexOf('function studentModuleLearningResources'));
 assert.doesNotMatch(studentPanel,/hasBank|Open Question Bank|studentOpenProgrammeQuestionBank/);
 assert.match(api,/resource_type==='assignment'/);
-assert.match(api,/assignment:r\.resource_type==='assignment'\?theoryQuestionMap/);
+assert.match(api,/assignment:r\\.resource_type==='assignment'\\?\\(theoryQuestionMap\\.has\\(String\\(r\\.resource_id\\)\\)/);
 assert.match(api,/r\.resource_type!=='assignment'\|\|r\.assignment/);
 assert.doesNotMatch(api,/admin-academy-library-migrate/);
 assert.ok(migration.includes("v_type NOT IN ('assessment', 'question_pool', 'theory_question', 'assignment')"));

@@ -564,6 +564,17 @@
     if(type==='question_bank'&&typeof studentOpenProgrammeQuestionBank==='function'){
       studentOpenProgrammeQuestionBank(state.studentSubjectCourseId,state.studentTopicId==='__supplementary__'?'':state.studentTopicId);
     }
+    if(type==='lesson'){
+      var course=studentAcademyCourseById(state.studentSubjectCourseId);
+      var lesson=null;
+      (course&&course.modules||[]).some(function(module){
+        var match=(module.lessons||[]).find(function(item){return String(item.id)===resourceId;});
+        if(match){lesson=match;return true;}return false;
+      });
+      if(lesson&&lesson.lesson_type==='article'&&String(lesson.content||'').trim()&&lesson.progress?.status!=='completed'&&typeof studentTrackAcademyLessonAccess==='function'){
+        setTimeout(function(){studentTrackAcademyLessonAccess(resourceId,'article_opened');},0);
+      }
+    }
   }
   function studentAccountBackToAcademy(){
     state.studentProgrammeId='';
@@ -678,10 +689,13 @@
     var modules=(course.modules||[]).slice().sort(function(a,b){return Number(a.sort_order||0)-Number(b.sort_order||0);});
     var hasSupplementary=(course.programmeResources||[]).some(function(item){return !item.module_id;})||(course.assignments||[]).some(function(item){return !item.module_id;});
     var cards=modules.map(function(topic){
-      return '<button type="button" class="gb-academy-learning-card gb-academy-topic-card" onclick="studentAccountOpenTopic(&quot;'+escAttr(topic.id)+'&quot;)">'+
+      var progressState=topic.student_progress_state||'upcoming';
+      var stateLabel=progressState==='completed'?'Completed':progressState==='current'?'Current Studying':progressState==='up_next'?'Up Next':'Upcoming';
+      var stateIcon=progressState==='completed'?'check':progressState==='current'?'play-circle':progressState==='up_next'?'arrow-right':'circle';
+      return '<button type="button" class="gb-academy-learning-card gb-academy-topic-card gb-academy-topic-'+escAttr(progressState)+'" onclick="studentAccountOpenTopic(&quot;'+escAttr(topic.id)+'&quot;)">'+
         '<span class="gb-academy-learning-card-icon">'+academyOutlineIcon('file-text',20)+'</span>'+
-        '<span class="gb-academy-learning-card-copy"><strong>'+esc(topic.title)+'</strong></span>'+
-        (topic.is_completed?'<span class="gb-academy-topic-complete" title="Completed by administrator" aria-label="Completed by administrator">'+academyOutlineIcon('check',16)+'</span>':'')+
+        '<span class="gb-academy-learning-card-copy"><strong>'+esc(topic.title)+'</strong><small>'+esc(stateLabel)+' · '+Number(topic.student_progress_percent||0)+'% complete</small></span>'+
+        '<span class="gb-academy-topic-complete" aria-label="'+escAttr(stateLabel)+'">'+academyOutlineIcon(stateIcon,16)+'</span>'+
         '<span class="gb-academy-learning-card-arrow">'+academyOutlineIcon('arrow-right',17)+'</span></button>';
     }).join('');
     if(hasSupplementary){
@@ -692,7 +706,10 @@
     }
     return portalShell('<section class="gb-academy-learning-page">'+
       academyStudentBack('Programme','studentAccountOpenProgramme(state.studentProgrammeId)')+
-      '<header class="gb-academy-learning-intro gb-academy-learning-subject-intro"><h1>'+esc(course.title)+'</h1></header>'+
+      '<header class="gb-academy-learning-intro gb-academy-learning-subject-intro"><h1>'+esc(course.title)+'</h1><div class="gb-academy-current-next">'+
+      (course.currentTopic?'<div><small>Current Studying</small><strong>'+esc(course.currentTopic.title)+'</strong><button type="button" onclick="studentAccountOpenTopic(&quot;'+escAttr(course.currentTopic.id)+'&quot;)">Continue learning</button></div>':'<div><small>Current Studying</small><strong>All published topics completed</strong></div>')+
+      (course.upNextTopic?'<div><small>Up Next</small><strong>'+esc(course.upNextTopic.title)+'</strong></div>':'')+
+      '</div></header>'+
       '<section class="gb-academy-learning-section">'+
       (cards?'<div class="gb-academy-learning-list">'+cards+'</div>':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('file-text',24)+'<strong>No topics have been published yet</strong></div>')+
       '</section></section>');
@@ -738,10 +755,12 @@
       });
     }
     var title=supplementary?'Additional practice and resources':topic.title;
-    var completed=topic&&topic.is_completed===true;
+    var completed=topic&&topic.is_student_completed===true;
+    var topicState=topic&&topic.student_progress_state||'upcoming';
+    var topicStateLabel=completed?'Completed':topicState==='current'?'Current Studying':topicState==='up_next'?'Up Next':'Upcoming';
     return portalShell('<section class="gb-academy-learning-page">'+
       academyStudentBack('Subject','studentAccountOpenSubject(state.studentSubjectCourseId)')+
-      '<header class="gb-academy-learning-intro gb-academy-learning-topic-intro"><h1>'+esc(title)+'</h1>'+(completed?'<span class="gb-academy-learning-access">'+academyOutlineIcon('check',14)+' Completed by administrator</span>':'')+'</header>'+
+      '<header class="gb-academy-learning-intro gb-academy-learning-topic-intro"><h1>'+esc(title)+'</h1>'+(topic?'<span class="gb-academy-learning-access">'+academyOutlineIcon(completed?'check':'book-open',14)+' '+esc(topicStateLabel)+' · '+Number(topic.student_progress_percent||0)+'% complete</span>':'')+'</header>'+
       (resources?'<div class="gb-academy-resource-list">'+resources+'</div>':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('file-text',24)+'<strong>No resources have been added yet</strong></div>')+
       '</section>');
   }
@@ -760,10 +779,17 @@
       var complete=lesson.progress&&lesson.progress.status==='completed';
       var body='<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">'+esc(String(lesson.lesson_type||'lesson').replace(/_/g,' ').toUpperCase())+'</span><h1>'+esc(lesson.title)+'</h1><p>'+esc(lesson.description||topic&&topic.title||course.title)+'</p></header>';
       if(lesson.content)body+='<article class="gb-academy-resource-content">'+esc(lesson.content).replace(/\n/g,'<br>')+'</article>';
-      if(lesson.media_url)body+='<a class="gb-academy-resource-row gb-academy-resource-link" href="'+escAttr(lesson.media_url)+'" target="_blank" rel="noopener noreferrer"><span class="gb-academy-resource-icon">'+academyOutlineIcon('video',19)+'</span><span><strong>Open video lesson</strong><small>Opens the lesson media in a new tab.</small></span>'+academyOutlineIcon('arrow-up-right',16)+'</a>';
-      if(lesson.resource_url)body+='<a class="gb-academy-resource-row gb-academy-resource-link" href="'+escAttr(lesson.resource_url)+'" target="_blank" rel="noopener noreferrer"><span class="gb-academy-resource-icon">'+academyOutlineIcon('file',19)+'</span><span><strong>Open learning material</strong><small>Supplementary resource</small></span>'+academyOutlineIcon('arrow-up-right',16)+'</a>';
+      if(lesson.media_url){
+        var mediaEvent=lesson.lesson_type==='live'?'live_opened':lesson.lesson_type==='video'?'video_opened':'article_opened';
+        body+='<button type="button" class="gb-academy-resource-row gb-academy-resource-link" onclick="studentLaunchAcademyLessonLink(&quot;'+escAttr(lesson.id)+'&quot;,&quot;'+escAttr(lesson.media_url)+'&quot;,&quot;'+mediaEvent+'&quot;)"><span class="gb-academy-resource-icon">'+academyOutlineIcon(lesson.lesson_type==='live'?'video':'play-circle',19)+'</span><span><strong>'+(lesson.lesson_type==='live'?'Open live-class link':lesson.lesson_type==='video'?'Open video lesson':'Open media resource')+'</strong><small>Opens in a new tab and records link access.</small></span>'+academyOutlineIcon('arrow-up-right',16)+'</button>';
+      }
+      if(lesson.resource_url){
+        body+='<button type="button" class="gb-academy-resource-row gb-academy-resource-link" onclick="studentLaunchAcademyLessonLink(&quot;'+escAttr(lesson.id)+'&quot;,&quot;'+escAttr(lesson.resource_url)+'&quot;,&quot;document_opened&quot;)"><span class="gb-academy-resource-icon">'+academyOutlineIcon('file',19)+'</span><span><strong>Open learning material</strong><small>Opens in a new tab and records document access.</small></span>'+academyOutlineIcon('arrow-up-right',16)+'</button>';
+      }
       if(lesson.linkedQuiz)body+='<button type="button" class="gb-academy-resource-row" onclick="studentAccountOpenAssessment(&quot;'+escAttr(lesson.linkedQuiz.slug)+'&quot;)"><span class="gb-academy-resource-icon">'+academyOutlineIcon('clipboard',19)+'</span><span><strong>'+esc(lesson.linkedQuiz.title)+'</strong><small>Knowledge check</small></span>'+academyOutlineIcon('arrow-right',16)+'</button>';
-      body+='<div class="gb-academy-resource-completion"><span>'+ (complete?'Completed':'Not yet completed')+'</span><button type="button" class="gb-btn gb-btn-gold" '+(complete?'disabled':'')+' onclick="studentMarkLessonComplete(&quot;'+escAttr(lesson.id)+'&quot;)">'+(complete?'Completed':'Mark as complete')+'</button></div>';
+      var lastAccess=lesson.progress&&lesson.progress.last_access_type||'';
+      var progressLabel=complete?'Completed':lastAccess==='live_opened'?'Live-class link accessed · attendance not tracked':'Not yet accessed';
+      body+='<div class="gb-academy-resource-completion"><span>'+esc(progressLabel)+'</span>'+(lesson.progress&&lesson.progress.last_accessed_at?'<small>Last accessed '+esc(formatDateTime(lesson.progress.last_accessed_at))+'</small>':'')+'</div>';
       return portalShell('<section class="gb-academy-learning-page">'+back+body+'</section>');
     }
     if(type==='assignment'){

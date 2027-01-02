@@ -30,7 +30,7 @@ const accessStart = api.indexOf("if (action === 'student-lesson-complete' && req
 const accessEnd = api.indexOf("if (action === 'student-assignment-submit'", accessStart);
 assert.ok(accessStart >= 0 && accessEnd > accessStart, 'Protected Academy access endpoint must exist.');
 const access = api.slice(accessStart, accessEnd);
-for (const event of ['article_opened','video_opened','document_opened','live_opened','assessment_submitted']) {
+for (const event of ['article_opened','video_opened','document_opened','live_opened','assessment_submitted','flashcards_reviewed']) {
   assert.ok(access.includes(event), 'Missing access event: ' + event);
 }
 assert.match(access, /status=eq\.submitted/);

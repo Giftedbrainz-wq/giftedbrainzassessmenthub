@@ -171,3 +171,40 @@
   .gb-academy-modal input[type="file"]{font-size:11px;padding:8px}
   .gb-academy-modal input[type="file"]::file-selector-button{margin-bottom:7px}
 }
+
+
+/* Administrator-reviewed exam syllabus library. */
+.gb-syllabus-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:16px 0}
+.gb-syllabus-stats article{display:flex;flex-direction:column;gap:5px;padding:14px;border:1px solid #e1e8f0;border-radius:11px;background:#fff}
+.gb-syllabus-stats small{color:#77879a;font-size:8px;font-weight:900;letter-spacing:.07em}
+.gb-syllabus-stats strong{color:#1e456d;font-size:22px;font-weight:900}
+.gb-syllabus-import-card,.gb-syllabus-review-card,.gb-syllabus-batches{margin:16px 0;padding:17px;border:1px solid #e1e8f0;border-radius:14px;background:#fff}
+.gb-syllabus-import-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.gb-syllabus-import-fields label{display:flex;flex-direction:column;gap:6px;color:#52677f;font-size:10px;font-weight:800}
+.gb-syllabus-import-fields input,.gb-syllabus-import-fields textarea{width:100%;min-height:40px;padding:9px 11px;border:1px solid #d6e0eb;border-radius:8px;background:#fff;color:#2b425c;font:inherit;font-size:11px}
+.gb-syllabus-import-fields .gb-syllabus-lines{grid-column:1/-1}
+.gb-syllabus-import-fields textarea{min-height:150px;resize:vertical;line-height:1.6}
+.gb-syllabus-import-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px}
+.gb-syllabus-import-footer small,.gb-syllabus-limit-note{color:#8090a2;font-size:10px;line-height:1.6}
+.gb-syllabus-review-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.gb-syllabus-topic-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 8px;border-bottom:1px solid #edf1f5;cursor:pointer}
+.gb-syllabus-topic-row:last-child{border-bottom:0}
+.gb-syllabus-topic-row input{width:15px;height:15px;accent-color:#205a8a}
+.gb-syllabus-topic-row>span{display:flex;flex-direction:column;gap:4px;min-width:0}
+.gb-syllabus-topic-row strong{color:#304a66;font-size:11px;overflow-wrap:anywhere}
+.gb-syllabus-topic-row small{color:#8492a2;font-size:9px;line-height:1.5}
+.gb-syllabus-batch-card{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid #edf1f5}
+.gb-syllabus-batch-card>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.gb-syllabus-batch-card strong{color:#304a66;font-size:11px}
+.gb-syllabus-batch-card small{color:#8492a2;font-size:9px}
+@media(max-width:640px){
+ .gb-syllabus-stats{gap:6px}
+ .gb-syllabus-stats article{padding:10px 8px}
+ .gb-syllabus-stats strong{font-size:18px}
+ .gb-syllabus-import-fields{grid-template-columns:1fr}
+ .gb-syllabus-import-fields .gb-syllabus-lines{grid-column:1}
+ .gb-syllabus-import-footer{align-items:flex-start;flex-direction:column}
+ .gb-syllabus-import-footer .btn{width:100%}
+ .gb-syllabus-topic-row{grid-template-columns:16px minmax(0,1fr)}
+ .gb-syllabus-topic-row>.tag{grid-column:2;justify-self:start}
+}

@@ -2943,7 +2943,8 @@ async function handler(context) {
           const completionChecks=[];
           for(const lesson of module.lessons||[]){
             if(lesson.lesson_type==='live')continue; // A live-class click is access only, never attendance/completion.
-            completionChecks.push(lesson.progress?.status==='completed');
+            const hasIndependentResource=Boolean(String(lesson.content||'').trim()||lesson.media_url||lesson.resource_url);
+            if(hasIndependentResource)completionChecks.push(lesson.progress?.status==='completed');
             if(lesson.linkedQuiz)completionChecks.push(Boolean(lesson.linkedQuiz.completed));
           }
           for(const resource of moduleResources){

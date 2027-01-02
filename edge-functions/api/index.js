@@ -2969,7 +2969,7 @@ async function handler(context) {
           };
         });
         const currentTopicIndex=modulesWithResources.findIndex(module=>!module.is_student_completed);
-        const upNextTopicIndex=currentTopicIndex>=0?currentTopicIndex+1:-1;
+        const upNextTopicIndex=currentTopicIndex>=0?modulesWithResources.findIndex((module,index)=>index>currentTopicIndex&&!module.is_student_completed):-1;
         const modulesWithProgrammeResources=modulesWithResources.map((module,index)=>({
           ...module,
           student_progress_state:module.is_student_completed?'completed':index===currentTopicIndex?'current':index===upNextTopicIndex?'up_next':'upcoming'

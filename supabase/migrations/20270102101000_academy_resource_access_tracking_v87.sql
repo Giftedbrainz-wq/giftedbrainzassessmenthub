@@ -25,8 +25,8 @@ BEGIN
         )
       );
   END IF;
-END
-$$;
+END;
+$;
 
 COMMENT ON COLUMN public.gb_academy_lesson_progress.last_accessed_at IS
   'Server timestamp of the latest verified Academy lesson/resource access action.';

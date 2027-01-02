@@ -15,6 +15,8 @@ assert.match(academy, /select=lesson_id,status,last_position_seconds,completed_a
 assert.match(academy, /student_id=eq\.\$\{enc\(student\.id\)\}/);
 assert.match(academy, /is_student_completed:isStudentCompleted/);
 assert.match(academy, /student_progress_state/);
+assert.match(academy, /index>currentTopicIndex&&!module\.is_student_completed/,
+  'Up Next must skip topics that the student has already completed.');
 assert.match(academy, /currentTopic,upNextTopic/);
 assert.match(academy, /student_completed_resources/);
 assert.match(academy, /attempts.*status=eq\.submitted/s);

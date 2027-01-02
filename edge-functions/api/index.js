@@ -2974,11 +2974,20 @@ async function handler(context) {
       let timezoneValid = false;
       try { new Intl.DateTimeFormat('en-US',{timeZone:timezone}).format(new Date()); timezoneValid = true; } catch {}
       if (!examType) return bad('Choose the examination you are preparing for.');
-      if (!dateValid || targetDate < new Intl.DateTimeFormat('en-CA',{timeZone:timezoneValid?timezone:'Africa/Lagos'}).format(new Date())) return bad('Choose a valid target examination date that is today or later.');
+      const todayParts = new Intl.DateTimeFormat('en-CA',{timeZone:timezoneValid?timezone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+      const todayValue = key => todayParts.find(part=>part.type===key)?.value||'';
+      const todayInTimezone = todayValue('year')+'-'+todayValue('month')+'-'+todayValue('day');
+      if (!dateValid || targetDate < todayInTimezone) return bad('Choose a valid target examination date that is today or later.');
       if (!Number.isInteger(minutesPerDay) || minutesPerDay<15 || minutesPerDay>360) return bad('Set your daily study target between 15 and 360 minutes.');
       if (!days.length) return bad('Choose at least one preferred study day.');
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)) return bad('Choose a valid preferred start time.');
       if (!timezoneValid) return bad('Choose a valid time zone.');
+      if (subjects.length) {
+        const approvedRows = await sbAll(context,'gb_exam_syllabus_topics',
+          `select=subject&exam_type=eq.${enc(examType)}&review_status=eq.approved`,500,20000);
+        const approvedSubjects = new Set((approvedRows||[]).map(row=>String(row.subject||'')));
+        if (subjects.some(subject=>!approvedSubjects.has(subject))) return bad('Your subject selection includes a subject that is not approved for this examination. Refresh the syllabus list and try again.',409);
+      }
       const now = new Date().toISOString();
       const saved = await sb(context, 'gb_student_study_plans', {
         method:'POST',
@@ -3064,7 +3073,7 @@ async function handler(context) {
       if(!isUuid(itemId))return bad('Choose a valid study task.');
       if(!['planned','completed','skipped'].includes(status))return bad('Choose a valid study task status.');
       const rows=await sb(context,'gb_student_study_plan_items',{
-        query:`select=id,scheduled_date,status& id=eq.${enc(itemId)}&student_id=eq.${enc(student.id)}&limit=1`.replace('& ','&')
+        query:`select=id,scheduled_date,status&id=eq.${enc(itemId)}&student_id=eq.${enc(student.id)}&limit=1`
       });
       const item=rows?.[0];if(!item)return bad('Study task not found.',404);
       const now=new Date().toISOString();
@@ -3101,24 +3110,33 @@ async function handler(context) {
       const itemId=cleanText(body.itemId);
       if(!isUuid(itemId))return bad('Choose a valid study task before starting the timer.');
       const rows=await sb(context,'gb_student_study_plan_items',{
-        query:`select=id,plan_id,status& id=eq.${enc(itemId)}&student_id=eq.${enc(student.id)}&limit=1`
+        query:`select=id,plan_id,status&id=eq.${enc(itemId)}&student_id=eq.${enc(student.id)}&limit=1`
       });
       const item=rows?.[0];
       if(!item||!['planned','in_progress'].includes(item.status))return bad('This study task cannot be timed.',409);
       const now=new Date().toISOString();
+      let createdSession=null;
       try{
         const sessions=await sb(context,'gb_student_study_sessions',{
           method:'POST',query:'select=*',
           body:{student_id:student.id,plan_id:item.plan_id,plan_item_id:item.id,started_at:now,source:'planner_timer'},
           headers:{prefer:'return=representation'}
         });
-        await sb(context,'gb_student_study_plan_items',{
-          method:'PATCH',query:`id=eq.${enc(item.id)}&student_id=eq.${enc(student.id)}`,
-          body:{status:'in_progress',started_at:now,updated_at:now},headers:{prefer:'return=minimal'}
+        createdSession=sessions?.[0]||null;
+        if(!createdSession?.id)throw new Error('The study timer could not be started.');
+        const updated=await sb(context,'gb_student_study_plan_items',{
+          method:'PATCH',query:`id=eq.${enc(item.id)}&student_id=eq.${enc(student.id)}&select=id`,
+          body:{status:'in_progress',started_at:now,updated_at:now},headers:{prefer:'return=representation'}
         });
-        return json({ok:true,session:sessions?.[0]||null});
+        if(!updated?.length)throw new Error('The task could not be moved to in-progress.');
+        return json({ok:true,session:createdSession});
       }catch(error){
-        return bad('A study timer is already running. Stop it before starting another task.',409);
+        if(createdSession?.id){
+          await sb(context,'gb_student_study_sessions',{method:'DELETE',query:`id=eq.${enc(createdSession.id)}&student_id=eq.${enc(student.id)}`}).catch(()=>{});
+        }
+        const message=String(error?.message||'');
+        if(/already running|duplicate key|unique constraint/i.test(message))return bad('A study timer is already running. Stop it before starting another task.',409);
+        return bad('The timer could not be started. Your task remains unchanged. Please try again.',500);
       }
     }
 
@@ -4013,11 +4031,21 @@ async function handler(context) {
         const batch=batches?.[0];if(!batch?.id)return bad('The syllabus import batch could not be created.',500);
         try{
           const saved=await sb(context,'gb_exam_syllabus_topics',{
-            method:'POST',query:'select=*',
+            method:'POST',
+            query:'on_conflict=exam_type,subject,topic,subtopic&select=*',
             body:normalized.map(row=>({...row,import_batch_id:batch.id})),
-            headers:{prefer:'return=representation'}
+            headers:{prefer:'resolution=ignore-duplicates,return=representation'}
           });
-          return json({ok:true,batch,imported:(saved||[]).length,topics:saved||[]});
+          const imported=(saved||[]).length;
+          await sb(context,'gb_exam_syllabus_import_batches',{
+            method:'PATCH',query:`id=eq.${enc(batch.id)}`,
+            body:{row_count:imported,review_status:imported?'pending':'rejected',reviewed_by:imported?null:'administrator',reviewed_at:imported?null:new Date().toISOString()}
+          });
+          if(!imported){
+            await sb(context,'gb_exam_syllabus_import_batches',{method:'DELETE',query:`id=eq.${enc(batch.id)}`}).catch(()=>{});
+            return bad('Every topic in this import already exists. No duplicate syllabus entries were created.',409);
+          }
+          return json({ok:true,batch:{...batch,row_count:imported},imported,skippedDuplicates:normalized.length-imported,topics:saved||[]});
         }catch(error){
           await sb(context,'gb_exam_syllabus_import_batches',{method:'DELETE',query:`id=eq.${enc(batch.id)}`}).catch(()=>{});
           return bad('Syllabus topics could not be imported. No topics were published. '+String(error?.message||'').slice(0,160),500);

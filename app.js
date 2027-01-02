@@ -900,7 +900,7 @@ async function loadStudentAcademyData(showLoading=true){
 
 // ------------------------- Administrator: Academy LMS management -------------------------
 function academyAdminData(){
-  return state.academyAdminData||{courses:[],modules:[],lessons:[],assignments:[],enrollments:[],submissions:[],students:[],groups:[],memberships:[],quizzes:[],programmes:[],programmeResources:[],pools:[],libraries:[]};
+  return state.academyAdminData||{courses:[],modules:[],lessons:[],assignments:[],enrollments:[],submissions:[],students:[],groups:[],memberships:[],quizzes:[],programmes:[],programmeResources:[],pools:[],libraries:[],flashcardSets:[],flashcards:[]};
 }
 function academySelectedProgramme(){
   return (academyAdminData().programmes||[]).find(p=>String(p.id)===String(state.academySelectedProgrammeId))||null;
@@ -909,8 +909,8 @@ function academyProgrammeCourses(programmeId){
   return (academyAdminData().courses||[]).filter(c=>String(c.portal_programme_id||'')===String(programmeId||''));
 }
 function academyFilterProgrammeResourcePicker(type){
-  if(!['assessment','assignment','question_pool','theory_question'].includes(type))return;
-  const searchId=type==='assessment'?'gbAcAssessmentSearch':type==='assignment'?'gbAcAssignmentSearch':type==='question_pool'?'gbAcPoolSearch':'gbAcTheorySearch';
+  if(!['assessment','assignment','question_pool','theory_question','flashcard_set'].includes(type))return;
+  const searchId=type==='assessment'?'gbAcAssessmentSearch':type==='assignment'?'gbAcAssignmentSearch':type==='question_pool'?'gbAcPoolSearch':type==='flashcard_set'?'gbAcFlashcardSearch':'gbAcTheorySearch';
   const query=String(document.getElementById(searchId)?.value||'').trim().toLowerCase();
   const selectedLibrary=type==='assessment'?String(document.getElementById('gbAcResourceLibraryFilter')?.value||''):'';
   document.querySelectorAll('[data-programme-resource-item="'+type+'"]').forEach(label=>{
@@ -921,7 +921,7 @@ function academyFilterProgrammeResourcePicker(type){
   });
 }
 function academySetVisibleProgrammeResources(type,checked){
-  if(!['assessment','assignment','question_pool','theory_question'].includes(type))return;
+  if(!['assessment','assignment','question_pool','theory_question','flashcard_set'].includes(type))return;
   document.querySelectorAll('[data-programme-resource-item="'+type+'"]').forEach(label=>{
     if(label.hidden)return;
     const input=label.querySelector('input[data-programme-resource="'+type+'"]');
@@ -1122,8 +1122,14 @@ function academyOpenModal(type,id='',moduleId='',resourceKind=''){
   if(type==='lesson')item=id?d.lessons.find(x=>String(x.id)===String(id))||{}:{module_id:moduleId||d.modules.find(m=>String(m.course_id)===String(course?.id))?.id||'',title:'',description:'',lesson_type:['video','live','resource'].includes(resourceKind)?resourceKind:'article',content:'',media_url:'',resource_url:'',duration_minutes:0,linked_quiz_id:'',sort_order:1,status:'published'};
   if(type==='assignment')item=id?d.assignments.find(x=>String(x.id)===String(id))||{}:{course_id:course?.id||'',module_id:'',title:'',instructions:'',due_at:'',max_score:100,status:'published'};
   if(type==='grade')item=d.submissions.find(x=>String(x.id)===String(id))||{};
+  if(type==='flashcard-set'){
+    const topic=(d.modules||[]).find(x=>String(x.id)===String(moduleId||''));
+    const set=id?(d.flashcardSets||[]).find(x=>String(x.id)===String(id))||{}:{};
+    item={...set,module_id:moduleId||set.module_id||'',subject:set.subject||course?.title||'',topic:set.topic||topic?.title||'',exam:set.exam||'UTME',status:set.status||'draft',cards:id?(d.flashcards||[]).filter(card=>String(card.flashcard_set_id)===String(id)).map(card=>({...card,sortOrder:card.sort_order})): [{front:'',back:'',explanation:'',sortOrder:1}]};
+  }
   if(type==='enrolment')item={courseId:course?.id||''};
   state.academyModal={type,id,item};render();
+  if(type==='lesson')academyLessonTypeChange();
 }
 
 function academyOpenTopicResourceMenu(moduleId=''){
@@ -1137,6 +1143,7 @@ function academyChooseTopicResource(kind){
   if(!moduleId){toast('Choose a topic before adding a resource.');return;}
   if(['video','live','resource'].includes(kind)){academyOpenModal('lesson','',moduleId,kind);return;}
   if(['assessment','assignment','question-practice'].includes(kind)){academyOpenModal('programme-resources','',moduleId,kind);return;}
+  if(kind==='flashcards'){academyOpenModal('programme-resources','',moduleId,'flashcard_set');return;}
   toast('Choose one of the available learning resource types.');
 }
 function academyResourceTypeMenuHtml(item,data){
@@ -1147,7 +1154,8 @@ function academyResourceTypeMenuHtml(item,data){
     ['resource','Documents and learning materials','file-text','Add notes, documents or downloadable materials.'],
     ['assessment','CBT assessments','clipboard-check','Choose individual published tests from a CBT Library.'],
     ['assignment','Assignments','file-pen-line','Choose individual assignments from Theory Questions.'],
-    ['question-practice','Question Pools and Theory Questions','brain','Choose specific question pools or theory questions.']
+    ['question-practice','Question Pools and Theory Questions','brain','Choose specific question pools or theory questions.'],
+    ['flashcards','Flashcard sets','layers','Attach an approved flashcard set tagged for this subject and topic.']
   ];
   return '<div class="gb-academy-resource-menu-context">Add a resource to <strong>'+esc(topic?.title||'this topic')+'</strong>.</div>'+
     '<div class="gb-academy-resource-choice-list">'+choices.map(choice=>
@@ -1195,6 +1203,15 @@ function academyProgrammeResourcePickerHtml(item,data,programme){
       searchHeader('gbAcAssignmentSearch','Search Theory Questions by title, subject or topic…','assignment')+
       selectButtons('assignment')+'<div class="gb-academy-check-grid">'+
       (assignments.map(row=>'<label data-programme-resource-item="assignment"><input type="checkbox" data-programme-resource="assignment" data-resource-id="'+escAttr(row.id)+'" '+(selected('assignment',row.id)?'checked':'')+'><span>'+esc(row.title)+'<small>'+esc([row.subject,row.topic].filter(Boolean).join(' · ')||'Theory Question')+'</small></span></label>').join('')||'<small>No published Theory Questions are available to assign.</small>')+'</div></div>';
+  }else if(kind==='flashcard_set'){
+    const subject=String((data.courses||[]).find(c=>String(c.id)===subjectId)?.title||'').trim().toLowerCase();
+    const topicName=String(topic?.title||'').trim().toLowerCase();
+    const sets=(data.flashcardSets||[]).filter(row=>row.status==='approved'&&String(row.subject||'').trim().toLowerCase()===subject&&String(row.topic||'').trim().toLowerCase()===topicName);
+    section='<div class="field gb-academy-span"><label>Approved flashcard sets</label>'+
+      '<small class="sub">Only approved sets tagged for this subject and topic are listed.</small>'+searchHeader('gbAcFlashcardSearch','Search flashcard sets…','flashcard_set')+
+      selectButtons('flashcard_set')+'<div class="gb-academy-flashcard-picker-list">'+
+      (sets.map(row=>'<label data-programme-resource-item="flashcard_set"><input type="checkbox" data-programme-resource="flashcard_set" data-resource-id="'+escAttr(row.id)+'" '+(selected('flashcard_set',row.id)?'checked':'')+'><span><strong>'+esc(row.title)+'</strong><small>'+esc(row.exam)+' · '+Number(row.card_count||0)+' cards</small></span></label>').join('')||'<small>No approved flashcard sets match this subject and topic yet.</small>')+
+      '</div><button type="button" class="btn btn-secondary gb-academy-create-flashcard-set" onclick="academyOpenModal(&quot;flashcard-set&quot;,&quot;&quot;,&quot;'+escAttr(moduleId)+'&quot;)">＋ Create flashcard set</button></div>';
   }else if(kind==='question-practice'){
     const pools=data.pools||[],questions=(data.theoryQuestions||[]).filter(row=>row.status==='published');
     const poolTopicGroups=pools.map(pool=>{

@@ -27,7 +27,7 @@ const routeEnd = api.indexOf('// Administrator-only student, cohort and assessme
 assert.ok(routeStart >= 0 && routeEnd > routeStart, 'The student AI Tutor API route must exist.');
 const route = api.slice(routeStart, routeEnd);
 assert.match(route, /studentSessionForRequest\(context, request\)/);
-assert.match(route, /message\.slice\(0, 1600\)/);
+assert.match(route, /String\(body\.message \|\| ''\)\.trim\(\)\.slice\(0, 1600\)/);
 assert.match(route, /gb_study_ai_reserve_v1/);
 assert.match(route, /'minute', 8/);
 assert.match(route, /'day', 60/);

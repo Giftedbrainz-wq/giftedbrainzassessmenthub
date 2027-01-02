@@ -31,7 +31,7 @@ assert.match(review, /hydrateReviewImages\(\$\('#studentOverlay'\),state\.studen
 assert.match(review, /renderMath\(\$\('#studentOverlay'\)\)/);
 
 const resultStart = api.indexOf("if (action === 'result-access' && request.method === 'GET')");
-const resultEnd = api.indexOf("if (action === 'student-", resultStart + 10);
+const resultEnd = api.indexOf("\n\n    if (action ===", resultStart + 10);
 assert.ok(resultStart >= 0 && resultEnd > resultStart, 'The existing result-access route must remain intact.');
 const resultRoute = api.slice(resultStart, resultEnd);
 assert.match(resultRoute, /selectedAnswer: a \? a\.selected_answer : null/);

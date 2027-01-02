@@ -27,6 +27,9 @@
     studentResultsError:'',
     studentResultsLoaded:false,
     studentResultsRequestId:Number(state.studentResultsRequestId)||0,
+    studentMistakeBook:state.studentMistakeBook||null,
+    studentMistakeBookLoading:false,
+    studentMistakeBookError:'',
     studentDashboardError:''
   });
 
@@ -51,7 +54,7 @@
     var groups=[
       {label:'OVERVIEW',items:[['dashboard','grid','Dashboard']]},
       {label:'LEARNING',items:[['assessments','clipboard','Assessments'],['libraries','book-open','CBT Library'],['pools','puzzle','Question Pools'],['my-academy','book-open','My Academy']]},
-      {label:'MY PROGRESS',items:[['results','chart','Results']]},
+      {label:'MY PROGRESS',items:[['results','chart','Results'],['preparation','book-open','Preparation Centre']]},
       {label:'ACCOUNT',items:[['services','message','Support'],['profile','user','My Profile']]}
     ];
     var nav=groups.map(function(group){
@@ -158,7 +161,7 @@
   }
   function studentAccountNavigate(page){
     studentAccountMenuClose();
-    var allowed=['dashboard','assessments','libraries','pools','my-academy','results','services','profile'];
+    var allowed=['dashboard','assessments','libraries','pools','my-academy','results','preparation','services','profile'];
     if(allowed.indexOf(page)<0)return;
     if(!studentAuth.token){
       state.studentPendingPage=page;
@@ -179,6 +182,7 @@
     if(page==='my-academy'&&!state.studentAcademyData&&!state.studentAcademyLoading)loadStudentAcademyData(true);
     if(page==='services'&&!state.studentEngagementData&&!state.studentEngagementLoading)loadStudentEngagementData(true);
     if(page==='results')loadStudentResultsPage(0,true);
+    if(page==='preparation'&&!state.studentMistakeBook&&!state.studentMistakeBookLoading)loadStudentMistakeBook(true);
   }
 
   function studentOpenLearningCatalogue(page){
@@ -1076,6 +1080,54 @@
     return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('YOUR PERFORMANCE','Results centre','Your full assessment history. Open a released result to see your score, corrections and available feedback.')+
       '<div class="gb-student-page-summary"><span>Assessment history</span><small>Results appear here only after they have been released by Gifted Brainz.</small></div>'+content+'</section>');
   }
+
+  async function loadStudentMistakeBook(showLoading){
+    if(state.studentMistakeBookLoading)return;
+    state.studentMistakeBookLoading=true;
+    state.studentMistakeBookError='';
+    if(showLoading)render();
+    try{
+      state.studentMistakeBook=await api('student-mistake-book',{feedback:showLoading?'compact':'none'});
+      state.studentMistakeBookError='';
+    }catch(error){
+      if(handleStudentSessionError(error))return;
+      state.studentMistakeBook=null;
+      state.studentMistakeBookError=error.message||'Your Mistake Book could not be loaded.';
+    }finally{
+      state.studentMistakeBookLoading=false;
+      if(state.studentPortalPage==='preparation')render();
+    }
+  }
+
+  function studentAccountPreparationPage(){
+    var data=state.studentMistakeBook||{};
+    var groups=Array.isArray(data.groups)?data.groups:[];
+    var content='';
+    if(state.studentMistakeBookLoading&&!state.studentMistakeBook){
+      content='<div class="gb-page-loading" role="status" aria-live="polite"><span class="gb63-small-loading" aria-hidden="true"></span><span>Building your Mistake Book...</span></div>';
+    }else if(state.studentMistakeBookError){
+      content=dataWarning('Your Mistake Book could not be loaded.',state.studentMistakeBookError,'loadStudentMistakeBook(true)');
+    }else if(groups.length){
+      var cards=groups.map(function(group){
+        var attempts=(group.assessments||[]).map(function(item){
+          var href=location.pathname+'?resultToken='+encodeURIComponent(item.resultToken||'');
+          return item.resultToken
+            ?'<a class="gb-preparation-mistake-result-link" href="'+escAttr(href)+'">Open corrections · '+esc(item.quizTitle||'Assessment')+(item.submittedAt?' · '+esc(formatDateTime(item.submittedAt)):'')+'</a>'
+            :'';
+        }).join('');
+        return '<article class="gb-preparation-mistake-card"><div class="gb-preparation-mistake-main"><span class="gb-preparation-mistake-kicker">'+esc(group.subject||'Unclassified subject')+'</span><h3>'+esc(group.topic||'Unclassified topic')+'</h3><p>'+Number(group.missedCount||0)+' missed or unanswered question(s) across '+Number(group.assessmentCount||0)+' assessment(s).</p></div><div class="gb-preparation-mistake-meta"><strong>'+Number(group.missedCount||0)+'</strong><small>to review</small></div>'+(attempts?'<div class="gb-preparation-mistake-links">'+attempts+'</div>':'')+'</article>';
+      }).join('');
+      content='<div class="gb-preparation-stats"><article><small>MISSED / UNANSWERED</small><strong>'+Number(data.totalMistakes||0)+'</strong></article><article><small>ASSESSMENTS ANALYSED</small><strong>'+Number(data.attemptsAnalysed||0)+'</strong></article><article><small>TOPIC AREAS</small><strong>'+groups.length+'</strong></article></div>'+
+        '<div class="gb-preparation-mistake-list">'+cards+'</div>';
+      if(data.capped)content+='<p class="gb-preparation-limit-note">This view analyses your 20 most recent submitted assessments with released corrections. Older assessments may not be included yet.</p>';
+    }else{
+      content='<div class="gb-preparation-empty"><span class="gb-preparation-empty-icon">'+(window.gb62Icon?window.gb62Icon('book-open',25):'')+'</span><h3>Your Mistake Book is ready</h3><p>When you complete an assessment and its results and corrections are released, topics containing incorrect or unanswered questions will appear here.</p><button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountNavigate(\'results\')">View assessment results</button></div>';
+      if(Number(data.attemptsAnalysed||0)===0&&Number(data.capped||0))content+='<p class="gb-preparation-limit-note">Only released assessments with correction review enabled are included.</p>';
+    }
+    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('YOUR LEARNING PLAN','Preparation Centre','Use your assessment feedback to identify topics that need more attention. The Mistake Book includes incorrect and unanswered questions from released assessments.')+
+      '<div class="gb-preparation-section-heading"><div><span class="gb-portal-kicker">MISTAKE BOOK</span><h2>Topics to revisit</h2><p>Open the original correction report for the full question, answer options, explanations, passages and diagrams.</p></div><button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentMistakeBook(true)">Refresh</button></div>'+content+'</section>');
+  }
+
   function studentAccountServicesPage(){
     var content=state.studentEngagementLoading&&!state.studentEngagementData
       ?'<div class="gb-page-loading" role="status" aria-live="polite"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div>'
@@ -1123,6 +1175,7 @@
     if(state.studentPortalPage==='pools'){app.innerHTML=studentAccountCataloguePage('pools');renderMath(app);return;}
     if(state.studentPortalPage==='my-academy'){app.innerHTML=studentAccountAcademyPage();renderMath(app);return;}
     if(state.studentPortalPage==='results'){app.innerHTML=studentAccountResultsPage();renderMath(app);return;}
+    if(state.studentPortalPage==='preparation'){app.innerHTML=studentAccountPreparationPage();renderMath(app);return;}
     if(state.studentPortalPage==='services'){app.innerHTML=studentAccountServicesPage();renderMath(app);return;}
     if(state.studentPortalPage==='profile'){app.innerHTML=studentAccountProfilePage();renderMath(app);return;}
     if(state.studentPortalPage==='programme'){app.innerHTML=studentAccountProgrammePage();renderMath(app);return;}
@@ -1168,6 +1221,7 @@
   window.studentOpenLearningCatalogue=studentOpenLearningCatalogue;
   window.loadStudentLearningCatalogue=loadStudentLearningCatalogue;
   window.loadStudentResultsPage=loadStudentResultsPage;
+  window.loadStudentMistakeBook=loadStudentMistakeBook;
   window.loadStudentEngagementData=loadStudentEngagementData;
   window.loadStudentAcademyData=loadStudentAcademyData;
   window.loadStudentAccountDashboard=loadStudentAccountDashboard;

@@ -2134,7 +2134,7 @@ async function handler(context) {
     // backed by this server-side check so direct API calls cannot bypass sign-in.
     const learnerOnlyActions = new Set([
       'public-quiz','public-library','public-pool','student-learning-catalogue','student-programme-question-bank','student-programme-question-bank-answer','student-programme-access','student-programme-subscription-request','attempt-start','attempt',
-      'attempt-ai-review','attempt-study-ai','attempt-study-feedback',
+      'attempt-ai-review','attempt-study-ai','attempt-study-feedback','student-mistake-book',
       'result-access','leaderboard','challenge-public','challenge-submit',
       'pool-session-start','pool-study-ai','pool-study-answer','pool-study-position','pool-study-reset','pool-practice-submit',
       'biltz-public','biltz-register','biltz-leaderboard',
@@ -4080,6 +4080,96 @@ async function handler(context) {
         offset,
         limit,
         hasMore
+      });
+    }
+
+    if (action === 'student-mistake-book' && request.method === 'GET') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return json({ error: 'Sign in to your Gifted Brainz student account to open the Mistake Book.', studentAccountRequired: true }, 401);
+
+      // Only analyse a bounded number of this student's own submitted attempts.
+      // The same release and review rules as result-access apply here.
+      const attempts = await sb(context, 'attempts', {
+        query: `select=id,quiz_id,student_data,attempt_no,submitted_at,score,total,percent,result_token&student_id=eq.${enc(student.id)}&status=eq.submitted&order=submitted_at.desc,id.desc&limit=20`
+      });
+      const quizIds = [...new Set((attempts || []).map(row => String(row.quiz_id)))];
+      const quizRows = [];
+      for (let index = 0; index < quizIds.length; index += 100) {
+        const chunk = quizIds.slice(index, index + 100);
+        const rows = await sb(context, 'quizzes', {
+          query: `select=id,title,status,result_released,settings&id=in.(${chunk.map(enc).join(',')})&limit=100`
+        });
+        quizRows.push(...(rows || []));
+      }
+      const quizMap = new Map(quizRows.map(row => [String(row.id), row]));
+      const eligibleAttempts = (attempts || []).filter(attempt => {
+        const quiz = quizMap.get(String(attempt.quiz_id));
+        if (!quiz || !['published', 'archived'].includes(quiz.status) || quiz.result_released !== true) return false;
+        const settings = normalizeSettings(quiz.settings);
+        return settings.resultEnabled !== false && settings.reviewEnabled !== false;
+      });
+
+      const attemptReviews = await withConcurrency(eligibleAttempts, async attempt => {
+        const quiz = quizMap.get(String(attempt.quiz_id));
+        const settings = normalizeSettings(quiz.settings);
+        const [allQuestions, answers, sectionRows] = await Promise.all([
+          sbAll(context, 'questions', `select=id,section_id,subject,topic&quiz_id=eq.${enc(attempt.quiz_id)}&order=position.asc,created_at.asc`, 100, 20000),
+          sbAll(context, 'attempt_answers', `select=question_id,is_correct&attempt_id=eq.${enc(attempt.id)}`, 100, 20000),
+          sbAll(context, 'quiz_sections', `select=id,title&quiz_id=eq.${enc(attempt.quiz_id)}`, 100, 5000)
+        ]);
+        const questions = questionsForStoredChoice(allQuestions, settings, attempt.student_data, { allowLegacySubmitted: true });
+        const answerMap = new Map((answers || []).map(row => [String(row.question_id), row]));
+        const sectionMap = new Map((sectionRows || []).map(row => [String(row.id), String(row.title || '').trim()]));
+        const topicCounts = new Map();
+        for (const question of questions) {
+          const answer = answerMap.get(String(question.id));
+          if (answer?.is_correct === true) continue;
+          const subject = String(sectionMap.get(String(question.section_id || '')) || question.subject || 'Unclassified').trim() || 'Unclassified';
+          const topic = String(question.topic || '').trim() || 'Unclassified';
+          const key = subject.toLowerCase() + '|' + topic.toLowerCase();
+          if (!topicCounts.has(key)) topicCounts.set(key, { subject, topic, missedCount: 0 });
+          topicCounts.get(key).missedCount++;
+        }
+        if (!topicCounts.size) return null;
+        const resultToken = await ensureAttemptResultToken(context, attempt);
+        return {
+          quizTitle: quiz.title || 'Assessment',
+          resultToken,
+          submittedAt: attempt.submitted_at || null,
+          topics: [...topicCounts.values()]
+        };
+      }, 3);
+
+      const groups = new Map();
+      let attemptsWithMistakes = 0;
+      let totalMistakes = 0;
+      for (const review of attemptReviews.filter(Boolean)) {
+        attemptsWithMistakes++;
+        for (const row of review.topics) {
+          const key = row.subject.toLowerCase() + '|' + row.topic.toLowerCase();
+          if (!groups.has(key)) groups.set(key, { subject: row.subject, topic: row.topic, missedCount: 0, assessmentCount: 0, assessments: [] });
+          const group = groups.get(key);
+          group.missedCount += row.missedCount;
+          group.assessmentCount++;
+          if (review.resultToken && group.assessments.length < 4) {
+            group.assessments.push({
+              quizTitle: review.quizTitle,
+              submittedAt: review.submittedAt,
+              resultToken: review.resultToken
+            });
+          }
+          totalMistakes += row.missedCount;
+        }
+      }
+      const sortedGroups = [...groups.values()]
+        .sort((a, b) => b.missedCount - a.missedCount || a.subject.localeCompare(b.subject) || a.topic.localeCompare(b.topic))
+        .slice(0, 60);
+      return json({
+        attemptsAnalysed: eligibleAttempts.length,
+        attemptsWithMistakes,
+        totalMistakes,
+        groups: sortedGroups,
+        capped: (attempts || []).length === 20
       });
     }
 

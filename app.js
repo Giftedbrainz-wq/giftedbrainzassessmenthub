@@ -3247,7 +3247,68 @@ function correctionOptionsHtml(x){
   const display=correctionDisplay(x);
   return display.options.map((option,i)=>`<div class="review-answer ${i===display.correct?'correct':''} ${i===display.selected&&i!==display.correct?'wrong':''}"><b>${String.fromCharCode(65+i)}.</b> ${mathHtml(option)} ${i===display.correct?'✓ Correct answer':''}${i===display.selected&&i!==display.correct?' — Your answer':''}${i===display.selected&&i===display.correct?' — Your answer':''}</div>`).join('');
 }
-function showStudentReview(){const rows=state.studentResult?.corrections||[];const html=`<div class="modal-backdrop" onclick="if(event.target===this)closeStudentOverlay()"><div class="modal modal-wide gb-review-modal"><div class="modal-head"><div><h2>📖 Practice Corrections</h2><div class="sub">Review your answers and explanations.</div></div><button class="close" aria-label="Close" title="Close" onclick="closeStudentOverlay()">❌</button></div>${rows.map((x,i)=>`<div class="review-item ${x.isCorrect?'correct':''}"><div class="q-head"><b>${i+1}. ${questionStemHtml(x.text)}</b></div>${safeImageSrc(x.image_data)?`<figure class="question-figure review-question-figure"><img class="question-image" src="${escAttr(safeImageSrc(x.image_data))}" alt="Question diagram or illustration" loading="lazy" decoding="async"></figure>`:x.image_available?`<div class="question-image-loading review-image-loading" role="status" data-review-image-id="${escAttr(String(x.questionId))}"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div>`:''}${x.passage?.content?studentQuestionPassage(x):''}${correctionOptionsHtml(x)}<div class="gb-result-explanation"><b>💡 Explanation:</b> ${richHtml(x.explanation||'No explanation provided.','smart')}</div></div>`).join('')}</div></div>`;$('#studentOverlay').innerHTML=html;renderMath($('#studentOverlay'));hydrateReviewImages($('#studentOverlay'),state.studentQuiz?.id);}
+function gbStudentCorrectionState(row){
+  if(row?.selectedAnswer===null||row?.selectedAnswer===undefined)return 'unanswered';
+  return row?.isCorrect===true?'correct':'incorrect';
+}
+function gbStudentCorrectionStateLabel(stateName){
+  return stateName==='correct'?'Correct':stateName==='incorrect'?'Incorrect':'Unanswered';
+}
+function showStudentReview(index=0){
+  const rows=Array.isArray(state.studentResult?.corrections)?state.studentResult.corrections:[];
+  if(!rows.length){toast('Corrections are not available for this assessment.');return;}
+  const requested=Number.isInteger(Number(index))?Number(index):0;
+  window.gbStudentReviewIndex=Math.max(0,Math.min(rows.length-1,requested));
+  gbRenderStudentCorrectionReview();
+}
+function gbStudentCorrectionSelect(index){
+  const rows=Array.isArray(state.studentResult?.corrections)?state.studentResult.corrections:[];
+  const next=Number(index);
+  if(!Number.isInteger(next)||next<0||next>=rows.length)return;
+  window.gbStudentReviewIndex=next;
+  gbRenderStudentCorrectionReview();
+}
+function gbStudentCorrectionMove(delta){
+  const rows=Array.isArray(state.studentResult?.corrections)?state.studentResult.corrections:[];
+  if(!rows.length)return;
+  const current=Number(window.gbStudentReviewIndex)||0;
+  gbStudentCorrectionSelect(Math.max(0,Math.min(rows.length-1,current+Number(delta||0))));
+}
+function gbRenderStudentCorrectionReview(){
+  const rows=Array.isArray(state.studentResult?.corrections)?state.studentResult.corrections:[];
+  if(!rows.length){closeStudentOverlay();return;}
+  const currentIndex=Math.max(0,Math.min(rows.length-1,Number(window.gbStudentReviewIndex)||0));
+  window.gbStudentReviewIndex=currentIndex;
+  const row=rows[currentIndex];
+  const stateName=gbStudentCorrectionState(row);
+  const counts=rows.reduce((acc,item)=>{acc[gbStudentCorrectionState(item)]++;return acc;},{correct:0,incorrect:0,unanswered:0});
+  const navigator=rows.map((item,index)=>{
+    const itemState=gbStudentCorrectionState(item);
+    const current=index===currentIndex;
+    return '<button type="button" class="gb-correction-nav-item" data-state="'+itemState+'" '+(current?'aria-current="step"':'')+' aria-label="Question '+(index+1)+', '+gbStudentCorrectionStateLabel(itemState)+(current?', current question':'')+'" onclick="gbStudentCorrectionSelect('+index+')"><span>'+String(index+1)+'</span><small>'+gbStudentCorrectionStateLabel(itemState)+'</small></button>';
+  }).join('');
+  const image=safeImageSrc(row.image_data)
+    ?'<figure class="question-figure review-question-figure"><img class="question-image" src="'+escAttr(safeImageSrc(row.image_data))+'" alt="Question diagram or illustration" loading="lazy" decoding="async"></figure>'
+    :row.image_available
+      ?'<div class="question-image-loading review-image-loading" role="status" data-review-image-id="'+escAttr(String(row.questionId||''))+'"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading question image…</span></div>'
+      :'';
+  const passage=row.passage?.content?studentQuestionPassage(row):'';
+  const explanation='<div class="gb-result-explanation"><b>Explanation:</b> '+richHtml(row.explanation||'No explanation provided.','smart')+'</div>';
+  const previousDisabled=currentIndex===0?'disabled':'';
+  const nextDisabled=currentIndex===rows.length-1?'disabled':'';
+  const html='<div class="modal-backdrop gb-correction-backdrop" onclick="if(event.target===this)closeStudentOverlay()">'+
+    '<section class="modal modal-wide gb-review-modal gb-correction-review" role="dialog" aria-modal="true" aria-labelledby="gbCorrectionTitle">'+
+      '<div class="modal-head gb-correction-head"><div><div class="eyebrow">CBT CORRECTIONS</div><h2 id="gbCorrectionTitle">Review your answers</h2><p class="sub">Move between questions and check the correct answer and explanation.</p></div><button class="close" aria-label="Close corrections" title="Close" onclick="closeStudentOverlay()">×</button></div>'+
+      '<div class="gb-correction-summary" aria-label="Correction summary"><span class="gb-correction-count" data-state="correct">'+counts.correct+' correct</span><span class="gb-correction-count" data-state="incorrect">'+counts.incorrect+' incorrect</span><span class="gb-correction-count" data-state="unanswered">'+counts.unanswered+' unanswered</span></div>'+
+      '<div class="gb-correction-layout"><nav class="gb-correction-navigator" aria-label="Question navigator"><div class="gb-correction-navigator-title"><strong>Questions</strong><span>'+rows.length+' total</span></div><div class="gb-correction-nav-grid">'+navigator+'</div><div class="gb-correction-legend"><span data-state="correct">Correct</span><span data-state="incorrect">Incorrect</span><span data-state="unanswered">Unanswered</span></div></nav>'+
+      '<main class="gb-correction-question-pane" aria-live="polite"><div class="gb-correction-question-meta"><span>QUESTION '+(currentIndex+1)+' OF '+rows.length+'</span><span class="gb-correction-status" data-state="'+stateName+'">'+gbStudentCorrectionStateLabel(stateName)+'</span></div>'+
+      '<article class="gb-correction-question"><div class="q-head"><b>'+questionStemHtml(row.text)+'</b></div>'+image+passage+correctionOptionsHtml(row)+explanation+'</article></main></div>'+
+      '<footer class="gb-correction-footer"><button type="button" class="btn btn-light" onclick="gbStudentCorrectionMove(-1)" '+previousDisabled+'>Previous question</button><span>Question '+(currentIndex+1)+' of '+rows.length+'</span>'+(currentIndex===rows.length-1?'<button type="button" class="btn btn-primary" onclick="closeStudentOverlay()">Finish review</button>':'<button type="button" class="btn btn-primary" onclick="gbStudentCorrectionMove(1)" '+nextDisabled+'>Next question</button>')+'</footer>'+
+    '</section></div>';
+  $('#studentOverlay').innerHTML=html;
+  renderMath($('#studentOverlay'));
+  hydrateReviewImages($('#studentOverlay'),state.studentQuiz?.id);
+}
 async function showStudentLeaderboard(){try{const r=state.studentBiltz?await api('biltz-leaderboard',{query:{id:state.studentBiltz.slug,limit:1000}}):await api('leaderboard',{query:{id:state.studentQuiz.id,limit:1000}});const rows=(r.leaderboard||[]);const wrap=`<div class="modal-backdrop leaderboard-page-backdrop" onclick="if(event.target===this)closeStudentOverlay()"><div class="modal modal-wide leaderboard-modal official-leaderboard"><div class="official-leaderboard-header">${officialLogoHtml()}<div class="official-kicker">OFFICIAL</div><h2>${esc(state.studentQuiz.title||'Assessment')}</h2><div class="official-heading">LEADERBOARD</div><p class="official-leaderboard-caption">Verified assessment rankings · Highest scores first</p><div class="official-subheading">ALL PARTICIPANTS • ${rows.length}</div></div><button class="close official-close" onclick="closeStudentOverlay()" aria-label="Close" title="Close">❌</button>${leaderboardListHtml(rows,{emptyText:'No submitted results yet.'})}</div></div>`;$('#studentOverlay').innerHTML=wrap;}catch(e){toast(e.message)}}
 function closeStudentOverlay(){$('#studentOverlay').innerHTML=''}
 function retakeStudent(){clearInterval(state.timer);detachStudentGuard();clearInterval(state.whatsappTimer);try{if(state.studentQuiz)localStorage.removeItem(pendingSubmitKey(state.studentQuiz.id));}catch{}if(state.studentQuiz?.settings?.subjectChoiceEnabled){const slug=state.studentQuiz.slug;state.studentQuiz=null;state.studentResult=null;state.studentSelectedSectionIds=[];state.student=null;state.studentAttemptId=null;state.studentAttemptToken=null;state.studentBiltzSlug='';void loadStudent(slug);return;}state.whatsappOpened=false;state.whatsappCountdown=0;state.studentStage='intro';state.studentSelectedSectionIds=[...(state.studentQuiz?.settings?.compulsorySectionIds||[])];state.student=null;state.studentResult=null;state.studentAnswers={};state.studentFlags=new Set();state.studentFeedbackSubmitted=false;state.studentFeedbackSending=false;state.tabSwitchPending=false;state.studentImageCache={};state.studentImagePending=new Set();state.studentImageFailed=new Set();state.studentIndex=0;state.studentSection=null;state.studentSectionIndexes={};state.studentAttemptId=null;state.studentAttemptToken=null;state.studentAttemptNumber=0;const max=state.studentQuiz?.settings?.maxAttempts;state.studentMaxAttempts=(max===null||max===0||String(max).toLowerCase()==='unlimited')?null:Math.max(1,Number(max)||1);state.startedAt=null;state.timeLeft=0;state.submitting=false;state.submitError=null;state.submitRetryCount=0;state.autoSubmitQueued=false;state.studentStage='intro';state.whatsappOpened=false;renderStudent();}

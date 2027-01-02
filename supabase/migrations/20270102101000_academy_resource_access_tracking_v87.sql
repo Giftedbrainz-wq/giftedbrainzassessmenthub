@@ -4,7 +4,7 @@ ALTER TABLE public.gb_academy_lesson_progress
   ADD COLUMN IF NOT EXISTS last_accessed_at timestamptz,
   ADD COLUMN IF NOT EXISTS last_access_type text;
 
-DO $$
+DO $academy_progress$
 BEGIN
   IF NOT EXISTS (
     SELECT 1
@@ -26,7 +26,7 @@ BEGIN
       );
   END IF;
 END;
-$;
+$academy_progress$;
 
 COMMENT ON COLUMN public.gb_academy_lesson_progress.last_accessed_at IS
   'Server timestamp of the latest verified Academy lesson/resource access action.';

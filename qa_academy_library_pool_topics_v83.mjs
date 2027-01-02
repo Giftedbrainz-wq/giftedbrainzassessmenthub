@@ -38,5 +38,5 @@ assert.ok(migration.includes("WHERE resource_type = 'question_pool'"));
 assert.ok(html.includes("cbt-library-topic-assignment-v83.css?v=65.9.18"));
 assert.ok(html.includes("app.js?v=65.9.18&google-only=1&academy-topic-add-resource=1"));
 assert.ok(css.includes(".gb-cbt-assessment-actions"));
-assert.equal(pkg.version, "65.9.18");
+assert.equal(pkg.version, "65.9.19");
 console.log("CBT Library restoration and Question Pool topic assignment checks passed.");

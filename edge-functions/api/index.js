@@ -2179,7 +2179,7 @@ async function handler(context) {
     // backed by this server-side check so direct API calls cannot bypass sign-in.
     const learnerOnlyActions = new Set([
       'public-quiz','public-library','public-pool','student-learning-catalogue','student-programme-question-bank','student-programme-question-bank-answer','student-programme-access','student-programme-subscription-request','attempt-start','attempt',
-      'attempt-ai-review','attempt-study-ai','attempt-study-feedback','student-mistake-book','student-ai-tutor',
+      'attempt-ai-review','attempt-study-ai','attempt-study-feedback','student-mistake-book','student-ai-tutor','student-flashcards','student-flashcard-save','student-flashcard-review','student-flashcard-archive',
       'result-access','leaderboard','challenge-public','challenge-submit',
       'pool-session-start','pool-study-ai','pool-study-answer','pool-study-position','pool-study-reset','pool-practice-submit',
       'biltz-public','biltz-register','biltz-leaderboard',
@@ -4251,6 +4251,117 @@ async function handler(context) {
       } catch (error) {
         return bad(error.message || 'The AI Tutor is temporarily unavailable.', 502);
       }
+    }
+
+    if (action === 'student-flashcards' && request.method === 'GET') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return json({ error: 'Sign in to your Gifted Brainz student account to open your flashcards.', studentAccountRequired: true }, 401);
+      const cards = await sbAll(context, 'gb_student_flashcards',
+        `select=id,subject,topic,front,back,source,repetitions,interval_days,ease_factor,last_reviewed_at,next_review_at,created_at&student_id=eq.${enc(student.id)}&archived_at=is.null&order=next_review_at.asc,created_at.desc`,
+        100, 500);
+      const now = Date.now();
+      return json({
+        cards: (cards || []).map(card => ({
+          ...card,
+          isDue: !Number.isFinite(Date.parse(card.next_review_at || '')) || Date.parse(card.next_review_at) <= now
+        }))
+      });
+    }
+
+    if (action === 'student-flashcard-save' && request.method === 'POST') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return json({ error: 'Sign in to your Gifted Brainz student account before saving flashcards.', studentAccountRequired: true }, 401);
+      const id = cleanText(body.id);
+      if (id && !isUuid(id)) return bad('Invalid flashcard identifier.', 400);
+      const subject = cleanText(body.subject || 'General').trim().slice(0, 80) || 'General';
+      const topic = cleanText(body.topic || '').trim().slice(0, 120);
+      const front = String(body.front || '').trim();
+      const back = String(body.back || '').trim();
+      if (!front || !back) return bad('Enter both the front and back of your flashcard.', 400);
+      if (front.length > 1500 || back.length > 1500) return bad('Each flashcard side must be 1,500 characters or fewer.', 400);
+      if (id) {
+        const owned = await sb(context, 'gb_student_flashcards', {
+          query: `select=id&student_id=eq.${enc(student.id)}&id=eq.${enc(id)}&archived_at=is.null&limit=1`
+        });
+        if (!owned?.length) return bad('This flashcard is unavailable in your account.', 404);
+        const updated = await sb(context, 'gb_student_flashcards', {
+          method: 'PATCH',
+          query: `student_id=eq.${enc(student.id)}&id=eq.${enc(id)}&archived_at=is.null&select=id,subject,topic,front,back,source,repetitions,interval_days,ease_factor,last_reviewed_at,next_review_at,created_at`,
+          body: { subject, topic, front, back, updated_at: new Date().toISOString() },
+          headers: { prefer: 'return=representation' }
+        });
+        if (!updated?.length) return bad('The flashcard could not be updated.', 500);
+        return json({ ok: true, card: updated[0] });
+      }
+      const existing = await sb(context, 'gb_student_flashcards', {
+        query: `select=id&student_id=eq.${enc(student.id)}&archived_at=is.null&limit=501`
+      });
+      if ((existing || []).length >= 500) return bad('Your personal collection has reached the 500-card limit. Archive cards you no longer need.', 409);
+      const inserted = await sb(context, 'gb_student_flashcards', {
+        method: 'POST',
+        query: 'select=id,subject,topic,front,back,source,repetitions,interval_days,ease_factor,last_reviewed_at,next_review_at,created_at',
+        body: { student_id: student.id, subject, topic, front, back, source: 'personal', next_review_at: new Date().toISOString() },
+        headers: { prefer: 'return=representation' }
+      });
+      if (!inserted?.length) return bad('The flashcard could not be saved.', 500);
+      return json({ ok: true, card: inserted[0] });
+    }
+
+    if (action === 'student-flashcard-review' && request.method === 'POST') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return json({ error: 'Sign in to your Gifted Brainz student account before reviewing flashcards.', studentAccountRequired: true }, 401);
+      const id = cleanText(body.id), rating = cleanText(body.rating);
+      if (!isUuid(id) || !['again', 'hard', 'good', 'easy'].includes(rating)) return bad('Choose a valid flashcard and review rating.', 400);
+      const rows = await sb(context, 'gb_student_flashcards', {
+        query: `select=id,repetitions,interval_days,ease_factor&student_id=eq.${enc(student.id)}&id=eq.${enc(id)}&archived_at=is.null&limit=1`
+      });
+      if (!rows?.length) return bad('This flashcard is unavailable in your account.', 404);
+      const old = rows[0];
+      let repetitions = Math.max(0, Number(old.repetitions) || 0);
+      let intervalDays = Math.max(0, Number(old.interval_days) || 0);
+      let easeFactor = Math.max(1.3, Math.min(3.5, Number(old.ease_factor) || 2.5));
+      if (rating === 'again') {
+        repetitions = 0;
+        intervalDays = 1;
+        easeFactor = Math.max(1.3, easeFactor - 0.2);
+      } else if (rating === 'hard') {
+        intervalDays = intervalDays <= 0 ? 1 : Math.max(1, Math.round(intervalDays * 1.2));
+        repetitions += 1;
+        easeFactor = Math.max(1.3, easeFactor - 0.15);
+      } else if (rating === 'good') {
+        intervalDays = repetitions === 0 ? 1 : repetitions === 1 ? 3 : Math.max(1, Math.round(intervalDays * easeFactor));
+        repetitions += 1;
+      } else {
+        intervalDays = repetitions === 0 ? 3 : repetitions === 1 ? 5 : Math.max(1, Math.round(intervalDays * easeFactor * 1.3));
+        repetitions += 1;
+        easeFactor = Math.min(3.5, easeFactor + 0.15);
+      }
+      intervalDays = Math.min(365, intervalDays);
+      const reviewedAt = new Date();
+      const nextReviewAt = new Date(reviewedAt.getTime() + intervalDays * 86400000).toISOString();
+      const updated = await sb(context, 'gb_student_flashcards', {
+        method: 'PATCH',
+        query: `student_id=eq.${enc(student.id)}&id=eq.${enc(id)}&archived_at=is.null&select=id,repetitions,interval_days,ease_factor,last_reviewed_at,next_review_at`,
+        body: { repetitions, interval_days: intervalDays, ease_factor: easeFactor, last_reviewed_at: reviewedAt.toISOString(), next_review_at: nextReviewAt, updated_at: reviewedAt.toISOString() },
+        headers: { prefer: 'return=representation' }
+      });
+      if (!updated?.length) return bad('Your flashcard review could not be saved.', 500);
+      return json({ ok: true, card: updated[0] });
+    }
+
+    if (action === 'student-flashcard-archive' && request.method === 'POST') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return json({ error: 'Sign in to your Gifted Brainz student account before archiving flashcards.', studentAccountRequired: true }, 401);
+      const id = cleanText(body.id);
+      if (!isUuid(id)) return bad('Invalid flashcard identifier.', 400);
+      const archived = await sb(context, 'gb_student_flashcards', {
+        method: 'PATCH',
+        query: `student_id=eq.${enc(student.id)}&id=eq.${enc(id)}&archived_at=is.null&select=id`,
+        body: { archived_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+        headers: { prefer: 'return=representation' }
+      });
+      if (!archived?.length) return bad('This flashcard is unavailable in your account.', 404);
+      return json({ ok: true });
     }
 
     // Administrator-only student, cohort and assessment access management.

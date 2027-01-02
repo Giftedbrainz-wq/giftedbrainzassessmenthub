@@ -1081,7 +1081,7 @@ function academyAdminPage(){
   const lessonCount=(data.lessons||[]).filter(l=>(data.modules||[]).some(m=>subjects.some(c=>String(c.id)===String(m.course_id))&&String(m.id)===String(l.module_id))).length;
   const allProgrammeSubscriptions=data.programmeSubscriptions||[];
   const active=allProgrammeSubscriptions.filter(s=>s.status==='active').length,pending=allProgrammeSubscriptions.filter(s=>s.status==='pending').length;
-  const header='<div class="section-head"><div><h1 class="page-title">Gifted Brainz Academy</h1><div class="page-sub">Manage programmes, subjects, topics, resources and student access.</div></div><div class="toolbar"><button class="btn btn-primary" onclick="academyOpenModal(&quot;programme&quot;)">➕ Create programme</button></div></div>';
+  const header='<div class="section-head"><div><h1 class="page-title">Gifted Brainz Academy</h1><div class="page-sub">Manage programmes, subjects, topics, resources and student access.</div></div><div class="toolbar"><button class="btn btn-ghost" onclick="academyOpenSyllabusManager()">Syllabus library</button><button class="btn btn-primary" onclick="academyOpenModal(&quot;programme&quot;)">➕ Create programme</button></div></div>';
   const error=state.academyAdminError?'<div class="system-warning" role="alert"><strong>'+esc(state.academyAdminError)+'</strong><button class="mini" type="button" onclick="loadAcademyAdminData(false)">Retry Academy</button></div>':'';
   const stats='<div class="grid stats gb-academy-stats"><div class="stat"><div class="label">PROGRAMMES</div><div class="value">'+programmes.length+'</div></div><div class="stat"><div class="label">SUBJECTS</div><div class="value">'+allCourses.length+'</div></div><div class="stat"><div class="label">TOPICS / RESOURCES</div><div class="value">'+topicCount+' / '+lessonCount+'</div></div><div class="stat"><div class="label">ACTIVE PROGRAMME SUBSCRIPTIONS</div><div class="value">'+active+'</div><div class="delta">'+pending+' pending payment review</div></div></div>';
   const programmeSubscriptions=programme?.plan_id?allProgrammeSubscriptions.filter(s=>String(s.plan_id)===String(programme.plan_id)):[];
@@ -1120,9 +1120,84 @@ function academyAdminPage(){
   const subjectPage=course?'<div class="gb-academy-breadcrumb"><button class="gb-back-link" onclick="academyBackToProgramme()"> '+esc(programme?.name||'Programme subjects')+'</button><span> / '+esc(course.title)+'</span></div><section class="gb-academy-full-subject-workspace">'+academyAdminCoursePanel(course)+'</section>'
     :'<div class="gb-academy-empty-workspace"><h2>Subject not found</h2><button class="btn btn-ghost" onclick="academyBackToProgramme()"> Back to programme</button></div>';
   const view=state.academyAdminView||'programmes';
-  const pageContent=view==='subject'?subjectPage:view==='programme'?programmePage:programmesPage;
+  const syllabusPage=academySyllabusManagerHtml();
+  const pageContent=view==='syllabus'?syllabusPage:view==='subject'?subjectPage:view==='programme'?programmePage:programmesPage;
   return shell(header+error+stats+'<div class="gb-academy-full-page-view">'+pageContent+'</div>'+(state.academyModal?academyModalHtml():''));
 }
+function academyOpenSyllabusManager(){
+  state.academyAdminView='syllabus';
+  loadAcademySyllabusData(true);
+}
+async function loadAcademySyllabusData(showLoading=true){
+  if(showLoading){state.academySyllabusLoading=true;render();}
+  try{
+    const data=await api('admin-study-syllabus');
+    state.academySyllabusData=data;
+    state.academySyllabusError='';
+  }catch(error){
+    state.academySyllabusError=gbStudentSafeError(error).message||'The syllabus library could not be loaded.';
+  }finally{
+    state.academySyllabusLoading=false;
+    if(state.adminPage==='academy'||state.academyAdminView==='syllabus')render();
+  }
+}
+function academySyllabusManagerHtml(){
+  const data=state.academySyllabusData||{topics:[],batches:[]};
+  const topics=Array.isArray(data.topics)?data.topics:[];
+  const batches=Array.isArray(data.batches)?data.batches:[];
+  const pending=topics.filter(row=>row.review_status==='pending').length;
+  const approved=topics.filter(row=>row.review_status==='approved').length;
+  const rejected=topics.filter(row=>row.review_status==='rejected').length;
+  const error=state.academySyllabusError?'<div class="system-warning" role="alert">'+esc(state.academySyllabusError)+'<button class="mini" type="button" onclick="loadAcademySyllabusData(true)">Retry</button></div>':'';
+  const batchCards=batches.slice(0,20).map(batch=>'<article class="gb-syllabus-batch-card"><div><strong>'+esc(batch.source_name||'Syllabus import')+'</strong><small>'+esc(batch.exam_type)+' · '+Number(batch.row_count||0)+' submitted topic(s) · '+esc(batch.review_status||'pending')+'</small><small>Imported '+esc(formatDateTime(batch.created_at))+'</small></div><span class="tag '+(batch.review_status==='approved'?'green':batch.review_status==='rejected'?'red':'gold')+'">'+esc(batch.review_status)+'</span></article>').join('');
+  const topicRows=topics.slice(0,300).map(topic=>{
+    const status=topic.review_status||'pending';
+    return '<label class="gb-syllabus-topic-row"><input type="checkbox" data-syllabus-topic value="'+escAttr(topic.id)+'" '+(status==='pending'?'':'disabled')+'><span><strong>'+esc(topic.subject)+' · '+esc(topic.topic)+'</strong><small>'+esc(topic.exam_type)+(topic.subtopic?' · '+esc(topic.subtopic):'')+(topic.source_label?' · '+esc(topic.source_label):'')+'</small></span><em class="tag '+(status==='approved'?'green':status==='rejected'||status==='archived'?'red':'gold')+'">'+esc(status)+'</em></label>';
+  }).join('');
+  return '<section class="gb-academy-page-heading"><div><span class="gb-portal-kicker">ADMINISTRATOR CURRICULUM CONTROL</span><h2>Approved examination syllabi</h2><p>Import syllabus topics for an examination, review the entries and approve them before students can use them in their personalised study planners.</p></div><button type="button" class="btn btn-ghost" onclick="state.academyAdminView=\'programmes\';render()">Back to programmes</button></section>'+
+    '<div class="gb-syllabus-stats"><article><small>PENDING REVIEW</small><strong>'+pending+'</strong></article><article><small>APPROVED TOPICS</small><strong>'+approved+'</strong></article><article><small>REJECTED / ARCHIVED</small><strong>'+rejected+'</strong></article></div>'+
+    '<section class="card gb-syllabus-import-card"><div class="gb-academy-list-head"><div><h3>Import syllabus topics</h3><p>Paste one topic per line using: Subject | Topic | Subtopic | Description. Every imported topic starts as pending and is hidden from students until approved.</p></div></div>'+
+    '<div class="gb-syllabus-import-fields"><label>Examination<input id="gbSyllabusExamType" maxlength="60" placeholder="e.g. UTME 2027"></label><label>Source name<input id="gbSyllabusSourceName" maxlength="180" placeholder="e.g. Official examination syllabus"></label><label>Official source URL (optional)<input id="gbSyllabusSourceReference" type="url" placeholder="https://"></label><label class="gb-syllabus-lines">Topics to import<textarea id="gbSyllabusTopicLines" rows="7" placeholder="Use of English | Lexis and Structure | Synonyms | ...&#10;Mathematics | Algebra | Simultaneous Equations | ..."></textarea></label></div>'+
+    '<div class="gb-syllabus-import-footer"><small>Maximum 1,000 valid topics per import. Check the source and spelling before submission.</small><button type="button" class="btn btn-primary" onclick="academyImportSyllabusTopics()">Import as pending</button></div></section>'+
+    '<section class="card gb-syllabus-review-card"><div class="gb-academy-list-head"><div><h3>Review topics</h3><p>Select pending topics and approve or reject them. Only approved topics are available for learner study plans.</p></div><button type="button" class="btn btn-ghost" onclick="loadAcademySyllabusData(true)">Refresh</button></div>'+
+    '<div class="gb-syllabus-review-actions"><button type="button" class="btn btn-primary" onclick="academyReviewSyllabusTopics(\'approved\')">Approve selected</button><button type="button" class="btn btn-ghost danger" onclick="academyReviewSyllabusTopics(\'rejected\')">Reject selected</button></div>'+
+    (state.academySyllabusLoading?'<div class="gb-page-loading"><span class="gb63-small-loading"></span><span>Loading syllabus topics...</span></div>':topicRows||'<div class="empty">No syllabus topics have been imported yet.</div>')+
+    (topics.length>300?'<p class="gb-syllabus-limit-note">Showing the first 300 topics. Refine or split large syllabus imports before reviewing.</p>':'')+'</section>'+
+    '<section class="card gb-syllabus-batches"><div class="gb-academy-list-head"><div><h3>Import history</h3><p>Review status for recent syllabus imports.</p></div></div>'+(batchCards||'<div class="empty">No import history yet.</div>')+'</section>';
+}
+async function academyImportSyllabusTopics(){
+  const examType=$('#gbSyllabusExamType')?.value?.trim()||'';
+  const sourceName=$('#gbSyllabusSourceName')?.value?.trim()||'Administrator syllabus import';
+  const sourceReference=$('#gbSyllabusSourceReference')?.value?.trim()||'';
+  const lines=String($('#gbSyllabusTopicLines')?.value||'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+  const topics=lines.map(line=>{
+    const parts=line.split('|').map(value=>value.trim());
+    return {subject:parts[0]||'',topic:parts[1]||'',subtopic:parts[2]||'',description:parts.slice(3).join(' | ')};
+  }).filter(row=>row.subject&&row.topic);
+  if(!examType||!topics.length){toast('Enter the examination and at least one valid Subject | Topic line.');return;}
+  if(topics.length>1000){toast('Split this import into batches of no more than 1,000 topics.');return;}
+  const button=document.querySelector('.gb-syllabus-import-footer .btn-primary');
+  if(button){button.disabled=true;button.textContent='Importing…';}
+  try{
+    const result=await api('admin-study-syllabus-import',{method:'POST',body:{examType,sourceName,sourceReference,sourceFormat:'manual',topics}});
+    toast(Number(result.imported||0)+' syllabus topic(s) imported as pending review.');
+    if($('#gbSyllabusTopicLines'))$('#gbSyllabusTopicLines').value='';
+    await loadAcademySyllabusData(false);
+  }catch(error){toast(error.message||'The syllabus import could not be completed.');}
+  finally{if(button){button.disabled=false;button.textContent='Import as pending';}}
+}
+async function academyReviewSyllabusTopics(reviewStatus){
+  const topicIds=[...document.querySelectorAll('[data-syllabus-topic]:checked')].map(input=>input.value).filter(Boolean);
+  if(!topicIds.length){toast('Select one or more pending syllabus topics.');return;}
+  const approved=reviewStatus==='approved';
+  if(!await appConfirm(approved?'Approve selected syllabus topics?':'Reject selected syllabus topics?',approved?'Approved topics will become available to learner study planners.':'Rejected topics will remain unavailable to learners.',approved?'Approve topics':'Reject topics'))return;
+  try{
+    const result=await api('admin-study-syllabus-review',{method:'POST',body:{topicIds,reviewStatus}});
+    toast(Number(result.updated||0)+' syllabus topic(s) '+(approved?'approved.':'rejected.'));
+    await loadAcademySyllabusData(false);
+  }catch(error){toast(error.message||'The syllabus review could not be saved.');}
+}
+
 async function academyReviewProgrammePayment(paymentId,decision){
   if(!['verified','rejected'].includes(decision))return;
   const verb=decision==='verified'?'verify':'reject';

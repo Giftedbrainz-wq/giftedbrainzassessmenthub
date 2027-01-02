@@ -604,7 +604,7 @@ async function studentHasEntitlement(context, studentId, resourceType, resourceI
 }
 async function studentCanAccessAcademyLesson(context, studentId, lessonId) {
   const lessonRows = await sb(context, 'gb_academy_lessons', {
-    query: `select=id,module_id,status& id=eq.${enc(lessonId)}&status=eq.published&limit=1`.replace('& ', '&')
+    query: `select=id,module_id,status&id=eq.${enc(lessonId)}&status=eq.published&limit=1`
   });
   const lesson = lessonRows?.[0];
   if (!lesson) return false;
@@ -614,7 +614,7 @@ async function studentCanAccessAcademyLesson(context, studentId, lessonId) {
   const module = moduleRows?.[0];
   if (!module?.course_id) return false;
   const courseRows = await sb(context, 'gb_academy_courses', {
-    query: `select=id,portal_programme_id,status& id=eq.${enc(module.course_id)}&status=eq.published&limit=1`.replace('& ', '&')
+    query: `select=id,portal_programme_id,status&id=eq.${enc(module.course_id)}&status=eq.published&limit=1`
   });
   const course = courseRows?.[0];
   if (!course || !studentAcademySubjectAllowed(await studentAcademySubjectAccess(context, studentId), course.id)) return false;
@@ -2913,6 +2913,8 @@ async function handler(context) {
       });
       const asset = assetRows?.[0];
       if (!asset?.lesson_id || asset.cloudinary_delivery_type !== 'authenticated') return bad('This learning material is unavailable.', 404);
+      const lessonRef = await sb(context, 'gb_academy_lessons', { query: `select=id,module_id&id=eq.${enc(asset.lesson_id)}&limit=1` });
+      if (!lessonRef?.[0] || String(lessonRef[0].module_id) !== String(asset.module_id)) return bad('This learning material is unavailable.', 404);
       const allowed = await studentCanAccessAcademyLesson(context, student.id, asset.lesson_id);
       if (!allowed) return bad('You do not have access to this Academy learning material.', 403);
       const signedUrl = await cloudinaryAuthenticatedDeliveryUrl(context, asset);

@@ -2971,6 +2971,19 @@ async function handler(context) {
       ]);
       const moduleIds = moduleRows.map(m=>String(m.id));
       const lessonRows = moduleIds.length ? await sbAll(context, 'gb_academy_lessons', `select=id,module_id,title,description,lesson_type,content,media_url,resource_url,duration_minutes,linked_quiz_id,sort_order,status&module_id=in.(${moduleIds.map(enc).join(',')})&status=eq.published&order=sort_order.asc`, 300, 50000) : [];
+      const lessonIdsForMedia = lessonRows.map(lesson=>String(lesson.id));
+      const lessonMediaAssets = lessonIdsForMedia.length
+        ? await sb(context, 'gb_academy_media_assets', { query: `select=id,lesson_id,cloudinary_public_id,cloudinary_resource_type,cloudinary_delivery_type,cloudinary_format,cloudinary_version,original_filename,mime_type,file_size_bytes,status&status=eq.attached&lesson_id=in.(${lessonIdsForMedia.map(enc).join(',')})` })
+        : [];
+      const mediaAssetByLesson = new Map((lessonMediaAssets||[]).map(asset=>[String(asset.lesson_id),asset]));
+      const signedMediaUrlByLesson = new Map();
+      for (const asset of lessonMediaAssets||[]) {
+        if (asset.cloudinary_delivery_type !== 'authenticated') continue;
+        try {
+          const signedUrl = await cloudinaryAuthenticatedDeliveryUrl(context, asset);
+          if (signedUrl) signedMediaUrlByLesson.set(String(asset.lesson_id), signedUrl);
+        } catch {}
+      }
       const quizIds = [...new Set(lessonRows.map(l=>String(l.linked_quiz_id||'')).filter(Boolean))];
       const quizRows = quizIds.length ? await sb(context, 'quizzes', { query: `select=id,slug,title,status&id=in.(${quizIds.map(enc).join(',')})&status=eq.published` }) : [];
       const quizMap = new Map((quizRows||[]).map(q=>[String(q.id),q]));
@@ -3020,6 +3033,7 @@ async function handler(context) {
           ...module,
           lessons:lessonRows.filter(l=>String(l.module_id)===String(module.id)).map(lesson=>({
             ...lesson,
+            resource_url:mediaAssetByLesson.has(String(lesson.id))?(signedMediaUrlByLesson.get(String(lesson.id))||''):lesson.resource_url,
             progress:progressMap.get(String(lesson.id))||null,
             linkedQuiz:lesson.linked_quiz_id?(quizMap.has(String(lesson.linked_quiz_id))?{...quizMap.get(String(lesson.linked_quiz_id)),completed:submittedQuizIds.has(String(lesson.linked_quiz_id))}:null):null
           }))
@@ -3781,7 +3795,7 @@ async function handler(context) {
         }
       }
       if (action === 'admin-academy' && request.method === 'GET') {
-        const [courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, allSubscriptions, allPayments, libraries, libraryItems, theoryQuestions] = await Promise.all([
+        const [courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, allSubscriptions, allPayments, libraries, libraryItems, theoryQuestions, mediaAssets] = await Promise.all([
           sbAll(context, 'gb_academy_courses', 'select=*&order=created_at.desc', 100, 10000),
           sbAll(context, 'gb_academy_modules', 'select=*&order=sort_order.asc', 200, 30000),
           sbAll(context, 'gb_academy_lessons', 'select=*&order=sort_order.asc', 300, 50000),
@@ -3799,7 +3813,8 @@ async function handler(context) {
           sbAll(context, 'gb_payments', 'select=id,student_id,subscription_id,amount_kobo,currency,payment_method,reference,status,paid_at,verified_at,created_at&order=created_at.desc', 200, 30000),
           sbAll(context, 'cbt_libraries', 'select=id,name,description,slug,access_mode&order=name.asc', 100, 10000),
           sbAll(context, 'cbt_library_items', 'select=library_id,quiz_id,position&order=position.asc,created_at.asc', 500, 50000),
-          sbAll(context, 'daily_challenges', 'select=id,slug,title,subject,topic,difficulty,max_marks,status,created_at&order=created_at.desc', 250, 25000)
+          sbAll(context, 'daily_challenges', 'select=id,slug,title,subject,topic,difficulty,max_marks,status,created_at&order=created_at.desc', 250, 25000),
+          sbAll(context, 'gb_academy_media_assets', 'select=id,module_id,lesson_id,cloudinary_asset_id,cloudinary_public_id,cloudinary_resource_type,cloudinary_delivery_type,cloudinary_format,cloudinary_version,original_filename,mime_type,file_size_bytes,width,height,status,created_at,attached_at&order=created_at.desc', 300, 30000)
         ]);
         const programmePlanIds = new Set((programmes||[]).map(p=>String(p.plan_id||'')).filter(Boolean));
         const studentMap = new Map((students||[]).map(student=>[String(student.id),student]));
@@ -3839,7 +3854,7 @@ async function handler(context) {
           libraryItemCounts.set(key,(libraryItemCounts.get(key)||0)+1);
         }
         const academyLibraries=(libraries||[]).map(library=>({...library,item_count:libraryItemCounts.get(String(library.id))||0}));
-        return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, libraries:academyLibraries, libraryItems, theoryQuestions, programmeSubscriptions });
+        return json({ courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, libraries:academyLibraries, libraryItems, theoryQuestions, programmeSubscriptions, mediaAssets:mediaAssets||[] });
       }
       if (action === 'admin-academy-programme-delete' && request.method === 'POST') {
         const id = cleanText(body.id || body.programmeId).slice(0,100);
@@ -3995,7 +4010,7 @@ async function handler(context) {
         await sb(context, 'gb_academy_modules', { method: 'DELETE', query: `id=eq.${enc(id)}` }); return json({ ok: true });
       }
       if (action === 'admin-academy-lesson-save' && request.method === 'POST') {
-        const id = cleanText(body.id), moduleId = cleanText(body.moduleId), lessonType = String(body.lessonType || 'article'), rawTitle = cleanText(body.title).slice(0, 160), rawDescription = String(body.description || '').trim().slice(0, 1500), contentInput = String(body.content || '').replace(/\r\n?/g, '\n'); let content = contentInput.slice(0, 30000), durationMinutes = Math.max(0, Math.min(10000, Math.floor(Number(body.durationMinutes) || 0))), sortOrder = Math.max(0, Math.min(10000, Math.floor(Number(body.sortOrder) || 0))), status = body.status === 'draft' ? 'draft' : 'published';
+        const id = cleanText(body.id), moduleId = cleanText(body.moduleId), mediaAssetId = cleanText(body.mediaAssetId), lessonType = String(body.lessonType || 'article'), rawTitle = cleanText(body.title).slice(0, 160), rawDescription = String(body.description || '').trim().slice(0, 1500), contentInput = String(body.content || '').replace(/\r\n?/g, '\n'); let content = contentInput.slice(0, 30000), durationMinutes = Math.max(0, Math.min(10000, Math.floor(Number(body.durationMinutes) || 0))), sortOrder = Math.max(0, Math.min(10000, Math.floor(Number(body.sortOrder) || 0))), status = body.status === 'draft' ? 'draft' : 'published';
         if (!['video','article','resource','live'].includes(lessonType)) return bad('Choose a supported Academy resource type.');
         if (contentInput.length > 30000) return bad('Lesson content is too long. Keep it within 30,000 characters.');
         if (!isUuid(moduleId) || (id && !isUuid(id))) return bad('Choose a valid Academy topic.');
@@ -4012,7 +4027,18 @@ async function handler(context) {
           if (!mediaUrl || !['WhatsApp','Telegram','Zoom','Google Meet','Other'].includes(livePlatform)) return bad('Live classes require a valid HTTPS link and a supported platform.');
           title = title || 'Live class'; description = livePlatform; content = ''; resourceUrl = ''; linkedQuizId = '';
         } else if (lessonType === 'resource') {
-          if (!title || !resourceUrl) return bad('Documents require a resource title and a valid HTTPS resource link.');
+          if (mediaAssetId) {
+            if (!isUuid(mediaAssetId)) return bad('Choose a valid uploaded document.');
+            const assets = await sb(context, 'gb_academy_media_assets', { query: `select=id,module_id,lesson_id,secure_url,status&id=eq.${enc(mediaAssetId)}&limit=1` });
+            const asset = assets?.[0];
+            if (!asset || String(asset.module_id)!==String(moduleId) || !['pending','attached'].includes(asset.status) || (asset.status==='attached' && String(asset.lesson_id)!==String(id))) return bad('The uploaded document does not belong to this Academy topic or lesson.', 403);
+            resourceUrl = safeLink(asset.secure_url);
+            if (!resourceUrl) return bad('The uploaded document record is invalid. Upload it again.', 409);
+          } else {
+            resourceUrl = safeLink(body.resourceUrl);
+            if (!resourceUrl) return bad('Documents require a title and a valid HTTPS resource link.');
+          }
+          if (!title) return bad('Enter a document title.');
           mediaUrl = ''; content = ''; linkedQuizId = '';
         } else if (!title) {
           return bad('Enter a title for this reading resource.');
@@ -4022,6 +4048,15 @@ async function handler(context) {
         const values = { module_id: moduleId, title, description, lesson_type: lessonType, content, media_url: mediaUrl, resource_url: resourceUrl, duration_minutes: lessonType === 'video' ? durationMinutes : 0, linked_quiz_id: linkedQuizId || null, sort_order: sortOrder, status, updated_at: new Date().toISOString() };
         const rows = id ? await sb(context, 'gb_academy_lessons', { method: 'PATCH', query: `id=eq.${enc(id)}&select=*`, body: values, headers: { prefer: 'return=representation' } }) : await sb(context, 'gb_academy_lessons', { method: 'POST', query: 'select=*', body: values, headers: { prefer: 'return=representation' } });
         if (!rows?.length) return bad('Lesson could not be saved.', 500);
+        if (lessonType === 'resource' && mediaAssetId) {
+          const attached = await sb(context, 'gb_academy_media_assets', {
+            method: 'PATCH',
+            query: `id=eq.${enc(mediaAssetId)}&module_id=eq.${enc(moduleId)}&select=id`,
+            body: { lesson_id: rows[0].id, status: 'attached', attached_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+            headers: { prefer: 'return=representation' }
+          });
+          if (!attached?.length) return bad('The learning resource was saved, but its Cloudinary media link could not be finalised. Edit the resource and retry.', 500);
+        }
         return json({ lesson: rows[0] });
       }
       if (action === 'admin-academy-lesson-delete' && request.method === 'POST') {

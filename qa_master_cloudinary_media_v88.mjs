@@ -28,6 +28,11 @@ assert.match(api, /status: 'pending'/);
 assert.match(api, /status: 'attached'/);
 assert.match(api, /status: 'orphaned'/);
 assert.match(api, /cloudinaryAuthenticatedDeliveryUrl/);
+assert.match(api, /expiresAt = timestamp \+ 1800/);
+assert.match(api, /type: 'authenticated'/);
+assert.match(api, /resource_type/);
+assert.match(api, /\/download\?/);
+
 assert.match(api, /signedMediaUrlByLesson/);
 assert.match(api, /resource_url:mediaAssetByLesson\.has\(String\(lesson\.id\)\)/,
   'Students must receive a signed media URL only through the already access-filtered Academy response.');

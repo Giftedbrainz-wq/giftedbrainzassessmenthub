@@ -4037,9 +4037,20 @@ async function handler(context) {
         } else if (lessonType === 'resource') {
           if (mediaAssetId) {
             if (!isUuid(mediaAssetId)) return bad('Choose a valid uploaded document.');
-            const assets = await sb(context, 'gb_academy_media_assets', { query: `select=id,module_id,lesson_id,secure_url,status&id=eq.${enc(mediaAssetId)}&limit=1` });
+            const assets = await sb(context, 'gb_academy_media_assets', { query: `select=id,module_id,lesson_id,upload_request_id,secure_url,status&id=eq.${enc(mediaAssetId)}&limit=1` });
             const asset = assets?.[0];
-            if (!asset || String(asset.module_id)!==String(moduleId) || !['pending','attached'].includes(asset.status) || (asset.status==='attached' && String(asset.lesson_id)!==String(id))) return bad('The uploaded document does not belong to this Academy topic or lesson.', 403);
+            if (!asset || String(asset.module_id)!==String(moduleId) || !['pending','attached'].includes(asset.status)) return bad('The uploaded document does not belong to this Academy topic or lesson.', 403);
+            if (asset.status === 'attached' && String(asset.lesson_id) !== String(id)) {
+              const retryRequestId = cleanText(body.uploadRequestId);
+              if (!id && asset.lesson_id && isUuid(retryRequestId) && String(asset.upload_request_id) === retryRequestId) {
+                const priorLessons = await sb(context, 'gb_academy_lessons', { query: `select=*&id=eq.${enc(asset.lesson_id)}&module_id=eq.${enc(moduleId)}&limit=1` });
+                const priorLesson = priorLessons?.[0];
+                if (priorLesson && priorLesson.lesson_type === 'resource' && String(priorLesson.title) === String(title)) {
+                  return json({ lesson: priorLesson, reused: true });
+                }
+              }
+              return bad('The uploaded document is already attached to another Academy resource.', 409);
+            }
             resourceUrl = safeLink(asset.secure_url);
             if (!resourceUrl) return bad('The uploaded document record is invalid. Upload it again.', 409);
           } else {

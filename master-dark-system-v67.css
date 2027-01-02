@@ -1,0 +1,732 @@
+/*
+ * Gifted Brainz Assessment Hub — unified dark visual foundation
+ * Master specification phase 1. Loaded after all feature stylesheets so
+ * every workspace inherits the same accessible dark surfaces and typography.
+ */
+
+:root {
+  color-scheme: dark !important;
+  --gb-dark-bg: #080d15;
+  --gb-dark-bg-raised: #0d1420;
+  --gb-dark-panel: #111b2a;
+  --gb-dark-panel-raised: #172438;
+  --gb-dark-panel-soft: #1b2a40;
+  --gb-dark-border: #29394e;
+  --gb-dark-border-strong: #3b506a;
+  --gb-dark-text: #edf2f8;
+  --gb-dark-muted: #a9b7c9;
+  --gb-dark-subtle: #7f91a8;
+  --gb-dark-gold: #d9b15e;
+  --gb-dark-gold-soft: #302819;
+  --gb-dark-blue: #7fb6ed;
+  --gb-dark-blue-soft: #172c43;
+  --gb-dark-green: #69c49b;
+  --gb-dark-green-soft: #173529;
+  --gb-dark-purple: #b5a0f0;
+  --gb-dark-purple-soft: #2b2442;
+  --gb-dark-danger: #ff9198;
+  --gb-dark-danger-soft: #3b222b;
+  --gb-dark-shadow: 0 18px 48px rgba(0, 0, 0, .28);
+
+  /* Existing feature styles consume these tokens. */
+  --navy: #c3d8f2;
+  --blue: #79afe6;
+  --blue2: #9bc8f2;
+  --gold: #d9b15e;
+  --gold2: #edcd85;
+  --ink: var(--gb-dark-text);
+  --muted: var(--gb-dark-muted);
+  --bg: var(--gb-dark-bg);
+  --card: var(--gb-dark-panel);
+  --surface: var(--gb-dark-panel);
+  --surface-2: var(--gb-dark-panel-raised);
+  --blue-soft: var(--gb-dark-blue-soft);
+  --gold-soft: var(--gb-dark-gold-soft);
+  --line: var(--gb-dark-border);
+  --success: var(--gb-dark-green);
+  --danger: var(--gb-dark-danger);
+  --shadow: var(--gb-dark-shadow);
+  --shadow-sm: 0 5px 18px rgba(0, 0, 0, .20);
+  --shadow-md: 0 14px 36px rgba(0, 0, 0, .24);
+  --shadow-lg: 0 28px 80px rgba(0, 0, 0, .32);
+}
+
+html,
+body {
+  min-height: 100%;
+  background: var(--gb-dark-bg) !important;
+  color: var(--gb-dark-text);
+  color-scheme: dark !important;
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 14% -12%, rgba(29, 65, 102, .20), transparent 38rem),
+    var(--gb-dark-bg) !important;
+}
+
+::selection {
+  background: rgba(217, 177, 94, .30);
+  color: #fff;
+}
+
+a {
+  color: var(--gb-dark-blue);
+}
+
+a:hover {
+  color: #b5d9fb;
+}
+
+button,
+input,
+select,
+textarea,
+option {
+  color-scheme: dark;
+}
+
+input,
+select,
+textarea,
+.field input,
+.field select,
+.field textarea,
+.ai-q,
+.ai-opt {
+  color: var(--gb-dark-text) !important;
+  background: #0d1725 !important;
+  border-color: var(--gb-dark-border-strong) !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #8395ab !important;
+  opacity: 1;
+}
+
+input:focus,
+select:focus,
+textarea:focus,
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  border-color: var(--gb-dark-blue) !important;
+  box-shadow: 0 0 0 3px rgba(127, 182, 237, .16) !important;
+}
+
+option {
+  background: #111b2a;
+  color: var(--gb-dark-text);
+}
+
+:focus-visible {
+  outline: 3px solid var(--gb-dark-gold) !important;
+  outline-offset: 3px;
+}
+
+/* Admin workspace */
+.app-shell {
+  background: var(--gb-dark-bg) !important;
+  color: var(--gb-dark-text) !important;
+}
+
+.app-shell .main,
+.app-shell .content,
+.app-shell .main > section {
+  background: transparent !important;
+  color: var(--gb-dark-text);
+}
+
+.app-shell .sidebar {
+  background: linear-gradient(180deg, #101c2d 0%, #0b1421 100%) !important;
+  border-right: 1px solid var(--gb-dark-border) !important;
+  box-shadow: 10px 0 32px rgba(0, 0, 0, .18) !important;
+}
+
+.app-shell .brand {
+  border-bottom-color: var(--gb-dark-border) !important;
+}
+
+.app-shell .brand strong,
+.app-shell .brand small,
+.app-shell .sidebar-footer {
+  color: var(--gb-dark-text) !important;
+}
+
+.app-shell .brand small,
+.app-shell .sidebar-footer {
+  color: var(--gb-dark-muted) !important;
+}
+
+.app-shell .nav-group-title {
+  color: var(--gb-dark-subtle) !important;
+}
+
+.app-shell .nav button {
+  color: #c2cede !important;
+}
+
+.app-shell .nav button:hover,
+.app-shell .nav button.active {
+  color: #fff !important;
+  background: #1a2a40 !important;
+  border-color: var(--gb-dark-border-strong) !important;
+}
+
+.app-shell .nav button.active {
+  box-shadow: inset 3px 0 0 var(--gb-dark-gold);
+}
+
+.app-shell .topbar {
+  background: rgba(13, 20, 32, .96) !important;
+  color: var(--gb-dark-text) !important;
+  border-bottom: 1px solid var(--gb-dark-border) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .14) !important;
+  backdrop-filter: blur(14px);
+}
+
+.app-shell .crumb,
+.app-shell .user-chip,
+.app-shell .admin-label {
+  color: var(--gb-dark-text) !important;
+}
+
+.app-shell .mobile-menu {
+  color: var(--gb-dark-text) !important;
+  background: #172438 !important;
+  border: 1px solid var(--gb-dark-border) !important;
+}
+
+.app-shell .hero,
+.app-shell .ai-banner {
+  background: linear-gradient(118deg, #142a42, #183a55) !important;
+  border: 1px solid #2f4e68 !important;
+  box-shadow: var(--gb-dark-shadow) !important;
+}
+
+.app-shell .hero h1,
+.app-shell .hero h2,
+.app-shell .hero h3,
+.app-shell .hero .eyebrow,
+.app-shell .ai-banner h1,
+.app-shell .ai-banner h2,
+.app-shell .ai-banner h3 {
+  color: #fff !important;
+}
+
+.app-shell .hero p,
+.app-shell .ai-banner p {
+  color: #c4d2e2 !important;
+}
+
+.app-shell .card,
+.app-shell .stat,
+.app-shell .question-card,
+.app-shell .draft-card,
+.app-shell .quiz-management-card,
+.app-shell .settings-panel,
+.app-shell .notice,
+.app-shell .upload-zone,
+.app-shell .question-editor,
+.app-shell .quiz-row,
+.app-shell .activity-row,
+.app-shell .system-warning,
+.app-shell .table-wrap,
+.app-shell .modal,
+.app-shell .modal-card {
+  background: var(--gb-dark-panel) !important;
+  color: var(--gb-dark-text) !important;
+  border-color: var(--gb-dark-border) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+.app-shell .settings-panel,
+.app-shell .notice,
+.app-shell .upload-zone {
+  background: var(--gb-dark-panel-raised) !important;
+}
+
+.app-shell .card :is(h1, h2, h3, h4, h5, h6),
+.app-shell .stat .value,
+.app-shell .quiz-title,
+.app-shell .question-title,
+.app-shell .page-title,
+.app-shell .section-head,
+.app-shell .field label,
+.app-shell .table td {
+  color: var(--gb-dark-text) !important;
+}
+
+.app-shell .sub,
+.app-shell .page-sub,
+.app-shell .field small,
+.app-shell .table th,
+.app-shell .stat .label,
+.app-shell .activity-row small {
+  color: var(--gb-dark-muted) !important;
+}
+
+.app-shell .table th,
+.app-shell .table td,
+.app-shell .quiz-row,
+.app-shell .activity-row {
+  border-color: var(--gb-dark-border) !important;
+}
+
+.app-shell .table tr:hover td,
+.app-shell .quiz-row:hover {
+  background: rgba(127, 182, 237, .06) !important;
+}
+
+.app-shell .tag {
+  background: #1a2b40 !important;
+  color: #c7ddf5 !important;
+  border: 1px solid #324b66 !important;
+}
+
+.app-shell .tag.gold {
+  background: var(--gb-dark-gold-soft) !important;
+  color: #f2d18b !important;
+  border-color: #67502b !important;
+}
+
+.app-shell .tag.green {
+  background: var(--gb-dark-green-soft) !important;
+  color: #91e0b7 !important;
+  border-color: #2d684c !important;
+}
+
+.app-shell .tag.red,
+.app-shell .error-banner {
+  background: var(--gb-dark-danger-soft) !important;
+  color: #ffc1c5 !important;
+  border-color: #75404b !important;
+}
+
+.app-shell .btn-light,
+.app-shell .mini,
+.app-shell .btn-ghost {
+  color: #e6eef8 !important;
+  background: #1b2b41 !important;
+  border: 1px solid #3b5069 !important;
+}
+
+.app-shell .btn-light:hover,
+.app-shell .mini:hover,
+.app-shell .btn-ghost:hover {
+  background: #263b55 !important;
+}
+
+.app-shell .btn-primary {
+  color: #18202b !important;
+  background: var(--gb-dark-gold) !important;
+  border: 1px solid #f0ce84 !important;
+}
+
+.app-shell .btn-danger {
+  color: #ffc1c5 !important;
+  background: var(--gb-dark-danger-soft) !important;
+  border: 1px solid #75404b !important;
+}
+
+/* Student workspace and public Academy */
+.gb-portal,
+.gb-portal-page,
+.gb61-student-shell,
+.gb61-content,
+.gb-portal-main,
+.gb-academy-learning-page,
+.gb-academy-learning-shell,
+.gb-student-account,
+.gb-student-shell,
+.gb59-student-shell {
+  color: var(--gb-dark-text) !important;
+  background: transparent !important;
+}
+
+.gb61-student-shell,
+.gb-portal.gb61-student-shell {
+  background:
+    radial-gradient(ellipse at 82% -8%, rgba(40, 82, 125, .15), transparent 35rem),
+    var(--gb-dark-bg) !important;
+}
+
+.gb61-sidebar,
+.gb-portal-header,
+.gb61-topbar,
+.gb61-mobile-nav-panel,
+.gb61-sidebar-nav {
+  color: var(--gb-dark-text) !important;
+  background: #0e1826 !important;
+  border-color: var(--gb-dark-border) !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .18) !important;
+}
+
+.gb61-sidebar-brand strong,
+.gb61-sidebar-brand small,
+.gb61-topbar-title h1,
+.gb61-topbar-account,
+.gb61-nav-label,
+.gb61-nav-item,
+.gb-portal-header :is(a, button),
+.gb-portal-brand strong,
+.gb-portal-brand small {
+  color: var(--gb-dark-text) !important;
+}
+
+.gb61-nav-item:hover,
+.gb61-nav-item.active,
+.gb-portal-header :is(a, button):hover {
+  color: #fff !important;
+  background: #1a2b40 !important;
+}
+
+.gb61-nav-label,
+.gb61-sidebar-brand small,
+.gb61-topbar-title p,
+.gb61-stat-card small,
+.gb61-stat-card > div > span {
+  color: var(--gb-dark-muted) !important;
+}
+
+.gb61-dashboard-welcome,
+.gb61-stat-card,
+.gb61-panel,
+.gb61-quick-card,
+.gb59-discovery-card,
+.gb-student-course-card,
+.gb-student-assessment-card,
+.gb-student-resource-card,
+.gb-student-resource-grid > *,
+.gb-academy-learning-card,
+.gb-academy-resource-row,
+.gb-academy-resource-content,
+.gb-academy-learning-empty,
+.gb-portal-card,
+.gb-portal-catalogue,
+.gb-programme-detail,
+.gb-course-public-detail,
+.gb-student-dashboard-card,
+.gb-student-profile-card,
+.gb-account-panel,
+.gb-account-card,
+.gb59-discovery-section,
+.gb-portal-empty,
+.gb-portal-loading {
+  color: var(--gb-dark-text) !important;
+  background: var(--gb-dark-panel) !important;
+  border: 1px solid var(--gb-dark-border) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+.gb61-dashboard-welcome,
+.gb-portal-page-head,
+.gb-academy-learning-intro {
+  background: linear-gradient(120deg, #142b43, #17263a) !important;
+  border: 1px solid #2f4c65 !important;
+}
+
+.gb61-dashboard-welcome :is(h1, h2, h3, p, small),
+.gb-portal-page-head :is(h1, h2, h3, p, span),
+.gb-academy-learning-intro :is(h1, h2, h3, p, span) {
+  color: var(--gb-dark-text) !important;
+}
+
+.gb61-stat-card strong,
+.gb61-section-heading :is(h1, h2, h3),
+.gb61-panel-heading :is(h1, h2, h3),
+.gb-student-course-copy :is(h2, h3, strong),
+.gb-student-assessment-card :is(h2, h3, strong),
+.gb-academy-learning-card :is(h2, h3, strong),
+.gb-portal-card :is(h2, h3, strong),
+.gb-programme-detail-copy :is(h1, h2, h3) {
+  color: var(--gb-dark-text) !important;
+}
+
+.gb61-stat-card p,
+.gb61-section-heading p,
+.gb61-panel-heading p,
+.gb-student-course-copy p,
+.gb-student-assessment-card p,
+.gb-academy-learning-card p,
+.gb-academy-resource-row small,
+.gb-portal-card small,
+.gb-programme-detail-copy p,
+.gb-portal-page-head p,
+.gb59-discovery-card p {
+  color: var(--gb-dark-muted) !important;
+}
+
+.gb61-sidebar .gb61-mobile-nav-toggle,
+.gb61-mobile-nav-toggle,
+.gb-portal-menu-toggle,
+.gb-portal-actions button,
+.gb61-signout {
+  color: var(--gb-dark-text) !important;
+  background: #1b2b41 !important;
+  border: 1px solid var(--gb-dark-border-strong) !important;
+}
+
+.gb61-sidebar-nav,
+.gb61-sidebar.gb61-menu-open .gb61-sidebar-nav {
+  background: #101b2a !important;
+}
+
+.gb61-nav-item.active {
+  box-shadow: inset 3px 0 0 var(--gb-dark-gold) !important;
+}
+
+.gb-student-course-progress,
+.gb61-progress-track,
+.gb-academy-progress-track {
+  background: #26384e !important;
+}
+
+.gb-student-course-progress span,
+.gb61-progress-track span,
+.gb-academy-progress-track span {
+  background: linear-gradient(90deg, #4e92cb, var(--gb-dark-gold)) !important;
+}
+
+/* CBT, results, corrections and challenge screens */
+.student-landing,
+.result-wrap,
+.login-wrap,
+.cbt-shell,
+.daily-admin,
+.daily-student-shell,
+.daily-student-card,
+.daily-submission,
+.daily-editor,
+.daily-submissions,
+.biltz-page,
+.biltz-shell,
+.boost-student-shell,
+.student-card,
+.result-card,
+.login-card,
+.cbt-header,
+.question-main,
+.navigator,
+.result-stat,
+.student-feedback-panel,
+.gb-review-modal,
+.gb-ai-review-modal {
+  color: var(--gb-dark-text) !important;
+  background: var(--gb-dark-bg-raised) !important;
+}
+
+.student-card,
+.result-card,
+.login-card,
+.question-main,
+.navigator,
+.daily-student-card,
+.daily-editor,
+.daily-submission,
+.daily-submissions,
+.student-feedback-panel,
+.gb-review-modal,
+.gb-ai-review-modal {
+  background: var(--gb-dark-panel) !important;
+  border: 1px solid var(--gb-dark-border) !important;
+  box-shadow: var(--gb-dark-shadow) !important;
+}
+
+.student-card :is(h1, h2, h3, h4, p, label, small, strong, span),
+.result-card :is(h1, h2, h3, h4, p, label, small, strong, span),
+.login-card :is(h1, h2, h3, h4, p, label, small, strong, span),
+.cbt-shell :is(h1, h2, h3, h4, p, label, small, strong, span),
+.daily-student-card :is(h1, h2, h3, h4, p, label, small, strong, span),
+.daily-editor :is(h1, h2, h3, h4, p, label, small, strong, span),
+.daily-submissions :is(h1, h2, h3, h4, p, label, small, strong, span) {
+  color: var(--gb-dark-text);
+}
+
+.student-card .sub,
+.result-card .sub,
+.login-card .sub,
+.cbt-shell .sub,
+.daily-student-card .sub,
+.daily-editor small,
+.daily-submissions small {
+  color: var(--gb-dark-muted) !important;
+}
+
+.student-card .student-summary > div,
+.student-card .student-summary > div span,
+.cbt-shell .cbt-option,
+.cbt-shell .navigator button,
+.review-item,
+.review-answer,
+.daily-admin-item,
+.daily-student-response,
+.daily-release-time,
+.daily-format-hint,
+.daily-preview-details {
+  background: var(--gb-dark-panel-raised) !important;
+  color: var(--gb-dark-text) !important;
+  border-color: var(--gb-dark-border) !important;
+}
+
+.cbt-shell .cbt-option:hover,
+.cbt-shell .navigator button:hover {
+  background: #20344b !important;
+}
+
+.cbt-shell .cbt-option.selected,
+.cbt-shell .navigator button.active {
+  border-color: var(--gb-dark-blue) !important;
+  background: #1a314a !important;
+}
+
+.review-answer.correct,
+.review-item.correct,
+.cbt-shell .review-answer.correct {
+  color: #b4f0ce !important;
+  background: #173628 !important;
+  border-color: #347557 !important;
+}
+
+.review-answer.wrong,
+.cbt-shell .review-answer.wrong {
+  color: #ffc4c7 !important;
+  background: #3b222b !important;
+  border-color: #82424c !important;
+}
+
+.daily-pill,
+.daily-mark-chip,
+.daily-task-label,
+.daily-note {
+  color: var(--gb-dark-muted) !important;
+}
+
+.daily-actions .btn-light,
+.cbt-shell .btn-light,
+.result-card .btn-light,
+.student-card .btn-light {
+  color: var(--gb-dark-text) !important;
+  background: #203149 !important;
+  border: 1px solid var(--gb-dark-border-strong) !important;
+}
+
+.cbt-shell .btn-primary,
+.daily-actions .btn-primary,
+.result-card .btn-primary,
+.student-card .btn-primary {
+  color: #1a2430 !important;
+  background: var(--gb-dark-gold) !important;
+  border-color: #f0cf87 !important;
+}
+
+.login-wrap {
+  background:
+    radial-gradient(ellipse at 50% 5%, rgba(47, 86, 128, .22), transparent 38rem),
+    var(--gb-dark-bg) !important;
+}
+
+.startup-fallback,
+.gb-page-loading {
+  color: var(--gb-dark-text) !important;
+  background: var(--gb-dark-bg) !important;
+}
+
+/* Shared overlays, tables, badges and empty/loading/error states */
+.modal-backdrop,
+.student-overlay,
+#modalRoot,
+#studentOverlay {
+  background: rgba(2, 6, 12, .80);
+}
+
+.modal,
+.modal-wide,
+.confirm-modal,
+.gb-modal,
+.gb-account-modal {
+  color: var(--gb-dark-text) !important;
+  background: #111b2a !important;
+  border: 1px solid var(--gb-dark-border-strong) !important;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, .50) !important;
+}
+
+.modal :is(h1, h2, h3, p, small, label, strong, span),
+.gb-modal :is(h1, h2, h3, p, small, label, strong, span) {
+  color: inherit;
+}
+
+.table-wrap,
+.table,
+.gb-table-wrap,
+.gb-data-table {
+  background: var(--gb-dark-panel) !important;
+  color: var(--gb-dark-text) !important;
+}
+
+.table th,
+.gb-data-table th {
+  color: var(--gb-dark-muted) !important;
+  background: #172438 !important;
+}
+
+.table td,
+.table th,
+.gb-data-table td,
+.gb-data-table th {
+  border-color: var(--gb-dark-border) !important;
+}
+
+.empty,
+.empty-state,
+.gb-empty,
+.gb-account-empty,
+.gb-student-empty,
+.error-banner,
+.notice,
+.system-warning {
+  color: var(--gb-dark-muted) !important;
+  background: var(--gb-dark-panel-raised) !important;
+  border-color: var(--gb-dark-border) !important;
+}
+
+.toast {
+  color: #f6f8fb !important;
+  background: #1a2b40 !important;
+  border: 1px solid var(--gb-dark-border-strong) !important;
+  box-shadow: var(--gb-dark-shadow) !important;
+}
+
+@media (max-width: 760px) {
+  .app-shell .topbar,
+  .gb61-topbar,
+  .gb61-sidebar,
+  .gb-portal-header {
+    backdrop-filter: none;
+  }
+
+  .app-shell .content,
+  .gb-portal-main.gb61-content {
+    background: transparent !important;
+  }
+
+  .app-shell .card,
+  .gb61-panel,
+  .gb-student-course-card,
+  .gb-student-assessment-card,
+  .gb-student-resource-card {
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .18) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

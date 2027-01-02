@@ -779,12 +779,35 @@ function studentAccountOpenTheoryQuestion(slug){
   const value=String(slug||'').trim();if(!value)return;
   location.href=location.pathname+'?challenge='+encodeURIComponent(value);
 }
+function studentAccountOpenFlashcards(setId){
+  state.studentFlashcardViewer={setId:String(setId||''),index:0,flipped:false};
+  render();
+}
+function studentAccountCloseFlashcards(){
+  state.studentFlashcardViewer=null;
+  render();
+}
+function studentAccountFlipFlashcard(){
+  if(!state.studentFlashcardViewer)return;
+  state.studentFlashcardViewer.flipped=!state.studentFlashcardViewer.flipped;
+  render();
+}
+function studentAccountMoveFlashcard(direction){
+  const viewer=state.studentFlashcardViewer;if(!viewer)return;
+  const resources=(state.studentAcademyData?.courses||[]).flatMap(course=>course.programmeResources||[]);
+  const resource=resources.find(row=>row.resource_type==='flashcard_set'&&String(row.resource_id)===String(viewer.setId));
+  const cards=resource?.flashcardSet?.cards||[];
+  const next=Math.max(0,Math.min(cards.length-1,Number(viewer.index||0)+Number(direction||0)));
+  state.studentFlashcardViewer={...viewer,index:next,flipped:false};
+  render();
+}
 function studentProgrammeResourcesPanel(course,resources=course.programmeResources||[],moduleId=''){
   const assessments=resources.filter(r=>r.resource_type==='assessment'&&r.assessment);
   const assignments=resources.filter(r=>r.resource_type==='assignment'&&r.assignment);
   const pools=resources.filter(r=>r.resource_type==='question_pool'&&r.questionPool);
   const theoryQuestions=resources.filter(r=>r.resource_type==='theory_question'&&r.theoryQuestion);
-  if(!assessments.length&&!assignments.length&&!pools.length&&!theoryQuestions.length)return '';
+  const flashcardSets=resources.filter(r=>r.resource_type==='flashcard_set'&&r.flashcardSet&&Array.isArray(r.flashcardSet.cards)&&r.flashcardSet.cards.length);
+  if(!assessments.length&&!assignments.length&&!pools.length&&!theoryQuestions.length&&!flashcardSets.length)return '';
   let html='';
   html+=assessments.map(r=>'<article class="gb-learning-link-card"><span>'+(window.gb62Icon?window.gb62Icon('clipboard',17):'')+'</span><div><strong>'+esc(r.assessment.title)+'</strong><small>CBT assessment'+(r.moduleTitle?' · '+esc(r.moduleTitle):'')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenAssessment(&quot;'+escAttr(r.assessment.slug)+'&quot;)">Open CBT</button></article>').join('');
   html+=assignments.map(r=>'<article class="gb-learning-link-card gb-learning-assignment-resource"><span>'+(window.gb62Icon?window.gb62Icon('file-text',17):'')+'</span><div><strong>'+esc(r.assignment.title)+'</strong><small>Assignment from Theory Questions'+(r.moduleTitle?' · '+esc(r.moduleTitle):'')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenTheoryQuestion(&quot;'+escAttr(r.assignment.slug)+'&quot;)">Open assignment</button></article>').join('');
@@ -795,6 +818,22 @@ function studentProgrammeResourcesPanel(course,resources=course.programmeResourc
     return '<article class="gb-learning-link-card"><span>'+(window.gb62Icon?window.gb62Icon('brain',17):'')+'</span><div><strong>'+esc(topic?topic.name:r.questionPool.name)+'</strong><small>'+esc(detail)+(r.moduleTitle?' · '+esc(r.moduleTitle):'')+'</small></div><button class="gb-btn gb-btn-outline" onclick="'+onclick+'">'+(topic?'Open topic':'Open pool')+'</button></article>';
   }).join('');
   html+=theoryQuestions.map(r=>'<article class="gb-learning-link-card gb-learning-theory-resource"><span>'+(window.gb62Icon?window.gb62Icon('file-text',17):'')+'</span><div><strong>'+esc(r.theoryQuestion.title)+'</strong><small>Theory Question · '+esc([r.theoryQuestion.subject,r.theoryQuestion.topic].filter(Boolean).join(' · ')||'Written response')+'</small></div><button class="gb-btn gb-btn-outline" onclick="studentAccountOpenTheoryQuestion(&quot;'+escAttr(r.theoryQuestion.slug)+'&quot;)">Open question</button></article>').join('');
+  html+=flashcardSets.map(r=>{
+    const set=r.flashcardSet,cards=set.cards||[],viewer=state.studentFlashcardViewer;
+    const isOpen=viewer&&String(viewer.setId)===String(set.id);
+    const index=isOpen?Math.max(0,Math.min(cards.length-1,Number(viewer.index)||0)):0;
+    const card=cards[index]||{};
+    const side=isOpen&&viewer.flipped?'ANSWER':'QUESTION';
+    const face=isOpen&&viewer.flipped?card.back:card.front;
+    const explanation=isOpen&&viewer.flipped&&card.explanation?'<p class="gb-flashcard-explanation">'+esc(card.explanation)+'</p>':'';
+    const detail=esc(set.exam+' · '+set.subject+' · '+set.topic+' · '+cards.length+' cards');
+    return '<section class="gb-learning-link-card gb-academy-flashcard-resource">'+
+      '<span>'+(window.gb62Icon?window.gb62Icon('layers',18):'')+'</span>'+
+      '<div class="gb-academy-flashcard-resource-copy"><strong>'+esc(set.title)+'</strong><small>'+detail+'</small>'+
+      (isOpen?'<div class="gb-flashcard-study-panel"><div class="gb-flashcard-study-meta"><span>'+side+'</span><span>Card '+(index+1)+' of '+cards.length+'</span></div><button type="button" class="gb-flashcard-face" aria-live="polite" onclick="studentAccountFlipFlashcard()">'+esc(face||'')+explanation+'</button><div class="gb-flashcard-study-actions"><button type="button" class="gb-btn gb-btn-outline" '+(index===0?'disabled':'')+' onclick="studentAccountMoveFlashcard(-1)">Previous</button><button type="button" class="gb-btn gb-btn-primary" onclick="studentAccountFlipFlashcard()">Flip card</button><button type="button" class="gb-btn gb-btn-outline" '+(index===cards.length-1?'disabled':'')+' onclick="studentAccountMoveFlashcard(1)">Next</button></div><button type="button" class="gb-text-link" onclick="studentAccountCloseFlashcards()">Close flashcards</button></div>':'')+
+      '</div>'+(isOpen?'':'<button class="gb-btn gb-btn-outline" onclick="studentAccountOpenFlashcards(&quot;'+escAttr(set.id)+'&quot;)">Study flashcards</button>')+
+      '</section>';
+  }).join('');
   return html;
 }
 

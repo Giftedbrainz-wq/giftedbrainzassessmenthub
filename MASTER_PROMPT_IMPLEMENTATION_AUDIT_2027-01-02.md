@@ -182,9 +182,11 @@ The following changes have been committed only to `master-spec-implementation-20
 - Remaining: full end-to-end tests for private access codes, historical result tokens and legacy results; confirm the separate AI Tutor remains available and unaffected.
 - Added a dedicated CBT corrections review interface with one-question-at-a-time navigation, a question navigator, and GREEN/RED/WHITE states for correct, incorrect and unanswered responses. The view reuses the existing passage renderer, rich question-stem/math renderer, answer-option mapping and protected question-image loading route. A regression test is included in `npm run check`.
 - Remaining: real-browser checks for long assessments, keyboard navigation, small-screen layouts, private/historical result access and media-loading failure states; confirm the separate AI Tutor remains available and unaffected.
+- The new correction navigator's regression test passed in GitHub Actions workflow run #53305839840 on code revision `04faac827a23004eb8d8846827566e7ec1583018` (2027-01-02).
 
 ### Verification state
 - The full GitHub Actions `npm run check` workflow passed on code revision `608a291c35df8f19b1508e794696ac3d90593cc6` (run #53291354751, 2027-01-02).
+- After the CBT corrections navigator was added, the full `npm run check` workflow passed again on code revision `04faac827a23004eb8d8846827566e7ec1583018` (run #53305839840, 2027-01-02), including `qa_master_cbt_corrections_v67.mjs`.
 - The passing suite included the existing regression tests plus the new dark-system, missed-topic-only AI Review and Academy progress tests. Static syntax checks and smoke/API-route checks passed in that run.
 - Browser visual acceptance, real student-account flows, production-like staging API checks, and migration rehearsal/rollback have **not** been performed. The green automated suite is not a substitute for these gates.
 - No production data rows were changed. No production migration was applied. No EdgeOne deployment was initiated.

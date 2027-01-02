@@ -1190,6 +1190,7 @@
     if(state.studentPersonalFlashcardReviewId)return;
     state.studentPersonalFlashcardReviewId=String(id||'');
     state.studentPersonalFlashcardsError='';
+    render();
     try{
       var result=await api('student-flashcard-review',{method:'POST',body:{id,rating}});
       if(result.card){
@@ -1210,6 +1211,7 @@
     if(state.studentPersonalFlashcardArchiveId)return;
     if(!confirm('Archive this flashcard? It will be hidden from your active revision collection.'))return;
     state.studentPersonalFlashcardArchiveId=String(id||'');
+    render();
     try{
       await api('student-flashcard-archive',{method:'POST',body:{id}});
       state.studentPersonalFlashcards=(state.studentPersonalFlashcards||[]).filter(function(item){return String(item.id)!==String(id);});
@@ -1233,12 +1235,13 @@
       var isDue=card.isDue||!Number.isFinite(Date.parse(card.next_review_at||''))||Date.parse(card.next_review_at)<=Date.now();
       var text=flipped?card.back:card.front;
       var busy=state.studentPersonalFlashcardReviewId===String(card.id);
+      var archiveBusy=state.studentPersonalFlashcardArchiveId===String(card.id);
       var ratings=isDue&&flipped
         ?'<div class="gb-personal-flashcard-ratings"><span>How well did you recall it?</span><div><button type="button" onclick="studentPersonalFlashcardReview(\''+escAttr(card.id)+'\',\'again\')" '+(busy?'disabled':'')+'>Again</button><button type="button" onclick="studentPersonalFlashcardReview(\''+escAttr(card.id)+'\',\'hard\')" '+(busy?'disabled':'')+'>Hard</button><button type="button" onclick="studentPersonalFlashcardReview(\''+escAttr(card.id)+'\',\'good\')" '+(busy?'disabled':'')+'>Good</button><button type="button" onclick="studentPersonalFlashcardReview(\''+escAttr(card.id)+'\',\'easy\')" '+(busy?'disabled':'')+'>Easy</button></div></div>'
         :isDue?'<p class="gb-personal-flashcard-hint">Flip the card to rate your recall and schedule the next review.</p>':'<p class="gb-personal-flashcard-hint">Next review: '+esc(formatDateTime(card.next_review_at))+'</p>';
       return '<article class="gb-personal-flashcard"><div class="gb-personal-flashcard-header"><div><span>'+esc(card.subject||'General')+'</span><strong>'+esc(card.topic||'Personal revision')+'</strong></div><span class="gb-personal-flashcard-state '+(isDue?'due':'scheduled')+'">'+(isDue?'Due now':'Scheduled')+'</span></div>'+
         '<button type="button" class="gb-personal-flashcard-face '+(flipped?'back':'front')+'" aria-expanded="'+(flipped?'true':'false')+'" onclick="studentPersonalFlashcardFlip(\''+escAttr(card.id)+'\')"><small>'+(flipped?'BACK':'FRONT')+'</small><strong>'+esc(text||'').replace(/\n/g,'<br>')+'</strong><span>Tap to flip</span></button>'+ratings+
-        '<div class="gb-personal-flashcard-footer"><button type="button" onclick="studentPersonalFlashcardEdit(\''+escAttr(card.id)+'\')">Edit</button><button type="button" onclick="studentPersonalFlashcardArchive(\''+escAttr(card.id)+'\')">Archive</button></div></article>';
+        '<div class="gb-personal-flashcard-footer"><button type="button" onclick="studentPersonalFlashcardEdit(\''+escAttr(card.id)+'\')">Edit</button><button type="button" onclick="studentPersonalFlashcardArchive(\''+escAttr(card.id)+'\')"'+(archiveBusy?'disabled':'')+'>Archive</button></div></article>';
     }).join('');
     var form='<form class="gb-personal-flashcard-form" onsubmit="studentPersonalFlashcardSave(event)"><div class="gb-personal-flashcard-form-heading"><div><strong>'+(draft.id?'Edit flashcard':'Create a personal flashcard')+'</strong><p>Turn a concept, formula or difficult point into a prompt and answer.</p></div>'+(draft.id?'<button type="button" class="gb-btn gb-btn-outline" onclick="studentPersonalFlashcardCancelEdit()">Cancel edit</button>':'')+'</div>'+
       '<div class="gb-personal-flashcard-fields"><label>Subject<select id="gbPersonalFlashcardSubject">'+subjectOptions.map(function(item){return '<option value="'+escAttr(item)+'" '+(draft.subject===item?'selected':'')+'>'+esc(item)+'</option>';}).join('')+'</select></label><label>Topic (optional)<input id="gbPersonalFlashcardTopic" maxlength="120" value="'+escAttr(draft.topic||'')+'" placeholder="e.g. Quadratic equations"></label>'+

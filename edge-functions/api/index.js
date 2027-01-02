@@ -59,7 +59,8 @@ async function cloudinaryAuthenticatedDeliveryUrl(context, asset) {
     format: String(asset.cloudinary_format),
     type: 'authenticated',
     timestamp,
-    expires_at: expiresAt
+    expires_at: expiresAt,
+    attachment: true
   };
   const signature = await cloudinaryUploadSignature(params, secret);
   const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(params).map(([key,value])=>[key,String(value)])), signature, api_key: apiKey });
@@ -600,6 +601,41 @@ async function studentHasEntitlement(context, studentId, resourceType, resourceI
   if (!studentId || !resourceId) return false;
   const ids = await studentEntitledResourceIds(context, studentId, resourceType);
   return ids.includes(String(resourceId));
+}
+async function studentCanAccessAcademyLesson(context, studentId, lessonId) {
+  const lessonRows = await sb(context, 'gb_academy_lessons', {
+    query: `select=id,module_id,status& id=eq.${enc(lessonId)}&status=eq.published&limit=1`.replace('& ', '&')
+  });
+  const lesson = lessonRows?.[0];
+  if (!lesson) return false;
+  const moduleRows = await sb(context, 'gb_academy_modules', {
+    query: `select=id,course_id,status&id=eq.${enc(lesson.module_id)}&status=eq.published&limit=1`
+  });
+  const module = moduleRows?.[0];
+  if (!module?.course_id) return false;
+  const courseRows = await sb(context, 'gb_academy_courses', {
+    query: `select=id,portal_programme_id,status& id=eq.${enc(module.course_id)}&status=eq.published&limit=1`.replace('& ', '&')
+  });
+  const course = courseRows?.[0];
+  if (!course || !studentAcademySubjectAllowed(await studentAcademySubjectAccess(context, studentId), course.id)) return false;
+  const programmeId = String(course.portal_programme_id || '');
+  if (programmeId) {
+    const programmeRows = await sb(context, 'gb_academy_programmes', {
+      query: `select=id,status,access_mode,price_kobo,plan_id&status=eq.published&id=eq.${enc(programmeId)}&limit=1`
+    });
+    const programme = programmeRows?.[0];
+    return Boolean(programme && await studentProgrammeAccessGranted(context, studentId, programme));
+  }
+  const enrollmentRows = await sb(context, 'gb_academy_enrollments', {
+    query: `select=id,status,enrolled_by&student_id=eq.${enc(studentId)}&course_id=eq.${enc(course.id)}&status=in.(active,completed)&limit=1`
+  });
+  if (!enrollmentRows?.length) return false;
+  const gatedRows = await sb(context, 'gb_plan_entitlements', {
+    query: `select=resource_id&resource_type=eq.course&resource_id=eq.${enc(course.id)}&limit=1`
+  });
+  if (!gatedRows?.length) return true;
+  if (enrollmentRows[0].enrolled_by === 'admin') return true;
+  return await studentHasEntitlement(context, studentId, 'course', course.id);
 }
 
 // A resource linked to a private programme is never made public merely because
@@ -2227,7 +2263,7 @@ async function handler(context) {
     // Learner-only APIs require a valid persisted student session. The UI gate is
     // backed by this server-side check so direct API calls cannot bypass sign-in.
     const learnerOnlyActions = new Set([
-      'public-quiz','public-library','public-pool','student-learning-catalogue','student-programme-question-bank','student-programme-question-bank-answer','student-programme-access','student-programme-subscription-request','attempt-start','attempt',
+      'public-quiz','public-library','public-pool','student-learning-catalogue','student-programme-question-bank','student-programme-question-bank-answer','student-programme-access','student-programme-subscription-request','student-academy-media-download','attempt-start','attempt',
       'attempt-ai-review','attempt-study-ai','attempt-study-feedback','student-mistake-book','student-ai-tutor','student-flashcards','student-flashcard-save','student-flashcard-review','student-flashcard-archive',
       'result-access','leaderboard','challenge-public','challenge-submit',
       'pool-session-start','pool-study-ai','pool-study-answer','pool-study-position','pool-study-reset','pool-practice-submit',
@@ -2867,6 +2903,42 @@ async function handler(context) {
       return json({ok:true,isCorrect:selected===correctAnswer,correctAnswer,explanation:question.explanation||'',marks:Number(question.marks)||1});
     }
 
+    if (action === 'student-academy-media-download' && request.method === 'GET') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return json({ error: 'Sign in to your Gifted Brainz account before opening this learning material.', studentAccountRequired: true }, 401);
+      const assetId = cleanText(url.searchParams.get('assetId'));
+      if (!isUuid(assetId)) return bad('Choose a valid learning material.', 400);
+      const assetRows = await sb(context, 'gb_academy_media_assets', {
+        query: `select=id,module_id,lesson_id,cloudinary_public_id,cloudinary_resource_type,cloudinary_delivery_type,cloudinary_format,cloudinary_version,original_filename,mime_type,file_size_bytes,status&id=eq.${enc(assetId)}&status=eq.attached&limit=1`
+      });
+      const asset = assetRows?.[0];
+      if (!asset?.lesson_id || asset.cloudinary_delivery_type !== 'authenticated') return bad('This learning material is unavailable.', 404);
+      const allowed = await studentCanAccessAcademyLesson(context, student.id, asset.lesson_id);
+      if (!allowed) return bad('You do not have access to this Academy learning material.', 403);
+      const signedUrl = await cloudinaryAuthenticatedDeliveryUrl(context, asset);
+      if (!signedUrl) return bad('Secure media delivery is not configured.', 503);
+      let cloudResponse;
+      try {
+        cloudResponse = await fetch(signedUrl, { method: 'GET', redirect: 'follow' });
+      } catch {
+        return bad('The learning material could not be retrieved. Please try again.', 502);
+      }
+      if (!cloudResponse.ok || !cloudResponse.body) return bad('Cloudinary could not deliver this learning material (' + cloudResponse.status + ').', 502);
+      const safeFilename = String(asset.original_filename || 'learning-material').replace(/[\\/]+/g, '_').replace(/[^a-zA-Z0-9._ ()-]/g, '_').slice(0, 150) || 'learning-material';
+      const encodedFilename = encodeURIComponent(safeFilename).replace(/['()*]/g, char => '%' + char.charCodeAt(0).toString(16).toUpperCase());
+      return new Response(cloudResponse.body, {
+        status: 200,
+        headers: {
+          ...securityHeaders,
+          'content-type': String(asset.mime_type || 'application/octet-stream'),
+          'content-disposition': 'attachment; filename="' + safeFilename.replace(/"/g, '') + '"; filename*=UTF-8\'\'' + encodedFilename,
+          'content-length': cloudResponse.headers.get('content-length') || String(Number(asset.file_size_bytes) || ''),
+          'cache-control': 'private, no-store, max-age=0',
+          'x-content-type-options': 'nosniff'
+        }
+      });
+    }
+
     if (action === 'student-academy' && request.method === 'GET') {
       const student = await studentSessionForRequest(context, request);
       if (!student) return json({ error: 'Your student session has expired. Please sign in again.', studentAccountRequired: true }, 401);
@@ -2978,14 +3050,6 @@ async function handler(context) {
         ? await sb(context, 'gb_academy_media_assets', { query: `select=id,lesson_id,cloudinary_public_id,cloudinary_resource_type,cloudinary_delivery_type,cloudinary_format,cloudinary_version,original_filename,mime_type,file_size_bytes,status&status=eq.attached&lesson_id=in.(${lessonIdsForMedia.map(enc).join(',')})` })
         : [];
       const mediaAssetByLesson = new Map((lessonMediaAssets||[]).map(asset=>[String(asset.lesson_id),asset]));
-      const signedMediaUrlByLesson = new Map();
-      for (const asset of lessonMediaAssets||[]) {
-        if (asset.cloudinary_delivery_type !== 'authenticated') continue;
-        try {
-          const signedUrl = await cloudinaryAuthenticatedDeliveryUrl(context, asset);
-          if (signedUrl) signedMediaUrlByLesson.set(String(asset.lesson_id), signedUrl);
-        } catch {}
-      }
       const quizIds = [...new Set(lessonRows.map(l=>String(l.linked_quiz_id||'')).filter(Boolean))];
       const quizRows = quizIds.length ? await sb(context, 'quizzes', { query: `select=id,slug,title,status&id=in.(${quizIds.map(enc).join(',')})&status=eq.published` }) : [];
       const quizMap = new Map((quizRows||[]).map(q=>[String(q.id),q]));
@@ -3035,7 +3099,7 @@ async function handler(context) {
           ...module,
           lessons:lessonRows.filter(l=>String(l.module_id)===String(module.id)).map(lesson=>({
             ...lesson,
-            resource_url:mediaAssetByLesson.has(String(lesson.id))?(signedMediaUrlByLesson.get(String(lesson.id))||''):lesson.resource_url,
+            resource_url:mediaAssetByLesson.has(String(lesson.id))?('/api?action=student-academy-media-download&assetId='+encodeURIComponent(mediaAssetByLesson.get(String(lesson.id)).id)):lesson.resource_url,
             progress:progressMap.get(String(lesson.id))||null,
             linkedQuiz:lesson.linked_quiz_id?(quizMap.has(String(lesson.linked_quiz_id))?{...quizMap.get(String(lesson.linked_quiz_id)),completed:submittedQuizIds.has(String(lesson.linked_quiz_id))}:null):null
           }))

@@ -14,7 +14,7 @@ assert.match(app, /academyChooseTopicResource\(kind\)[\s\S]*?kind==='flashcards'
 assert.match(app, /function academyRenderFlashcardDraftCards\(/);
 assert.match(app, /2–24 cards/);
 assert.match(app, /lessonContent=GB_ACADEMY_FLASHCARD_PREFIX\+JSON\.stringify\(\{version:1,cards\}\)/);
-assert.match(app, /lessonType='article'/, 'Flashcard records stay compatible with the existing Academy lesson type.');
+assert.match(app, /lessonType=flashcardMode\?'article'/, 'Flashcard records stay compatible with the existing Academy lesson type.');
 assert.match(app, /lessonContent\.length>30000/);
 assert.match(app, /Each flashcard side must be 450 characters or fewer/);
 assert.match(app, /flashcardSet\?'Interactive flashcard set'/, 'Admin resource lists must identify flashcard sets separately.');

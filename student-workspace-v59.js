@@ -35,6 +35,15 @@
     studentTutorTopic:state.studentTutorTopic||'',
     studentTutorBusy:false,
     studentTutorError:'',
+    studentPersonalFlashcards:Array.isArray(state.studentPersonalFlashcards)?state.studentPersonalFlashcards:[],
+    studentPersonalFlashcardsLoaded:Boolean(state.studentPersonalFlashcardsLoaded),
+    studentPersonalFlashcardsLoading:false,
+    studentPersonalFlashcardsError:'',
+    studentPersonalFlashcardsSaving:false,
+    studentPersonalFlashcardReviewId:'',
+    studentPersonalFlashcardArchiveId:'',
+    studentPersonalFlashcardFaces:state.studentPersonalFlashcardFaces||{},
+    studentPersonalFlashcardDraft:state.studentPersonalFlashcardDraft||{id:'',subject:'General',topic:'',front:'',back:''},
     studentDashboardError:''
   });
 
@@ -188,6 +197,7 @@
     if(page==='services'&&!state.studentEngagementData&&!state.studentEngagementLoading)loadStudentEngagementData(true);
     if(page==='results')loadStudentResultsPage(0,true);
     if(page==='preparation'&&!state.studentMistakeBook&&!state.studentMistakeBookLoading)loadStudentMistakeBook(true);
+    if(page==='preparation'&&!state.studentPersonalFlashcardsLoaded&&!state.studentPersonalFlashcardsLoading)loadStudentPersonalFlashcards(true);
   }
 
   function studentOpenLearningCatalogue(page){
@@ -1105,6 +1115,143 @@
   }
 
 
+
+  async function loadStudentPersonalFlashcards(showLoading){
+    if(state.studentPersonalFlashcardsLoading)return;
+    state.studentPersonalFlashcardsLoading=true;
+    state.studentPersonalFlashcardsError='';
+    if(showLoading)render();
+    try{
+      var response=await api('student-flashcards');
+      state.studentPersonalFlashcards=Array.isArray(response.cards)?response.cards:[];
+      state.studentPersonalFlashcardsLoaded=true;
+    }catch(error){
+      if(handleStudentSessionError(error))return;
+      state.studentPersonalFlashcardsError=error.message||'Your personal flashcards could not be loaded.';
+    }finally{
+      state.studentPersonalFlashcardsLoading=false;
+      if(state.studentPortalPage==='preparation')render();
+    }
+  }
+
+  function studentPersonalFlashcardEdit(id){
+    var card=(state.studentPersonalFlashcards||[]).find(function(item){return String(item.id)===String(id);});
+    if(!card)return;
+    state.studentPersonalFlashcardDraft={id:card.id,subject:card.subject||'General',topic:card.topic||'',front:card.front||'',back:card.back||''};
+    render();
+    document.getElementById('gbPersonalFlashcardFront')?.focus();
+  }
+
+  function studentPersonalFlashcardCancelEdit(){
+    state.studentPersonalFlashcardDraft={id:'',subject:'General',topic:'',front:'',back:''};
+    render();
+  }
+
+  async function studentPersonalFlashcardSave(event){
+    if(event&&typeof event.preventDefault==='function')event.preventDefault();
+    if(state.studentPersonalFlashcardsSaving)return;
+    var draft=state.studentPersonalFlashcardDraft||{};
+    var front=String(document.getElementById('gbPersonalFlashcardFront')?.value||'').trim();
+    var back=String(document.getElementById('gbPersonalFlashcardBack')?.value||'').trim();
+    var subject=String(document.getElementById('gbPersonalFlashcardSubject')?.value||'General').trim();
+    var topic=String(document.getElementById('gbPersonalFlashcardTopic')?.value||'').trim();
+    if(!front||!back){toast('Enter both sides of the flashcard.');return;}
+    state.studentPersonalFlashcardsSaving=true;
+    state.studentPersonalFlashcardsError='';
+    render();
+    try{
+      var result=await api('student-flashcard-save',{method:'POST',body:{id:draft.id||'',subject,topic,front,back}});
+      if(result.card){
+        var cards=Array.isArray(state.studentPersonalFlashcards)?state.studentPersonalFlashcards.slice():[];
+        var index=cards.findIndex(function(item){return String(item.id)===String(result.card.id);});
+        if(index>=0)cards[index]=result.card;else cards.unshift(result.card);
+        state.studentPersonalFlashcards=cards;
+      }
+      state.studentPersonalFlashcardDraft={id:'',subject:'General',topic:'',front:'',back:''};
+      toast('Flashcard saved.');
+    }catch(error){
+      if(handleStudentSessionError(error))return;
+      state.studentPersonalFlashcardsError=error.message||'The flashcard could not be saved.';
+    }finally{
+      state.studentPersonalFlashcardsSaving=false;
+      if(state.studentPortalPage==='preparation')render();
+    }
+  }
+
+  function studentPersonalFlashcardFlip(id){
+    var key=String(id||'');
+    state.studentPersonalFlashcardFaces=state.studentPersonalFlashcardFaces||{};
+    state.studentPersonalFlashcardFaces[key]=!state.studentPersonalFlashcardFaces[key];
+    render();
+  }
+
+  async function studentPersonalFlashcardReview(id,rating){
+    if(state.studentPersonalFlashcardReviewId)return;
+    state.studentPersonalFlashcardReviewId=String(id||'');
+    state.studentPersonalFlashcardsError='';
+    try{
+      var result=await api('student-flashcard-review',{method:'POST',body:{id,rating}});
+      if(result.card){
+        state.studentPersonalFlashcards=(state.studentPersonalFlashcards||[]).map(function(item){return String(item.id)===String(result.card.id)?Object.assign({},item,result.card,{isDue:false}):item;});
+        state.studentPersonalFlashcardFaces[String(id)]=false;
+      }
+      toast('Review saved. Your next review date has been updated.');
+    }catch(error){
+      if(handleStudentSessionError(error))return;
+      state.studentPersonalFlashcardsError=error.message||'Your review could not be saved.';
+    }finally{
+      state.studentPersonalFlashcardReviewId='';
+      if(state.studentPortalPage==='preparation')render();
+    }
+  }
+
+  async function studentPersonalFlashcardArchive(id){
+    if(state.studentPersonalFlashcardArchiveId)return;
+    if(!confirm('Archive this flashcard? It will be hidden from your active revision collection.'))return;
+    state.studentPersonalFlashcardArchiveId=String(id||'');
+    try{
+      await api('student-flashcard-archive',{method:'POST',body:{id}});
+      state.studentPersonalFlashcards=(state.studentPersonalFlashcards||[]).filter(function(item){return String(item.id)!==String(id);});
+      toast('Flashcard archived.');
+    }catch(error){
+      if(handleStudentSessionError(error))return;
+      state.studentPersonalFlashcardsError=error.message||'The flashcard could not be archived.';
+    }finally{
+      state.studentPersonalFlashcardArchiveId='';
+      if(state.studentPortalPage==='preparation')render();
+    }
+  }
+
+  function studentAccountPersonalFlashcardsPanel(){
+    var cards=Array.isArray(state.studentPersonalFlashcards)?state.studentPersonalFlashcards:[];
+    var due=cards.filter(function(item){return item.isDue||!Number.isFinite(Date.parse(item.next_review_at||''))||Date.parse(item.next_review_at)<=Date.now();});
+    var draft=state.studentPersonalFlashcardDraft||{id:'',subject:'General',topic:'',front:'',back:''};
+    var subjectOptions=['General','Use of English','Mathematics','Physics','Chemistry','Biology','Economics','Government','Literature','Christian Religious Studies'];
+    var cardHtml=cards.map(function(card){
+      var flipped=Boolean(state.studentPersonalFlashcardFaces&&state.studentPersonalFlashcardFaces[String(card.id)]);
+      var isDue=card.isDue||!Number.isFinite(Date.parse(card.next_review_at||''))||Date.parse(card.next_review_at)<=Date.now();
+      var text=flipped?card.back:card.front;
+      var busy=state.studentPersonalFlashcardReviewId===String(card.id);
+      var ratings=isDue&&flipped
+        ?'<div class="gb-personal-flashcard-ratings"><span>How well did you recall it?</span><div><button type="button" onclick="studentPersonalFlashcardReview(\''+escAttr(card.id)+'\',\'again\')" '+(busy?'disabled':'')+'>Again</button><button type="button" onclick="studentPersonalFlashcardReview(\''+escAttr(card.id)+'\',\'hard\')" '+(busy?'disabled':'')+'>Hard</button><button type="button" onclick="studentPersonalFlashcardReview(\''+escAttr(card.id)+'\',\'good\')" '+(busy?'disabled':'')+'>Good</button><button type="button" onclick="studentPersonalFlashcardReview(\''+escAttr(card.id)+'\',\'easy\')" '+(busy?'disabled':'')+'>Easy</button></div></div>'
+        :isDue?'<p class="gb-personal-flashcard-hint">Flip the card to rate your recall and schedule the next review.</p>':'<p class="gb-personal-flashcard-hint">Next review: '+esc(formatDateTime(card.next_review_at))+'</p>';
+      return '<article class="gb-personal-flashcard"><div class="gb-personal-flashcard-header"><div><span>'+esc(card.subject||'General')+'</span><strong>'+esc(card.topic||'Personal revision')+'</strong></div><span class="gb-personal-flashcard-state '+(isDue?'due':'scheduled')+'">'+(isDue?'Due now':'Scheduled')+'</span></div>'+
+        '<button type="button" class="gb-personal-flashcard-face '+(flipped?'back':'front')+'" aria-expanded="'+(flipped?'true':'false')+'" onclick="studentPersonalFlashcardFlip(\''+escAttr(card.id)+'\')"><small>'+(flipped?'BACK':'FRONT')+'</small><strong>'+esc(text||'').replace(/\n/g,'<br>')+'</strong><span>Tap to flip</span></button>'+ratings+
+        '<div class="gb-personal-flashcard-footer"><button type="button" onclick="studentPersonalFlashcardEdit(\''+escAttr(card.id)+'\')">Edit</button><button type="button" onclick="studentPersonalFlashcardArchive(\''+escAttr(card.id)+'\')">Archive</button></div></article>';
+    }).join('');
+    var form='<form class="gb-personal-flashcard-form" onsubmit="studentPersonalFlashcardSave(event)"><div class="gb-personal-flashcard-form-heading"><div><strong>'+(draft.id?'Edit flashcard':'Create a personal flashcard')+'</strong><p>Turn a concept, formula or difficult point into a prompt and answer.</p></div>'+(draft.id?'<button type="button" class="gb-btn gb-btn-outline" onclick="studentPersonalFlashcardCancelEdit()">Cancel edit</button>':'')+'</div>'+
+      '<div class="gb-personal-flashcard-fields"><label>Subject<select id="gbPersonalFlashcardSubject">'+subjectOptions.map(function(item){return '<option value="'+escAttr(item)+'" '+(draft.subject===item?'selected':'')+'>'+esc(item)+'</option>';}).join('')+'</select></label><label>Topic (optional)<input id="gbPersonalFlashcardTopic" maxlength="120" value="'+escAttr(draft.topic||'')+'" placeholder="e.g. Quadratic equations"></label>'+
+      '<label>Front / prompt<textarea id="gbPersonalFlashcardFront" rows="3" maxlength="1500" placeholder="What should you recall?">'+esc(draft.front||'')+'</textarea></label><label>Back / answer<textarea id="gbPersonalFlashcardBack" rows="3" maxlength="1500" placeholder="Write the answer or explanation">'+esc(draft.back||'')+'</textarea></label></div>'+
+      '<div class="gb-personal-flashcard-form-footer"><small>Up to 500 active cards per student. Your cards are private to your account.</small><button type="submit" class="gb-btn gb-btn-navy" '+(state.studentPersonalFlashcardsSaving?'disabled':'')+'>'+(state.studentPersonalFlashcardsSaving?'Saving…':draft.id?'Save changes':'Save flashcard')+'</button></div></form>';
+    var body=state.studentPersonalFlashcardsLoading&&!state.studentPersonalFlashcardsLoaded
+      ?'<div class="gb-page-loading"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading your personal flashcards…</span></div>'
+      :state.studentPersonalFlashcardsError?dataWarning('Personal flashcards could not be loaded.',state.studentPersonalFlashcardsError,'loadStudentPersonalFlashcards(true)')
+      :cards.length?'<div class="gb-personal-flashcard-summary"><span>'+cards.length+' active cards</span><span>'+due.length+' due for review</span></div><div class="gb-personal-flashcard-grid">'+cardHtml+'</div>'
+      :'<div class="gb-preparation-empty"><h3>Your revision collection is empty</h3><p>Create your first personal flashcard to begin a spaced-review collection.</p></div>';
+    return '<section class="gb-personal-flashcard-section"><div class="gb-preparation-section-heading"><div><span class="gb-portal-kicker">PERSONAL REVISION</span><h2>My flashcards</h2><p>Create your own question-and-answer cards and review them on a spaced schedule.</p></div><button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentPersonalFlashcards(true)">Refresh</button></div>'+
+      (state.studentPersonalFlashcardsError&&state.studentPersonalFlashcardsLoaded?'<div class="gb-preparation-tutor-error" role="alert">'+esc(state.studentPersonalFlashcardsError)+'</div>':'')+body+form+'</section>';
+  }
+
   function studentAccountTutorClear(){
     state.studentTutorMessages=[];
     state.studentTutorError='';
@@ -1186,7 +1333,7 @@
       if(!hasAnalysedAttempts)content+='<p class="gb-preparation-limit-note">Only released assessments with correction review enabled are included.</p>';
     }
     return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('YOUR LEARNING PLAN','Preparation Centre','Use your assessment feedback to identify topics that need more attention. The Mistake Book includes incorrect and unanswered questions from released assessments.')+
-      '<div class="gb-preparation-section-heading"><div><span class="gb-portal-kicker">MISTAKE BOOK</span><h2>Topics to revisit</h2><p>Open the original correction report for the full question, answer options, explanations, passages and diagrams.</p></div><button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentMistakeBook(true)">Refresh</button></div>'+content+studentAccountTutorPanel()+'</section>');
+      '<div class="gb-preparation-section-heading"><div><span class="gb-portal-kicker">MISTAKE BOOK</span><h2>Topics to revisit</h2><p>Open the original correction report for the full question, answer options, explanations, passages and diagrams.</p></div><button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentMistakeBook(true)">Refresh</button></div>'+content+studentAccountTutorPanel()+studentAccountPersonalFlashcardsPanel()+'</section>');
   }
 
   function studentAccountServicesPage(){
@@ -1285,6 +1432,13 @@
   window.loadStudentMistakeBook=loadStudentMistakeBook;
   window.studentAccountTutorSend=studentAccountTutorSend;
   window.studentAccountTutorClear=studentAccountTutorClear;
+  window.loadStudentPersonalFlashcards=loadStudentPersonalFlashcards;
+  window.studentPersonalFlashcardSave=studentPersonalFlashcardSave;
+  window.studentPersonalFlashcardEdit=studentPersonalFlashcardEdit;
+  window.studentPersonalFlashcardCancelEdit=studentPersonalFlashcardCancelEdit;
+  window.studentPersonalFlashcardFlip=studentPersonalFlashcardFlip;
+  window.studentPersonalFlashcardReview=studentPersonalFlashcardReview;
+  window.studentPersonalFlashcardArchive=studentPersonalFlashcardArchive;
   window.loadStudentEngagementData=loadStudentEngagementData;
   window.loadStudentAcademyData=loadStudentAcademyData;
   window.loadStudentAccountDashboard=loadStudentAccountDashboard;

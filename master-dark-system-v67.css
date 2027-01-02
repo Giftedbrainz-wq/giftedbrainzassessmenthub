@@ -1655,3 +1655,175 @@ option {
   .gb-preparation-mistake-links { flex-direction: column; }
   .gb-preparation-mistake-result-link { width: 100%; }
 }
+
+
+/* Separate conversational AI Tutor in the Preparation Centre. */
+.gb-preparation-tutor-panel {
+  display: grid;
+  gap: 14px;
+  margin-top: 26px;
+  padding: 18px;
+  border: 1px solid var(--gb-dark-border);
+  border-radius: 17px;
+  background: var(--gb-dark-card);
+}
+.gb-preparation-tutor-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.gb-preparation-tutor-heading h2 {
+  margin: 4px 0;
+  color: var(--gb-dark-text);
+}
+.gb-preparation-tutor-heading p {
+  margin: 3px 0 0;
+  color: var(--gb-dark-muted);
+  font-size: .84rem;
+  line-height: 1.55;
+}
+.gb-preparation-tutor-heading button:disabled { opacity: .4; cursor: not-allowed; }
+.gb-preparation-tutor-transcript {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-height: 150px;
+  max-height: 430px;
+  padding: 13px;
+  overflow: auto;
+  border: 1px solid var(--gb-dark-border);
+  border-radius: 13px;
+  background: var(--gb-dark-panel);
+  overscroll-behavior: contain;
+}
+.gb-preparation-tutor-welcome {
+  align-self: center;
+  max-width: 580px;
+  margin: auto;
+  padding: 15px;
+  color: var(--gb-dark-text);
+  text-align: center;
+}
+.gb-preparation-tutor-welcome p {
+  margin: 7px 0 0;
+  color: var(--gb-dark-muted);
+  font-size: .86rem;
+  line-height: 1.65;
+}
+.gb-preparation-tutor-message {
+  width: min(88%, 700px);
+  padding: 11px 13px;
+  border: 1px solid var(--gb-dark-border);
+  border-radius: 12px;
+  background: var(--gb-dark-card);
+  color: var(--gb-dark-text);
+  overflow-wrap: anywhere;
+}
+.gb-preparation-tutor-message.student {
+  justify-self: end;
+  border-color: #375f88;
+  background: #172e47;
+}
+.gb-preparation-tutor-message.assistant { justify-self: start; }
+.gb-preparation-tutor-message > span {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--gb-dark-blue);
+  font-size: .64rem;
+  font-weight: 850;
+  letter-spacing: .08em;
+}
+.gb-preparation-tutor-message.student > span { color: #b6d3f1; }
+.gb-preparation-tutor-message > div {
+  color: var(--gb-dark-text);
+  font-size: .85rem;
+  line-height: 1.7;
+}
+.gb-preparation-tutor-message > div > :first-child { margin-top: 0; }
+.gb-preparation-tutor-message > div > :last-child { margin-bottom: 0; }
+.gb-preparation-tutor-message p { margin: 7px 0; }
+.gb-preparation-tutor-message ul,
+.gb-preparation-tutor-message ol { padding-left: 20px; }
+.gb-preparation-tutor-message code {
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: var(--gb-dark-panel);
+}
+.gb-preparation-tutor-form {
+  display: grid;
+  gap: 11px;
+}
+.gb-preparation-tutor-context {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+.gb-preparation-tutor-context label,
+.gb-preparation-tutor-prompt {
+  display: grid;
+  gap: 6px;
+  color: var(--gb-dark-muted);
+  font-size: .78rem;
+  font-weight: 750;
+}
+.gb-preparation-tutor-context input,
+.gb-preparation-tutor-context select,
+.gb-preparation-tutor-prompt textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--gb-dark-border);
+  border-radius: 9px;
+  background: var(--gb-dark-panel);
+  color: var(--gb-dark-text);
+  font: inherit;
+  font-size: .85rem;
+}
+.gb-preparation-tutor-prompt textarea {
+  min-height: 86px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.gb-preparation-tutor-context input:focus-visible,
+.gb-preparation-tutor-context select:focus-visible,
+.gb-preparation-tutor-prompt textarea:focus-visible {
+  outline: 3px solid #8dc5ff;
+  outline-offset: 2px;
+}
+.gb-preparation-tutor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gb-preparation-tutor-actions small {
+  max-width: 520px;
+  color: var(--gb-dark-muted);
+  font-size: .7rem;
+  line-height: 1.5;
+}
+.gb-preparation-tutor-actions button:disabled { opacity: .55; cursor: wait; }
+.gb-preparation-tutor-error {
+  padding: 9px 11px;
+  border: 1px solid #8b3b3b;
+  border-radius: 9px;
+  background: #482424;
+  color: #ffd0cc;
+  font-size: .8rem;
+}
+.gb-preparation-tutor-privacy {
+  margin: -4px 0 0;
+  color: var(--gb-dark-muted);
+  font-size: .68rem;
+  line-height: 1.5;
+}
+@media (max-width: 620px) {
+  .gb-preparation-tutor-panel { padding: 12px; }
+  .gb-preparation-tutor-heading { flex-direction: column; }
+  .gb-preparation-tutor-transcript { padding: 9px; }
+  .gb-preparation-tutor-message { width: 96%; padding: 9px 10px; }
+  .gb-preparation-tutor-context { grid-template-columns: minmax(0, 1fr); }
+  .gb-preparation-tutor-actions { align-items: stretch; flex-direction: column; }
+  .gb-preparation-tutor-actions .gb-btn { width: 100%; }
+}

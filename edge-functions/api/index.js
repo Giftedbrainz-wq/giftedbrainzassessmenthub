@@ -2263,7 +2263,7 @@ async function handler(context) {
     // Learner-only APIs require a valid persisted student session. The UI gate is
     // backed by this server-side check so direct API calls cannot bypass sign-in.
     const learnerOnlyActions = new Set([
-      'public-quiz','public-library','public-pool','student-learning-catalogue','student-programme-question-bank','student-programme-question-bank-answer','student-programme-access','student-programme-subscription-request','student-academy-media-download','attempt-start','attempt',
+      'public-quiz','public-library','public-pool','student-learning-catalogue','student-programme-question-bank','student-programme-question-bank-answer','student-programme-access','student-programme-subscription-request','student-academy-media-download','student-study-plan','student-study-plan-save','student-study-plan-generate','student-study-plan-item-update','student-study-session-start','student-study-session-stop','attempt-start','attempt',
       'attempt-ai-review','attempt-study-ai','attempt-study-feedback','student-mistake-book','student-ai-tutor','student-flashcards','student-flashcard-save','student-flashcard-review','student-flashcard-archive',
       'result-access','leaderboard','challenge-public','challenge-submit',
       'pool-session-start','pool-study-ai','pool-study-answer','pool-study-position','pool-study-reset','pool-practice-submit',
@@ -2939,6 +2939,204 @@ async function handler(context) {
           'x-content-type-options': 'nosniff'
         }
       });
+    }
+
+    if (action === 'student-study-plan' && request.method === 'GET') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return json({ error: 'Sign in to open your study planner.', studentAccountRequired: true }, 401);
+      const planRows = await sb(context, 'gb_student_study_plans', {
+        query: `select=*&student_id=eq.${enc(student.id)}&limit=1`
+      });
+      const plan = planRows?.[0] || null;
+      if (!plan) return json({ plan: null, items: [], sessions: [], approvedSubjects: [] });
+      const [items, sessions, syllabus] = await Promise.all([
+        sbAll(context, 'gb_student_study_plan_items', `select=*&plan_id=eq.${enc(plan.id)}&student_id=eq.${enc(student.id)}&order=scheduled_date.asc,created_at.asc`, 500, 10000),
+        sbAll(context, 'gb_student_study_sessions', `select=id,plan_item_id,started_at,ended_at,duration_seconds,source&plan_id=eq.${enc(plan.id)}&student_id=eq.${enc(student.id)}&order=started_at.desc`, 200, 5000),
+        sbAll(context, 'gb_exam_syllabus_topics', `select=id,subject,topic,subtopic,description&exam_type=eq.${enc(plan.exam_type)}&review_status=eq.approved&order=subject.asc,sort_order.asc,topic.asc`, 500, 20000)
+      ]);
+      const approvedSubjects = [...new Set((syllabus||[]).map(row=>String(row.subject||'').trim()).filter(Boolean))];
+      return json({ plan, items: items||[], sessions: sessions||[], approvedSubjects, syllabus: syllabus||[] });
+    }
+
+    if (action === 'student-study-plan-save' && request.method === 'POST') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return json({ error: 'Sign in to save your study plan.', studentAccountRequired: true }, 401);
+      const examType = cleanText(body.examType).slice(0,60);
+      const targetDate = cleanText(body.targetDate);
+      const minutesPerDay = Math.floor(Number(body.minutesPerDay));
+      const days = [...new Set((Array.isArray(body.preferredDays)?body.preferredDays:[]).map(Number).filter(day=>Number.isInteger(day)&&day>=1&&day<=7))].sort();
+      const startTime = cleanText(body.preferredStartTime || '18:00');
+      const timezone = cleanText(body.timezone || 'Africa/Lagos').slice(0,80);
+      const subjects = [...new Set((Array.isArray(body.selectedSubjects)?body.selectedSubjects:[]).map(value=>cleanText(value).slice(0,90)).filter(Boolean))].slice(0,30);
+      const dateMatch = /^\d{4}-\d{2}-\d{2}$/.test(targetDate);
+      const dateParts = dateMatch ? targetDate.split('-').map(Number) : [];
+      const dateValid = dateParts.length===3 && new Date(Date.UTC(dateParts[0],dateParts[1]-1,dateParts[2])).toISOString().slice(0,10)===targetDate;
+      let timezoneValid = false;
+      try { new Intl.DateTimeFormat('en-US',{timeZone:timezone}).format(new Date()); timezoneValid = true; } catch {}
+      if (!examType) return bad('Choose the examination you are preparing for.');
+      if (!dateValid || targetDate < new Intl.DateTimeFormat('en-CA',{timeZone:timezoneValid?timezone:'Africa/Lagos'}).format(new Date())) return bad('Choose a valid target examination date that is today or later.');
+      if (!Number.isInteger(minutesPerDay) || minutesPerDay<15 || minutesPerDay>360) return bad('Set your daily study target between 15 and 360 minutes.');
+      if (!days.length) return bad('Choose at least one preferred study day.');
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)) return bad('Choose a valid preferred start time.');
+      if (!timezoneValid) return bad('Choose a valid time zone.');
+      const now = new Date().toISOString();
+      const saved = await sb(context, 'gb_student_study_plans', {
+        method:'POST',
+        query:'on_conflict=student_id&select=*',
+        body:{
+          student_id:student.id,exam_type:examType,target_date:targetDate,
+          minutes_per_day:minutesPerDay,preferred_study_days:days,
+          preferred_start_time:startTime+':00',timezone,
+          selected_subjects:subjects,status:'active',updated_at:now
+        },
+        headers:{prefer:'resolution=merge-duplicates,return=representation'}
+      });
+      if (!saved?.[0]) return bad('Your study plan could not be saved. Please try again.',500);
+      return json({ ok:true,plan:saved[0] });
+    }
+
+    if (action === 'student-study-plan-generate' && request.method === 'POST') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return json({ error: 'Sign in to generate your study plan.', studentAccountRequired: true }, 401);
+      const planRows = await sb(context, 'gb_student_study_plans', {
+        query: `select=*&student_id=eq.${enc(student.id)}&limit=1`
+      });
+      const plan = planRows?.[0];
+      if (!plan) return bad('Save your study-plan preferences before generating a timetable.',409);
+      if (plan.status !== 'active') return bad('Resume your study plan before generating study sessions.',409);
+      const timezone = String(plan.timezone||'Africa/Lagos');
+      const parts = new Intl.DateTimeFormat('en-CA',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+      const part = key=>parts.find(item=>item.type===key)?.value||'';
+      const today = part('year')+'-'+part('month')+'-'+part('day');
+      if (String(plan.target_date)<today) return bad('Your target date has passed. Update it before generating a timetable.',409);
+      const preferredDays = new Set((plan.preferred_study_days||[]).map(Number));
+      const subjects = Array.isArray(plan.selected_subjects)?plan.selected_subjects:[];
+      const subjectFilter = subjects.length ? '&subject=in.('+subjects.map(enc).join(',')+')' : '';
+      const syllabus = await sbAll(context,'gb_exam_syllabus_topics',
+        `select=id,exam_type,subject,topic,subtopic&exam_type=eq.${enc(plan.exam_type)}&review_status=eq.approved${subjectFilter}&order=subject.asc,sort_order.asc,topic.asc`,500,20000);
+      if (!syllabus?.length) return bad('There are no administrator-approved syllabus topics for this exam and subject selection yet.',409);
+      const existing = await sb(context,'gb_student_study_plan_items',{
+        query:`select=id&plan_id=eq.${enc(plan.id)}&student_id=eq.${enc(student.id)}&status=in.(planned,in_progress,completed)&limit=1`
+      });
+      if (existing?.length && body.confirmReplace !== true) return json({ ok:false,needsConfirmation:true,message:'A timetable already exists. Regenerating will replace only future tasks that are still planned; completed, in-progress and past tasks will be preserved.' });
+      if (existing?.length && body.confirmReplace === true) {
+        await sb(context,'gb_student_study_plan_items',{
+          method:'DELETE',
+          query:`plan_id=eq.${enc(plan.id)}&student_id=eq.${enc(student.id)}&status=eq.planned&scheduled_date=gte.${today}`
+        });
+      }
+      const slotsPerDay=Math.max(1,Math.min(4,Math.floor(Number(plan.minutes_per_day||60)/30)));
+      const duration=Math.max(15,Math.min(90,Math.floor(Number(plan.minutes_per_day||60)/slotsPerDay)));
+      const generated=[];
+      let dateCursor=new Date(today+'T12:00:00.000Z');
+      const endDate=new Date(String(plan.target_date)+'T12:00:00.000Z');
+      let topicCursor=0;
+      while(dateCursor<=endDate && generated.length<500){
+        const isoDay=dateCursor.getUTCDay()===0?7:dateCursor.getUTCDay();
+        if(preferredDays.has(isoDay)){
+          for(let slot=0;slot<slotsPerDay && generated.length<500;slot++){
+            const topic=syllabus[topicCursor%syllabus.length];
+            generated.push({
+              plan_id:plan.id,student_id:student.id,syllabus_topic_id:topic.id,
+              exam_type:plan.exam_type,subject:topic.subject,topic:topic.topic,
+              subtopic:topic.subtopic||'',scheduled_date:dateCursor.toISOString().slice(0,10),
+              planned_minutes:duration,status:'planned',created_at:new Date().toISOString(),updated_at:new Date().toISOString()
+            });
+            topicCursor++;
+          }
+        }
+        dateCursor.setUTCDate(dateCursor.getUTCDate()+1);
+      }
+      if(!generated.length)return bad('No preferred study days fall between today and your target date.',409);
+      const saved=await sb(context,'gb_student_study_plan_items',{
+        method:'POST',
+        query:'on_conflict=plan_id,scheduled_date,syllabus_topic_id&select=id,scheduled_date,subject,topic,planned_minutes,status',
+        body:generated,
+        headers:{prefer:'resolution=ignore-duplicates,return=representation'}
+      });
+      return json({ok:true,created:(saved||[]).length,items:saved||[],capped:generated.length>=500});
+    }
+
+    if (action === 'student-study-plan-item-update' && request.method === 'POST') {
+      const student = await studentSessionForRequest(context, request);
+      if (!student) return json({ error: 'Sign in to update your study plan.', studentAccountRequired: true }, 401);
+      const itemId=cleanText(body.itemId),status=cleanText(body.status);
+      if(!isUuid(itemId))return bad('Choose a valid study task.');
+      if(!['planned','completed','skipped'].includes(status))return bad('Choose a valid study task status.');
+      const rows=await sb(context,'gb_student_study_plan_items',{
+        query:`select=id,scheduled_date,status& id=eq.${enc(itemId)}&student_id=eq.${enc(student.id)}&limit=1`.replace('& ','&')
+      });
+      const item=rows?.[0];if(!item)return bad('Study task not found.',404);
+      const now=new Date().toISOString();
+      const update={status,updated_at:now};
+      if(status==='completed'){update.completed_at=now;}
+      else if(status==='planned'){update.completed_at=null;update.started_at=null;}
+      const nextDate=cleanText(body.scheduledDate);
+      if(nextDate){
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(nextDate))return bad('Choose a valid rescheduled date.');
+        if(nextDate<item.scheduled_date)return bad('A study task can only be moved to today or a future date.');
+        const currentLocal=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Lagos'}).format(new Date());
+        if(nextDate<currentLocal)return bad('Choose today or a future date for this study task.');
+        update.rescheduled_from=item.scheduled_date;
+        update.scheduled_date=nextDate;
+        update.status='planned';update.started_at=null;update.completed_at=null;
+      }
+      try{
+        const updated=await sb(context,'gb_student_study_plan_items',{
+          method:'PATCH',
+          query:`id=eq.${enc(itemId)}&student_id=eq.${enc(student.id)}&select=*`,
+          body:update,
+          headers:{prefer:'return=representation'}
+        });
+        if(!updated?.length)return bad('Study task could not be updated.',500);
+        return json({ok:true,item:updated[0]});
+      }catch(error){
+        return bad('That date already contains this topic. Choose another date.',409);
+      }
+    }
+
+    if (action === 'student-study-session-start' && request.method === 'POST') {
+      const student=await studentSessionForRequest(context,request);
+      if(!student)return json({error:'Sign in to start your study timer.',studentAccountRequired:true},401);
+      const itemId=cleanText(body.itemId);
+      if(!isUuid(itemId))return bad('Choose a valid study task before starting the timer.');
+      const rows=await sb(context,'gb_student_study_plan_items',{
+        query:`select=id,plan_id,status& id=eq.${enc(itemId)}&student_id=eq.${enc(student.id)}&limit=1`
+      });
+      const item=rows?.[0];
+      if(!item||!['planned','in_progress'].includes(item.status))return bad('This study task cannot be timed.',409);
+      const now=new Date().toISOString();
+      try{
+        const sessions=await sb(context,'gb_student_study_sessions',{
+          method:'POST',query:'select=*',
+          body:{student_id:student.id,plan_id:item.plan_id,plan_item_id:item.id,started_at:now,source:'planner_timer'},
+          headers:{prefer:'return=representation'}
+        });
+        await sb(context,'gb_student_study_plan_items',{
+          method:'PATCH',query:`id=eq.${enc(item.id)}&student_id=eq.${enc(student.id)}`,
+          body:{status:'in_progress',started_at:now,updated_at:now},headers:{prefer:'return=minimal'}
+        });
+        return json({ok:true,session:sessions?.[0]||null});
+      }catch(error){
+        return bad('A study timer is already running. Stop it before starting another task.',409);
+      }
+    }
+
+    if (action === 'student-study-session-stop' && request.method === 'POST') {
+      const student=await studentSessionForRequest(context,request);
+      if(!student)return json({error:'Sign in to stop your study timer.',studentAccountRequired:true},401);
+      const active=await sb(context,'gb_student_study_sessions',{
+        query:`select=id,plan_id,plan_item_id,started_at&student_id=eq.${enc(student.id)}&ended_at=is.null&order=started_at.desc&limit=1`
+      });
+      if(!active?.length)return bad('There is no active study timer.',404);
+      const session=active[0],endedAt=new Date(),startedAt=Date.parse(session.started_at);
+      const elapsed=Number.isFinite(startedAt)?Math.max(0,Math.min(43200,Math.floor((endedAt.getTime()-startedAt)/1000))):0;
+      const saved=await sb(context,'gb_student_study_sessions',{
+        method:'PATCH',query:`id=eq.${enc(session.id)}&student_id=eq.${enc(student.id)}&ended_at=is.null&select=*`,
+        body:{ended_at:endedAt.toISOString(),duration_seconds:elapsed},
+        headers:{prefer:'return=representation'}
+      });
+      return json({ok:true,session:saved?.[0]||null});
     }
 
     if (action === 'student-academy' && request.method === 'GET') {
@@ -3767,6 +3965,89 @@ async function handler(context) {
         return json({ ok: true, thread: rows[0] });
       }
       return bad('Unsupported engagement management action.', 404);
+    }
+
+    if (action.startsWith('admin-study-syllabus')) {
+      if (!(await isAdmin(context, request))) return bad('Administrator authentication required.',401);
+      if (action==='admin-study-syllabus' && request.method==='GET') {
+        const [topics,batches]=await Promise.all([
+          sbAll(context,'gb_exam_syllabus_topics','select=*&order=created_at.desc',500,20000),
+          sbAll(context,'gb_exam_syllabus_import_batches','select=*&order=created_at.desc',200,5000)
+        ]);
+        return json({topics:topics||[],batches:batches||[]});
+      }
+      if (action==='admin-study-syllabus-import' && request.method==='POST') {
+        const examType=cleanText(body.examType).slice(0,60);
+        const sourceName=cleanText(body.sourceName||'Administrator syllabus import').slice(0,180);
+        const sourceFormat=['manual','csv','json','nerdc','exam-board'].includes(body.sourceFormat)?body.sourceFormat:'manual';
+        let sourceReference='';
+        if(body.sourceReference){
+          try{const sourceUrl=new URL(String(body.sourceReference));if(sourceUrl.protocol!=='https:')return bad('Syllabus source references must use HTTPS.');sourceReference=sourceUrl.href.slice(0,1000);}
+          catch{return bad('Enter a valid HTTPS syllabus source reference.');}
+        }
+        const rows=Array.isArray(body.topics)?body.topics:[];
+        if(!examType)return bad('Enter an examination name or code.');
+        if(!rows.length||rows.length>1000)return bad('Import between 1 and 1,000 syllabus topics per batch.');
+        const seen=new Set(),normalized=[];
+        for(const row of rows){
+          const subject=cleanText(row?.subject).slice(0,90);
+          const topic=cleanText(row?.topic).slice(0,180);
+          const subtopic=cleanText(row?.subtopic).slice(0,180);
+          const key=[examType.toLowerCase(),subject.toLowerCase(),topic.toLowerCase(),subtopic.toLowerCase()].join('|');
+          if(!subject||!topic||seen.has(key))continue;
+          seen.add(key);
+          normalized.push({
+            exam_type:examType,subject,topic,subtopic,
+            description:cleanText(row?.description).slice(0,2000),
+            source_label:sourceName,review_status:'pending',
+            sort_order:Math.max(0,Math.min(100000,Math.floor(Number(row?.sortOrder)||0))),
+            created_by:'administrator'
+          });
+        }
+        if(!normalized.length)return bad('No valid syllabus topics were found in this import.');
+        const batches=await sb(context,'gb_exam_syllabus_import_batches',{
+          method:'POST',query:'select=*',
+          body:{exam_type:examType,source_name:sourceName,source_reference:sourceReference,source_format:sourceFormat,row_count:normalized.length,review_status:'pending',created_by:'administrator'},
+          headers:{prefer:'return=representation'}
+        });
+        const batch=batches?.[0];if(!batch?.id)return bad('The syllabus import batch could not be created.',500);
+        try{
+          const saved=await sb(context,'gb_exam_syllabus_topics',{
+            method:'POST',query:'select=*',
+            body:normalized.map(row=>({...row,import_batch_id:batch.id})),
+            headers:{prefer:'return=representation'}
+          });
+          return json({ok:true,batch,imported:(saved||[]).length,topics:saved||[]});
+        }catch(error){
+          await sb(context,'gb_exam_syllabus_import_batches',{method:'DELETE',query:`id=eq.${enc(batch.id)}`}).catch(()=>{});
+          return bad('Syllabus topics could not be imported. No topics were published. '+String(error?.message||'').slice(0,160),500);
+        }
+      }
+      if (action==='admin-study-syllabus-review' && request.method==='POST') {
+        const topicIds=[...new Set((Array.isArray(body.topicIds)?body.topicIds:[]).map(cleanText).filter(isUuid))].slice(0,500);
+        const reviewStatus=['approved','rejected','archived'].includes(body.reviewStatus)?body.reviewStatus:'';
+        if(!topicIds.length)return bad('Select at least one syllabus topic to review.');
+        if(!reviewStatus)return bad('Choose approve, reject or archive.');
+        const now=new Date().toISOString();
+        const rows=await sb(context,'gb_exam_syllabus_topics',{
+          method:'PATCH',
+          query:`id=in.(${topicIds.map(enc).join(',')})&select=id,import_batch_id,review_status`,
+          body:{review_status:reviewStatus,approved_by:reviewStatus==='approved'?'administrator':null,approved_at:reviewStatus==='approved'?now:null,updated_at:now},
+          headers:{prefer:'return=representation'}
+        });
+        const batchIds=[...new Set((rows||[]).map(row=>String(row.import_batch_id||'')).filter(isUuid))];
+        for(const batchId of batchIds){
+          const batchTopics=await sb(context,'gb_exam_syllabus_topics',{query:`select=review_status&import_batch_id=eq.${enc(batchId)}`});
+          const statuses=(batchTopics||[]).map(row=>row.review_status);
+          const nextStatus=statuses.every(value=>value==='approved')?'approved':statuses.every(value=>value==='rejected'||value==='archived')?'rejected':'partial';
+          await sb(context,'gb_exam_syllabus_import_batches',{
+            method:'PATCH',query:`id=eq.${enc(batchId)}`,
+            body:{review_status:nextStatus,reviewed_by:'administrator',reviewed_at:now}
+          });
+        }
+        return json({ok:true,updated:(rows||[]).length,topics:rows||[]});
+      }
+      return bad('Unsupported syllabus administration action.',404);
     }
 
     // Administrator-only Academy course, curriculum, enrolment and marking management.

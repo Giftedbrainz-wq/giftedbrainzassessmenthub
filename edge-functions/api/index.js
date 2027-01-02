@@ -3858,15 +3858,31 @@ async function handler(context) {
         await sb(context, 'gb_academy_modules', { method: 'DELETE', query: `id=eq.${enc(id)}` }); return json({ ok: true });
       }
       if (action === 'admin-academy-lesson-save' && request.method === 'POST') {
-        const id = cleanText(body.id), moduleId = cleanText(body.moduleId), title = cleanText(body.title).slice(0, 160), description = String(body.description || '').trim().slice(0, 1500), lessonType = ['video','article','resource','live'].includes(body.lessonType) ? body.lessonType : 'article', content = String(body.content || '').replace(/\r\n?/g, '\n').slice(0, 30000), durationMinutes = Math.max(0, Math.min(10000, Math.floor(Number(body.durationMinutes) || 0))), sortOrder = Math.max(0, Math.min(10000, Math.floor(Number(body.sortOrder) || 0))), status = body.status === 'draft' ? 'draft' : 'published';
-        if (!isUuid(moduleId) || !title || (id && !isUuid(id))) return bad('Choose a module and enter a lesson title.');
+        const id = cleanText(body.id), moduleId = cleanText(body.moduleId), lessonType = String(body.lessonType || 'article'), rawTitle = cleanText(body.title).slice(0, 160), rawDescription = String(body.description || '').trim().slice(0, 1500), contentInput = String(body.content || '').replace(/\r\n?/g, '\n'), content = contentInput.slice(0, 30000), durationMinutes = Math.max(0, Math.min(10000, Math.floor(Number(body.durationMinutes) || 0))), sortOrder = Math.max(0, Math.min(10000, Math.floor(Number(body.sortOrder) || 0))), status = body.status === 'draft' ? 'draft' : 'published';
+        if (!['video','article','resource','live'].includes(lessonType)) return bad('Choose a supported Academy resource type.');
+        if (contentInput.length > 30000) return bad('Lesson content is too long. Keep it within 30,000 characters.');
+        if (!isUuid(moduleId) || (id && !isUuid(id))) return bad('Choose a valid Academy topic.');
         const moduleRows = await sb(context, 'gb_academy_modules', { query: `select=id&id=eq.${enc(moduleId)}&limit=1` }); if (!moduleRows.length) return bad('Module not found.', 404);
         const safeLink = value => { if (!value) return ''; try { const u = new URL(String(value)); return u.protocol === 'https:' && !u.username && !u.password ? u.href.slice(0, 1000) : null; } catch { return null; } };
-        const mediaUrl = safeLink(body.mediaUrl), resourceUrl = safeLink(body.resourceUrl);
-        if (mediaUrl === null || resourceUrl === null) return bad('Lesson video and resource links must be valid HTTPS URLs.');
-        const quizId = cleanText(body.linkedQuizId); if (quizId && !isUuid(quizId)) return bad('Choose a valid linked CBT assessment.');
-        if (quizId) { const quiz = await sb(context, 'quizzes', { query: `select=id&id=eq.${enc(quizId)}&limit=1` }); if (!quiz.length) return bad('The linked CBT could not be found.', 404); }
-        const values = { module_id: moduleId, title, description, lesson_type: lessonType, content, media_url: mediaUrl, resource_url: resourceUrl, duration_minutes: durationMinutes, linked_quiz_id: quizId || null, sort_order: sortOrder, status, updated_at: new Date().toISOString() };
+        let mediaUrl = safeLink(body.mediaUrl), resourceUrl = safeLink(body.resourceUrl);
+        if (mediaUrl === null || resourceUrl === null) return bad('Resource links must be valid HTTPS URLs.');
+        let title = rawTitle, description = rawDescription, linkedQuizId = cleanText(body.linkedQuizId);
+        if (lessonType === 'video') {
+          if (!mediaUrl || durationMinutes < 1) return bad('Video lessons require a valid HTTPS link and a duration of at least one minute.');
+          title = title || 'Video lesson'; description = ''; resourceUrl = ''; linkedQuizId = ''; 
+        } else if (lessonType === 'live') {
+          const livePlatform = cleanText(body.livePlatform);
+          if (!mediaUrl || !['WhatsApp','Telegram','Zoom','Google Meet','Other'].includes(livePlatform)) return bad('Live classes require a valid HTTPS link and a supported platform.');
+          title = title || 'Live class'; description = livePlatform; content = ''; resourceUrl = ''; linkedQuizId = '';
+        } else if (lessonType === 'resource') {
+          if (!title || !resourceUrl) return bad('Documents require a resource title and a valid HTTPS resource link.');
+          mediaUrl = ''; content = ''; linkedQuizId = '';
+        } else if (!title) {
+          return bad('Enter a title for this reading resource.');
+        }
+        if (linkedQuizId && !isUuid(linkedQuizId)) return bad('Choose a valid linked CBT assessment.');
+        if (linkedQuizId) { const quiz = await sb(context, 'quizzes', { query: `select=id&id=eq.${enc(linkedQuizId)}&limit=1` }); if (!quiz.length) return bad('The linked CBT could not be found.', 404); }
+        const values = { module_id: moduleId, title, description, lesson_type: lessonType, content, media_url: mediaUrl, resource_url: resourceUrl, duration_minutes: lessonType === 'video' ? durationMinutes : 0, linked_quiz_id: linkedQuizId || null, sort_order: sortOrder, status, updated_at: new Date().toISOString() };
         const rows = id ? await sb(context, 'gb_academy_lessons', { method: 'PATCH', query: `id=eq.${enc(id)}&select=*`, body: values, headers: { prefer: 'return=representation' } }) : await sb(context, 'gb_academy_lessons', { method: 'POST', query: 'select=*', body: values, headers: { prefer: 'return=representation' } });
         if (!rows?.length) return bad('Lesson could not be saved.', 500);
         return json({ lesson: rows[0] });

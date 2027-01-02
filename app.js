@@ -1192,6 +1192,10 @@ function academyChooseTopicResource(kind){
   if(['assessment','assignment','question-practice'].includes(kind)){academyOpenModal('programme-resources','',moduleId,kind);return;}
   toast('Choose one of the available learning resource types.');
 }
+function academyResetUploadRequestId(){
+  const item=state.academyModal?.item;
+  if(item)item.academyUploadRequestId=crypto.randomUUID();
+}
 function academyRefreshLessonFields(){
   const modal=state.academyModal;
   if(!modal||modal.type!=='lesson'||modal.item?.academyFlashcardMode)return;
@@ -1353,7 +1357,7 @@ function academyModalHtml(){
         <div id="gbAcDocumentFields" class="gb-academy-span" data-academy-type-fields="resource" ${currentType==='resource'?'':'hidden'}>
           ${field('Resource title','gbAcTitle',i.title,'text','required maxlength="160"')}
           ${field('Short description','gbAcDescription',i.description)}
-          <div class="field"><label for="gbAcFile">Upload document or learning material</label><input id="gbAcFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png,.webp,.gif,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,image/jpeg,image/png,image/webp,image/gif"><small class="sub">PDF, Word, Excel, PowerPoint, TXT, JPG, PNG, WebP or GIF. Maximum 20 MB for documents and 8 MB for images.</small></div>
+          <div class="field"><label for="gbAcFile">Upload document or learning material</label><input id="gbAcFile" type="file" onchange="academyResetUploadRequestId()" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png,.webp,.gif,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,image/jpeg,image/png,image/webp,image/gif"><small class="sub">PDF, Word, Excel, PowerPoint, TXT, JPG, PNG, WebP or GIF. Maximum 20 MB for documents and 8 MB for images.</small></div>
           ${i.academyMediaAsset?'<div class="gb-academy-uploaded-file"><span>Currently attached</span><strong>'+esc(i.academyMediaAsset.original_filename||'Uploaded learning material')+'</strong><small>'+Math.max(1,Math.round(Number(i.academyMediaAsset.file_size_bytes||0)/1024))+' KB · authenticated Cloudinary asset</small></div>':i.resource_url?'<div class="gb-academy-uploaded-file"><span>Existing external resource</span><strong>HTTPS link retained</strong><small>Choose a file above to replace this link.</small></div>':''}
           ${field('External document link (optional)','gbAcResource',i.academyMediaAsset?'':i.resource_url,'url','placeholder="https://"')}
           <small class="sub">New uploads are stored as authenticated Cloudinary assets. Student links are generated server-side after Academy access is checked.</small>
@@ -1487,10 +1491,14 @@ async function academySaveModal(){
           const uploadForm=new FormData();
           uploadForm.append('file',selectedFile);
           uploadForm.append('moduleId',String(i.module_id||i.moduleId||''));
+          const uploadRequestId=i.academyUploadRequestId||crypto.randomUUID();
+          i.academyUploadRequestId=uploadRequestId;
+          uploadForm.append('uploadRequestId',uploadRequestId);
           if(saveButton){saveButton.textContent='Uploading file…';}
           const uploaded=await apiUpload('admin-academy-media-upload',{form:uploadForm});
           mediaAsset={id:uploaded.assetId,original_filename:uploaded.fileName,mime_type:uploaded.mimeType,file_size_bytes:uploaded.size,status:uploaded.status};
           i.academyMediaAsset=mediaAsset;
+          i.academyUploadRequestId='';
           const fileInput=$('#gbAcFile');if(fileInput)fileInput.value='';
           resourceUrl='';
         }else if(resourceUrl.trim()){

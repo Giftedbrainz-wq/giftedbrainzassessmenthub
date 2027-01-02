@@ -286,7 +286,7 @@ const topicAdminSource = app.slice(app.indexOf('async function academyToggleTopi
 assert.match(topicAdminSource,/admin-academy-topic-complete/);
 assert.doesNotMatch(studentWorkspace,/Completed by administrator/, 'A topic administrator flag must not be presented as this student’s completion.');
 assert.match(app,/const orderedModules=\[\.\.\.\(course\.modules\|\|\[\]\)\]/);
-assert.match(app,/const nextModuleId=orderedModules\.find\(module=>!module\.is_completed\)/);
+assert.match(app,/const nextModuleId=orderedModules\.find\(module=>!module\.is_student_completed\)/);
 assert.match(app,/topicStatus==='next'\?'Up next'/);
 assert.match(app,/\?'Up next':'Upcoming'/);
 assert.doesNotMatch(studentWorkspace,/Mark topic as completed|Complete this topic/i);

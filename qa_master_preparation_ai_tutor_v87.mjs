@@ -43,7 +43,6 @@ assert.match(workspace, /function studentAccountTutorPanel\(/);
 assert.match(workspace, /studentAccountTutorPanel\(\)\+studentAccountPersonalFlashcardsPanel\(\)\+'<\\/section>'/);
 assert.match(workspace, /AI responses may contain errors/);
 assert.match(workspace, /not saved as a permanent chat history/);
-assert.match(workspace, /studentAccountTutorPanel\(\)\+'<\/section>'/);
 assert.match(workspace, /window\.studentAccountTutorSend=studentAccountTutorSend/);
 assert.match(css, /\.gb-preparation-tutor-panel/);
 assert.match(css, /\.gb-preparation-tutor-transcript/);

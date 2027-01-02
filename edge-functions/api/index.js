@@ -3064,7 +3064,7 @@ async function handler(context) {
       if(!generated.length)return bad('No preferred study days fall between today and your target date.',409);
       const saved=await sb(context,'gb_student_study_plan_items',{
         method:'POST',
-        query:'on_conflict=plan_id,scheduled_date,syllabus_topic_id&select=id,scheduled_date,subject,topic,planned_minutes,status',
+        query:'on_conflict=plan_id,scheduled_date,scheduled_start_time,syllabus_topic_id&select=id,scheduled_date,scheduled_start_time,subject,topic,planned_minutes,status',
         body:generated,
         headers:{prefer:'resolution=ignore-duplicates,return=representation'}
       });

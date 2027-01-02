@@ -806,8 +806,9 @@ function studentModuleLearningResources(course,module){
   const general=String(module.id)===String(firstModule?.id)?(course.programmeResources||[]).filter(r=>!r.module_id):[];
   const lessonCards=lessons.map(item=>{
     const type=String(item.lesson_type||'article');
-    const label=type==='live'?'Live class link':type==='video'?'Video lesson':type==='resource'?'Learning material':'Reading / lesson';
-    const icon=type==='live'?'video':type==='video'?'play-circle':type==='resource'?'file':'book-open';
+    const flashcardSet=academyFlashcardsFromContent(item.content);
+    const label=flashcardSet?'Interactive flashcard set':type==='live'?'Live class link':type==='video'?'Video lesson':type==='resource'?'Learning material':'Reading / lesson';
+    const icon=flashcardSet?'layers':type==='live'?'video':type==='video'?'play-circle':type==='resource'?'file':'book-open';
     const selected=String(item.id)===String(state.studentLessonId);
     const links=(item.media_url?'<a class="gb-learning-resource-inline-link" href="'+escAttr(item.media_url)+'" target="_blank" rel="noopener noreferrer">'+(type==='live'?'Join live class':type==='video'?'Watch video':'Open link')+'</a>':'')+(item.resource_url?'<a class="gb-learning-resource-inline-link" href="'+escAttr(item.resource_url)+'" target="_blank" rel="noopener noreferrer">Open resource</a>':'');
     const linkedQuiz=item.linkedQuiz?'<div class="gb-learning-linked-quiz"><span>CBT knowledge check</span><strong>'+esc(item.linkedQuiz.title)+'</strong><button type="button" class="gb-btn gb-btn-outline" onclick="studentAccountOpenAssessment(&quot;'+escAttr(item.linkedQuiz.slug)+'&quot;)">Open CBT</button></div>':'';
@@ -963,8 +964,9 @@ function academyTopicCard(topic,index,lessons,assignedResources=[]){
     '<button class="mini" onclick="academyOpenModal(&quot;module&quot;,&quot;'+escAttr(topic.id)+'&quot;)">Edit topic</button>'+
     '<button class="mini danger" onclick="academyDeleteItem(&quot;module&quot;,&quot;'+escAttr(topic.id)+'&quot;)">Delete</button>';
   const lessonRows=lessons.map(resource=>{
-    const icon=resource.lesson_type==='video'||resource.lesson_type==='live'?'video':resource.lesson_type==='resource'?'file':'file-text';
-    const type=resource.lesson_type==='live'?'Live class link':resource.lesson_type==='video'?'Video lesson':resource.lesson_type==='resource'?'Learning material':'Reading / lesson';
+    const flashcardSet=academyFlashcardsFromContent(resource.content);
+    const icon=flashcardSet?'layers':resource.lesson_type==='video'||resource.lesson_type==='live'?'video':resource.lesson_type==='resource'?'file':'file-text';
+    const type=flashcardSet?'Interactive flashcard set':resource.lesson_type==='live'?'Live class link':resource.lesson_type==='video'?'Video lesson':resource.lesson_type==='resource'?'Learning material':'Reading / lesson';
     const linkedQuiz=quizById.get(String(resource.linked_quiz_id||''));
     return '<div class="gb-academy-lesson-row"><span class="gb-academy-admin-resource-icon">'+(window.gb62Icon?window.gb62Icon(icon,17):'')+'</span>'+
       '<div><strong>'+esc(resource.title)+'</strong><small>'+type+' · '+esc(resource.status)+(linkedQuiz?' · CBT: '+esc(linkedQuiz.title):'')+'</small></div>'+

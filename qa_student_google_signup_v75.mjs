@@ -42,6 +42,6 @@ assert.match(docs, /automatically creates an active student record/);
 assert.match(docs, /no separate Create Account tab/);
 assert.ok(html.includes('auth-gateway-v59.js?v=65.9.14&google-only=1'));
 assert.ok(html.includes('app.js?v=65.9.18&google-only=1'));
-assert.equal(pkg.version, '65.9.18');
+assert.equal(pkg.version, '65.9.19');
 assert.ok(pkg.scripts.check.includes('qa_student_google_signup_v75.mjs'));
 console.log('Google-only Student Login, first-time automatic account creation and returning-account matching checks passed.');

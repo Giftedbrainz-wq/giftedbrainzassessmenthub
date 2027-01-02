@@ -39,6 +39,7 @@ assert.match(route, /studentTutorCompletion\(context/);
 assert.match(workspace, /studentTutorMessages:Array\.isArray/);
 assert.match(workspace, /function studentAccountTutorSend\(/);
 assert.match(workspace, /api\('student-ai-tutor'/);
+assert.match(workspace, /function studentAccountTutorPanel\(/);
 assert.match(workspace, /studentAccountTutorPanel\(\)\+studentAccountPersonalFlashcardsPanel\(\)\+'<\\/section>'/);
 assert.match(workspace, /AI responses may contain errors/);
 assert.match(workspace, /not saved as a permanent chat history/);

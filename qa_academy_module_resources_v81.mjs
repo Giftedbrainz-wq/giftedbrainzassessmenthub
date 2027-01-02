@@ -35,7 +35,7 @@ assert.match(app, /Open assignment/);
 const studentPanel=app.slice(app.indexOf('function studentProgrammeResourcesPanel'),app.indexOf('function studentModuleLearningResources'));
 assert.doesNotMatch(studentPanel,/hasBank|Open Question Bank|studentOpenProgrammeQuestionBank/);
 assert.match(api,/resource_type==='assignment'/);
-assert.match(api,/assignment:r\.resource_type==='assignment'\?theoryQuestionMap/);
+assert.match(api,/assignment:r\.resource_type==='assignment'\?\(theoryQuestionMap\.has\(String\(r\.resource_id\)\)/);
 assert.match(api,/r\.resource_type!=='assignment'\|\|r\.assignment/);
 assert.doesNotMatch(api,/admin-academy-library-migrate/);
 assert.ok(migration.includes("v_type NOT IN ('assessment', 'question_pool', 'theory_question', 'assignment')"));
@@ -49,4 +49,22 @@ assert.ok(html.includes('app.js?v=65.9.18&google-only=1&academy-topic-add-resour
 for (const selector of ['.gb-academy-resource-choice-list','.gb-academy-resource-choice','.gb-academy-add-resource-button','.gb-academy-resource-picker-context']) {
   assert.ok(css.includes(selector), 'Missing style: '+selector);
 }
+assert.match(app,/function academyFilterProgrammePoolTopics/);
+assert.match(app,/id="gbAcPoolSelect"/);
+assert.match(app,/data-pool-topic-group/);
+assert.match(app,/Only topics belonging to that pool are displayed below/);
+assert.match(app,/function academyRefreshLessonFields/);
+assert.match(app,/data-academy-type-fields="video"/);
+assert.match(app,/data-academy-type-fields="live"/);
+assert.match(app,/data-academy-type-fields="resource"/);
+assert.match(app,/Live class platform/);
+assert.match(app,/Video link \(HTTPS\)/);
+assert.match(app,/Duration \(minutes\)/);
+assert.match(app,/Upload document or learning material/);
+assert.match(app,/External document link \(optional\)/);
+assert.match(app,/apiUpload\('admin-academy-media-upload'/);
+assert.match(api,/Video lessons require a valid HTTPS link and a duration of at least one minute/);
+assert.match(api,/Live classes require a valid HTTPS link and a supported platform/);
+assert.match(api,/Documents require a title and a valid HTTPS resource link/);
+assert.match(api,/\['WhatsApp','Telegram','Zoom','Google Meet','Other'\]/);
 console.log('Academy single Add Resource workflow and selective CBT/assignment linking checks passed.');

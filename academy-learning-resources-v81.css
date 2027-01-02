@@ -120,3 +120,91 @@
   .gb-academy-topic-resource-actions .gb-academy-add-resource-button{width:100%}
   .gb-academy-resource-choice{padding:12px 11px}
 }
+
+
+/* Type-specific Add Resource panels and one-pool-at-a-time topic selection. */
+.gb-academy-pool-topic-group[hidden],
+[data-academy-type-fields][hidden]{
+  display:none!important;
+}
+.gb-academy-pool-topic-groups{
+  display:grid;gap:10px;margin-top:10px;
+}
+.gb-academy-pool-topic-heading{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:9px 11px;border:1px solid #dfe7ef;border-radius:9px;background:#f7f9fc;
+}
+.gb-academy-pool-topic-heading strong{font-size:11px;color:#233d5b}
+.gb-academy-pool-topic-heading small{font-size:9px;color:#8290a2}
+.gb-academy-modal .gb-academy-resource-picker-context{
+  display:flex;flex-direction:column;gap:4px;padding:11px 13px;
+  border:1px solid #dce6ef;border-radius:10px;background:#f7f9fc;
+}
+.gb-academy-modal .gb-academy-resource-picker-context span{
+  font-size:8px;font-weight:950;letter-spacing:.1em;color:#8190a2;
+}
+.gb-academy-modal .gb-academy-resource-picker-context strong{
+  font-size:12px;color:#19395f;
+}
+
+
+/* Direct Academy media upload field and attachment state. */
+.gb-academy-modal input[type="file"]{
+  display:block;width:100%;min-height:44px;padding:9px 11px;
+  border:1px dashed #8297ad;border-radius:10px;background:#f6f9fc;
+  color:#29435f;font-size:12px;
+}
+.gb-academy-modal input[type="file"]::file-selector-button{
+  margin-right:10px;padding:7px 10px;border:0;border-radius:7px;
+  background:#173d65;color:#fff;font-size:11px;font-weight:800;cursor:pointer;
+}
+.gb-academy-uploaded-file{
+  display:flex;flex-direction:column;gap:4px;margin:9px 0;padding:11px 13px;
+  border:1px solid #d6e4d9;border-radius:10px;background:#f4faf5;
+}
+.gb-academy-uploaded-file>span{
+  color:#35774a;font-size:8px;font-weight:950;letter-spacing:.08em;text-transform:uppercase;
+}
+.gb-academy-uploaded-file strong{color:#1d3f2a;font-size:12px;overflow-wrap:anywhere}
+.gb-academy-uploaded-file small{color:#64806c;font-size:10px}
+@media(max-width:620px){
+  .gb-academy-modal input[type="file"]{font-size:11px;padding:8px}
+  .gb-academy-modal input[type="file"]::file-selector-button{margin-bottom:7px}
+}
+
+
+/* Administrator-reviewed exam syllabus library. */
+.gb-syllabus-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:16px 0}
+.gb-syllabus-stats article{display:flex;flex-direction:column;gap:5px;padding:14px;border:1px solid #e1e8f0;border-radius:11px;background:#fff}
+.gb-syllabus-stats small{color:#77879a;font-size:8px;font-weight:900;letter-spacing:.07em}
+.gb-syllabus-stats strong{color:#1e456d;font-size:22px;font-weight:900}
+.gb-syllabus-import-card,.gb-syllabus-review-card,.gb-syllabus-batches{margin:16px 0;padding:17px;border:1px solid #e1e8f0;border-radius:14px;background:#fff}
+.gb-syllabus-import-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.gb-syllabus-import-fields label{display:flex;flex-direction:column;gap:6px;color:#52677f;font-size:10px;font-weight:800}
+.gb-syllabus-import-fields input,.gb-syllabus-import-fields textarea{width:100%;min-height:40px;padding:9px 11px;border:1px solid #d6e0eb;border-radius:8px;background:#fff;color:#2b425c;font:inherit;font-size:11px}
+.gb-syllabus-import-fields .gb-syllabus-lines{grid-column:1/-1}
+.gb-syllabus-import-fields textarea{min-height:150px;resize:vertical;line-height:1.6}
+.gb-syllabus-import-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px}
+.gb-syllabus-import-footer small,.gb-syllabus-limit-note{color:#8090a2;font-size:10px;line-height:1.6}
+.gb-syllabus-review-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.gb-syllabus-topic-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 8px;border-bottom:1px solid #edf1f5;cursor:pointer}
+.gb-syllabus-topic-row:last-child{border-bottom:0}
+.gb-syllabus-topic-row input{width:15px;height:15px;accent-color:#205a8a}
+.gb-syllabus-topic-row>span{display:flex;flex-direction:column;gap:4px;min-width:0}
+.gb-syllabus-topic-row strong{color:#304a66;font-size:11px;overflow-wrap:anywhere}
+.gb-syllabus-topic-row small{color:#8492a2;font-size:9px;line-height:1.5}
+.gb-syllabus-batch-card{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid #edf1f5}
+.gb-syllabus-batch-card>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.gb-syllabus-batch-card strong{color:#304a66;font-size:11px}
+.gb-syllabus-batch-card small{color:#8492a2;font-size:9px}
+@media(max-width:640px){
+ .gb-syllabus-stats{gap:6px}
+ .gb-syllabus-stats article{padding:10px 8px}
+ .gb-syllabus-stats strong{font-size:18px}
+ .gb-syllabus-import-fields{grid-template-columns:1fr}
+ .gb-syllabus-import-fields .gb-syllabus-lines{grid-column:1}
+ .gb-syllabus-import-footer{align-items:flex-start;flex-direction:column}
+ .gb-syllabus-import-footer .btn{width:100%}
+ .gb-syllabus-topic-row{grid-template-columns:16px minmax(0,1fr)}
+ .gb-syllabus-topic-row>.tag{grid-column:2;justify-self:start}
+}

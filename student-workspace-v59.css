@@ -388,3 +388,80 @@
  .gb-academy-programme-overview{grid-template-columns:1fr;padding:16px}
  .gb-academy-programme-overview-image img{max-height:150px}
 }
+
+
+/* Personalised learner study planner */
+.gb-study-planner-panel{
+  margin:22px 0 28px;padding:22px;border:1px solid #dce5ef;border-radius:18px;
+  background:#fff;box-shadow:0 9px 28px rgba(18,44,73,.055);color:#263a52;
+}
+.gb-study-planner-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:17px}
+.gb-study-planner-heading h2{margin:5px 0 7px;color:#183b62;font-size:22px;font-weight:850}
+.gb-study-planner-heading p{margin:0;color:#6b7d91;font-size:12px;line-height:1.65}
+.gb-study-planner-icon{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:#eef4fb;color:#244d77;font-size:24px}
+.gb-study-plan-settings{margin:16px 0 0;border:1px solid #e2e9f1;border-radius:12px;background:#f8fafc}
+.gb-study-plan-settings summary{padding:13px 15px;color:#21466e;font-size:12px;font-weight:850;cursor:pointer}
+.gb-study-plan-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 15px 14px}
+.gb-study-plan-form-grid label{display:flex;flex-direction:column;gap:6px;color:#51657c;font-size:10px;font-weight:800}
+.gb-study-plan-form-grid input,.gb-study-plan-form-grid select{
+  width:100%;min-height:42px;padding:9px 11px;border:1px solid #d6e0eb;border-radius:8px;
+  background:#fff;color:#243d58;font:inherit;font-size:12px
+}
+.gb-study-plan-days,.gb-study-plan-subjects{padding:0 15px 14px}
+.gb-study-plan-days>strong,.gb-study-plan-subjects>strong{display:block;margin-bottom:8px;color:#3c526c;font-size:11px}
+.gb-study-plan-days>div,.gb-study-plan-subjects>div{display:flex;flex-wrap:wrap;gap:7px}
+.gb-study-day-option,.gb-study-subject-option{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #dce5ee;border-radius:8px;background:#fff;color:#50657d;font-size:10px;font-weight:750;cursor:pointer}
+.gb-study-day-option input,.gb-study-subject-option input{accent-color:#245684}
+.gb-study-plan-subjects>small{display:block;margin:-2px 0 9px;color:#8492a2;font-size:10px}
+.gb-study-plan-settings>[data-study-plan-save]{margin:0 15px 15px}
+.gb-study-plan-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:17px 0}
+.gb-study-plan-stats article{display:flex;flex-direction:column;gap:5px;padding:13px;border:1px solid #e1e8f0;border-radius:11px;background:#f9fbfd}
+.gb-study-plan-stats small{color:#77879a;font-size:8px;font-weight:900;letter-spacing:.06em}
+.gb-study-plan-stats strong{color:#1c426b;font-size:21px;font-weight:900}
+.gb-study-active-timer{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;border:1px solid #cfe1d5;border-radius:12px;background:#f2faf4}
+.gb-study-active-timer>div{display:flex;flex-direction:column;gap:4px}
+.gb-study-active-timer small{color:#4c795b;font-size:8px;font-weight:950;letter-spacing:.08em}
+.gb-study-active-timer strong{color:#1e5635;font-size:24px;font-variant-numeric:tabular-nums}
+.gb-study-active-timer span{color:#557b62;font-size:10px}
+.gb-study-active-timer.idle{border-color:#e0e7ef;background:#f7f9fc}
+.gb-study-active-timer.idle small,.gb-study-active-timer.idle span{color:#77879a}
+.gb-study-active-timer.idle strong{color:#284b70}
+.gb-study-timer-idle-label{max-width:220px;text-align:right}
+.gb-study-plan-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}
+.gb-study-plan-task-list{display:grid;gap:10px;margin-top:14px}
+.gb-study-task-card{display:grid;grid-template-columns:95px minmax(0,1fr);gap:13px;padding:14px;border:1px solid #e2e9f1;border-radius:12px;background:#fff}
+.gb-study-task-card.completed{border-color:#d6e9dc;background:#f8fcf9}
+.gb-study-task-card.skipped{opacity:.72;background:#fafbfc}
+.gb-study-task-date{color:#6b7e92;font-size:10px;font-weight:850}
+.gb-study-task-content>span{color:#2f6a9d;font-size:9px;font-weight:900;letter-spacing:.045em;text-transform:uppercase}
+.gb-study-task-content h3{margin:4px 0;color:#203f61;font-size:13px}
+.gb-study-task-content small,.gb-study-task-content p{display:block;margin:3px 0;color:#7a899a;font-size:10px}
+.gb-study-task-state{grid-column:2;min-width:0}
+.gb-study-task-actions{display:flex;flex-wrap:wrap;gap:7px}
+.gb-study-task-actions .gb-btn,.gb-study-task-reschedule .gb-btn{min-height:31px;padding:7px 9px;font-size:9px}
+.gb-study-task-reschedule{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.gb-study-task-reschedule input{min-height:31px;padding:5px 8px;border:1px solid #d8e2ed;border-radius:7px;color:#455c74;font-size:10px}
+.gb-study-task-completed,.gb-study-task-skipped{display:inline-block;padding:6px 9px;border-radius:7px;background:#e9f5ed;color:#33704b;font-size:10px;font-weight:850}
+.gb-study-task-skipped{background:#f1f3f5;color:#758293}
+.gb-study-plan-empty,.gb-study-plan-note,.gb-study-planner-error{
+  margin-top:12px;padding:13px;border-radius:10px;background:#f7f9fc;color:#6d7f93;font-size:11px;line-height:1.65
+}
+.gb-study-plan-empty strong{display:block;margin-bottom:4px;color:#25496f}
+.gb-study-plan-empty p{margin:0}
+.gb-study-planner-error{background:#fff5f3;color:#9a4436}
+.gb-study-plan-settings[open]{padding-bottom:1px}
+@media(max-width:680px){
+  .gb-study-planner-panel{padding:15px;border-radius:14px}
+  .gb-study-planner-heading h2{font-size:19px}
+  .gb-study-plan-form-grid{grid-template-columns:1fr;padding-right:12px;padding-left:12px}
+  .gb-study-plan-days,.gb-study-plan-subjects{padding-right:12px;padding-left:12px}
+  .gb-study-plan-stats{gap:6px}
+  .gb-study-plan-stats article{padding:10px 8px}
+  .gb-study-plan-stats strong{font-size:17px}
+  .gb-study-active-timer{align-items:flex-start;flex-direction:column}
+  .gb-study-timer-idle-label{max-width:none;text-align:left}
+  .gb-study-task-card{grid-template-columns:1fr;gap:8px}
+  .gb-study-task-state{grid-column:1}
+  .gb-study-task-actions .gb-btn{flex:1}
+  .gb-study-task-reschedule input{flex:1;min-width:130px}
+}

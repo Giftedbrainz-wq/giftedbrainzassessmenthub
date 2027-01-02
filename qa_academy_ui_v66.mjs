@@ -61,7 +61,7 @@ assert.ok(feedback.includes('var iconPaths={'), 'The monochrome SVG icon map mus
 assert.ok(styles.includes('.gb63-compact-indicator.is-visible'));
 assert.ok(styles.includes('inset:auto auto auto 50%'));
 assert.ok(html.includes('academy-refinement-v66.css?v=65.9.2'));
-assert.ok(html.includes('student-workspace-v59.js?v=65.9.11'));
+assert.ok(html.includes('student-workspace-v59.js?v=20270102-89'));
 const appCacheVersion = ((html.split('app.js?v=')[1] || '').split('"')[0]).split('&')[0];
 assert.ok(/^[0-9]+[.][0-9]+[.][0-9]+$/.test(appCacheVersion), 'The application cache key must contain a semantic version.');
 
@@ -100,8 +100,13 @@ const subjectPage = workspace.slice(subjectPageStart, topicPageStart);
 const topicPage = workspace.slice(topicPageStart, resourcePageStart);
 assert.match(programmePage, /PROGRAMME DETAILS/);
 assert.match(programmePage, /Available subjects/);
-assert.doesNotMatch(programmePage, /topics\.length|completed.*topic/i,
-  'Programme page should not mix topic lists or topic progress into subject selection.');
+assert.match(programmePage, /gb-academy-programme-dashboard/);
+assert.match(programmePage, /programmeTopicTotal/);
+assert.match(programmePage, /programmeTopicComplete/);
+assert.match(programmePage, /programmeAssessmentComplete/);
+assert.match(programmePage, /CURRENT STUDYING/);
+assert.match(programmePage, /UP NEXT/);
+assert.match(programmePage, /studentAccountContinueLearning/);
 assert.match(subjectPage, /gb-academy-learning-subject-intro/);
 assert.match(subjectPage, /studentAccountOpenTopic/);
 assert.doesNotMatch(subjectPage, /course\.description|topic\.description|resource\(s\)|topic\(s\)/i,

@@ -27,14 +27,12 @@ for (const [label, handler] of [['Question Bank read', bankRead], ['Question Ban
 assert.match(workspace, /function academyOutlineIcon\(name,size\)/);
 assert.match(workspace, /return window\.gb62Icon\?window\.gb62Icon\(name,fontSize\):''/,
   'Academy functional icons must use the shared SVG line-icon renderer.');
-assert.match(workspace, /esc\(course\.icon_emoji\|\|'📘'\)/,
-  'Administrator-selected subject emoji must remain visible on student subject cards.');
-assert.match(workspace, /esc\(course\.icon_emoji\|\|'📘'\)/,
-  'The administrator-selected subject emoji must appear on the student programme subject card.');
+assert.equal((workspace.match(/academyOutlineIcon\('book-open',20\)/g)||[]).length,2,
+  'Public preview and signed-in programme subject cards must use the shared vector book icon.');
 assert.ok(workspace.includes("if(name==='arrow-right')return '<span class=\"gb-academy-inline-arrow\""), 'Student subject navigation must use its dedicated arrow element.');
 assert.ok(workspace.includes('>→</span>'), 'Student subject navigation must use a plain Unicode arrow.');
 assert.match(workspace, /esc\(course\.description\|\|'Explore this subject and its learning topics\.'\)/, 'Student subject rows must show their description.');
-assert.match(workspace, /topicCount\+' topics · '\+resourceCount\+' resources<\/em>/, 'Student subject rows must show topic and resource counts.');
+assert.match(workspace, /topicCount\+' topics · '\+resourceCount\+' resources · '\+progress\+'% complete<\/em>/, 'Student subject rows must show topic, resource and progress counts.');
 assert.ok(read('./academy-refinement-v66.css').includes('grid-template-columns:minmax(0,1fr)'), 'Student Academy subjects must use a full-width single-column list.');
 assert.match(workspace, /String\(row\.module_id\|\|''\)===String\(topic\.id\)/,
   'Topic resources must stay within their exact topic.');
@@ -46,5 +44,5 @@ assert.doesNotMatch(app, /saved as Unicode text/);
 assert.match(html, /academy-refinement-v66\.css\?v=65\.9\.2/);
 assert.match(html, /app\.js\?v=65\.9\.18/);
 assert.match(html, /student-workspace-v59\.js\?v=65\.9\.11/);
-assert.equal(pkg.version, '65.9.18');
+assert.equal(pkg.version, "65.9.19");
 console.log('Academy topic-specific Question Bank and selective icon and Unicode-arrow regression checks passed.');

@@ -26,8 +26,8 @@ assert.ok(workspace.includes('Number(programme.price_kobo||0)>0?[]'),
   'Paid programme subjects must not be shown to guests before the access checks.');
 assert.ok(workspace.includes('function studentAccountProgrammePage()'));
 assert.ok(html.includes('app.js?v=65.9.18&google-only=1'));
-assert.ok(html.includes('student-workspace-v59.js?v=65.9.11'));
+assert.ok(html.includes('student-workspace-v59.js?v=20270102-89'));
 assert.ok(html.includes('student-workspace-v59.css?v=65.9.7'));
-assert.equal(packageJson.version, '65.9.18');
+assert.equal(packageJson.version, '65.9.19');
 assert.ok(packageJson.scripts.check.includes('qa_academy_share_links_v72.mjs'));
 console.log('Native Student Workspace programme details and compact share-link checks passed.');

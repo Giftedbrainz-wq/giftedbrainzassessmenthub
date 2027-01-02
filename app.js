@@ -338,7 +338,7 @@ async function bulkDeleteQuestions(){
 }
 const api=async(action,{method='GET',query={},body,timeoutMs=0,feedback='auto'}={})=>{
   const u=new URL(API,location.origin);u.searchParams.set('action',action);Object.entries(query||{}).forEach(([k,v])=>u.searchParams.set(k,v));
-  const h={'content-type':'application/json','accept':'application/json'};if(auth.token)h.authorization=`Bearer ${auth.token}`;if(studentAuth.token)h['x-student-session']=studentAuth.token;const activationActions=['resource-access-status','result-access','public-library','public-quiz','feedback-submit','question-media','attempt-study-feedback','attempt-study-ai','attempt-start','attempt','leaderboard','public-pool','pool-session-start','pool-study-answer'];const activationCodes=activationActions.includes(action)?getStoredResourceActivationCodes():[];if(activationCodes.length)h['x-gb-activation-codes']=JSON.stringify(activationCodes);if(['result-access','public-library','public-quiz','attempt-start','attempt','question-media','leaderboard','public-pool','pool-session-start','pool-study-answer','pool-study-ai','pool-study-position','pool-study-reset','pool-practice-submit','challenge-submit','biltz-public','biltz-register','biltz-leaderboard','boost-public','boost-register','boost-start','boost-submit'].includes(action))h['x-device-id']=getDeviceId();
+  const h={'content-type':'application/json','accept':'application/json'};if(auth.token)h.authorization=`Bearer ${auth.token}`;if(studentAuth.token)h['x-student-session']=studentAuth.token;const activationActions=['resource-access-status','result-access','public-library','public-quiz','feedback-submit','question-media','attempt-ai-review','attempt-study-feedback','attempt-study-ai','attempt-start','attempt','leaderboard','public-pool','pool-session-start','pool-study-answer'];const activationCodes=activationActions.includes(action)?getStoredResourceActivationCodes():[];if(activationCodes.length)h['x-gb-activation-codes']=JSON.stringify(activationCodes);if(['result-access','public-library','public-quiz','attempt-ai-review','attempt-start','attempt','question-media','leaderboard','public-pool','pool-session-start','pool-study-answer','pool-study-ai','pool-study-position','pool-study-reset','pool-practice-submit','challenge-submit','biltz-public','biltz-register','biltz-leaderboard','boost-public','boost-register','boost-start','boost-submit'].includes(action))h['x-device-id']=getDeviceId();
   const safeToRetry=['GET','HEAD'].includes(String(method).toUpperCase()) || action==='attempt';
   const maxAttempts=safeToRetry?(action==='attempt'?2:action==='challenge-result'?2:3):1;
   let lastError=null;
@@ -370,6 +370,27 @@ const api=async(action,{method='GET',query={},body,timeoutMs=0,feedback='auto'}=
   }
   throw gbStudentSafeError(lastError||new Error('Request failed.'));
 };
+const apiUpload=async(action,{form,query={}}={})=>{
+  const url=new URL(API,location.origin);
+  url.searchParams.set('action',action);
+  Object.entries(query||{}).forEach(([key,value])=>url.searchParams.set(key,value));
+  const headers={accept:'application/json'};
+  if(auth.token)headers.authorization='Bearer '+auth.token;
+  if(studentAuth.token)headers['x-student-session']=studentAuth.token;
+  let response,textValue,data={};
+  try{
+    response=await fetch(url,{method:'POST',headers,body:form});
+    textValue=await response.text();
+  }catch(error){
+    const networkError=new Error('The upload service could not be reached. Check your connection and retry.');
+    networkError.status=0;throw gbStudentSafeError(networkError);
+  }
+  try{data=textValue?JSON.parse(textValue):{};}catch{data={error:'The upload service returned an unreadable response.'};}
+  if(response.ok)return data;
+  const uploadError=new Error(data.error||'The file upload failed ('+response.status+').');
+  uploadError.status=response.status;uploadError.payload=data;
+  throw gbStudentSafeError(uploadError);
+};
 function formatDateTime(value){try{const d=new Date(value);return Number.isNaN(d.getTime())?'Recently':d.toLocaleString(undefined,{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});}catch{return 'Recently';}}
 function closeAdminNavigation(){
   const sidebar=document.getElementById('sidebar');
@@ -400,7 +421,7 @@ function shell(content){
     <div class="sidebar-footer">No cramming, just understanding.<br>Gifted Brainz • Assessment Hub</div>
   </aside>
   <button id="hubMenuScrim" class="hub-menu-scrim" type="button" aria-label="Close navigation" onclick="closeAdminNavigation()"></button>
-  <main class="main"><header class="topbar"><div class="top-left"><button type="button" class="mobile-menu" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar" onclick="toggleAdminNavigation(this)"><span class="hub-hamburger" aria-hidden="true">☰</span><span>Menu</span></button><span class="crumb">${esc(pageName())}</span></div>
+  <main class="main"><header class="topbar"><div class="top-left"><button type="button" class="mobile-menu" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar" onclick="toggleAdminNavigation(this)"><span class="hub-hamburger" aria-hidden="true">${window.gb62Icon?window.gb62Icon("menu",18):'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'}</span><span>Menu</span></button><span class="crumb">${esc(pageName())}</span></div>
     <div class="user-chip"><span class="admin-label">Administrator</span><button class="mini hub-signout" onclick="logoutAdmin()" title="Sign out">Sign out</button></div></header>
   <section class="content">${state.bootstrapWarnings?.length?`<div class="system-warning" role="status"><div><strong>Some dashboard data is temporarily unavailable.</strong><div>${state.bootstrapWarnings.slice(0,3).map(w=>`<span>${esc(w)}</span>`).join('')}</div></div><button class="mini" onclick="retryAdminLoad()">🔄 Retry</button></div>`:''}${content}</section></main></div>`;
 }
@@ -806,8 +827,10 @@ function studentModuleLearningResources(course,module){
   const general=String(module.id)===String(firstModule?.id)?(course.programmeResources||[]).filter(r=>!r.module_id):[];
   const lessonCards=lessons.map(item=>{
     const type=String(item.lesson_type||'article');
-    const label=type==='live'?'Live class link':type==='video'?'Video lesson':type==='resource'?'Learning material':'Reading / lesson';
-    const icon=type==='live'?'video':type==='video'?'play-circle':type==='resource'?'file':'book-open';
+    const flashcardSet=academyFlashcardsFromContent(item.content);
+    const livePlatform=['WhatsApp','Telegram','Zoom','Google Meet','Other'].includes(item.description)?' · '+item.description:'';
+    const label=flashcardSet?'Interactive flashcard set':type==='live'?'Live class link'+livePlatform:type==='video'?'Video lesson':type==='resource'?'Learning material':'Reading / lesson';
+    const icon=flashcardSet?'book-open':type==='live'?'video':type==='video'?'play-circle':type==='resource'?'file':'book-open';
     const selected=String(item.id)===String(state.studentLessonId);
     const links=(item.media_url?'<a class="gb-learning-resource-inline-link" href="'+escAttr(item.media_url)+'" target="_blank" rel="noopener noreferrer">'+(type==='live'?'Join live class':type==='video'?'Watch video':'Open link')+'</a>':'')+(item.resource_url?'<a class="gb-learning-resource-inline-link" href="'+escAttr(item.resource_url)+'" target="_blank" rel="noopener noreferrer">Open resource</a>':'');
     const linkedQuiz=item.linkedQuiz?'<div class="gb-learning-linked-quiz"><span>CBT knowledge check</span><strong>'+esc(item.linkedQuiz.title)+'</strong><button type="button" class="gb-btn gb-btn-outline" onclick="studentAccountOpenAssessment(&quot;'+escAttr(item.linkedQuiz.slug)+'&quot;)">Open CBT</button></div>':'';
@@ -833,12 +856,13 @@ function studentCourseWorkspace(){
   const done=lesson?.progress?.status==='completed';
   const media=lesson?.media_url||'',resource=lesson?.resource_url||'';
   const quiz=lesson?.linkedQuiz;
-  const lessonContent=lesson?`<article class="gb-learning-lesson"><div class="gb-learning-lesson-top"><div><span class="gb-portal-kicker">${esc(String(lesson.lesson_type||'lesson').toUpperCase())} LESSON</span><h2>${esc(lesson.title)}</h2><p>${esc(lesson.description||'Work through this lesson carefully before moving to the next activity.')}</p></div><span class="gb-learning-status ${done?'completed':'pending'}">${done?'Completed':'In progress'}</span></div>${lesson.content?`<div class="gb-learning-content">${esc(lesson.content).replace(/\n/g,'<br>')}</div>`:''}<div class="gb-learning-lesson-actions"><span>${Number(lesson.duration_minutes)||0} minute${Number(lesson.duration_minutes)===1?'':'s'} ${done?'· Progress saved':''}</span><button class="gb-btn gb-btn-gold" ${done?'disabled':''} onclick="studentMarkLessonComplete('${escAttr(lesson.id)}')">${done?'✓ Lesson completed':'Mark lesson as complete'}</button></div></article>`:`<article class="gb-learning-lesson gb-learning-empty-lesson"><strong>No separate lesson selected for this topic</strong><p>Open one of the topic's learning resources below to continue.</p></article>`;
+  const lessonContent=lesson?`<article class="gb-learning-lesson"><div class="gb-learning-lesson-top"><div><span class="gb-portal-kicker">${esc(String(lesson.lesson_type||'lesson').toUpperCase())} LESSON</span><h2>${esc(lesson.title)}</h2><p>${esc(lesson.description||'Work through this lesson carefully before moving to the next activity.')}</p></div><span class="gb-learning-status ${done?'completed':'pending'}">${done?'Completed':'In progress'}</span></div>${lesson.content?`<div class="gb-learning-content">${esc(lesson.content).replace(/\n/g,'<br>')}</div>`:''}<div class="gb-learning-lesson-actions"><span>${Number(lesson.duration_minutes)||0} minute${Number(lesson.duration_minutes)===1?'':'s'} ${done?'· Progress saved':''}</span><span class="gb-learning-access-note">${done?'✓ Access completed':lesson.progress?.last_access_type==='live_opened'?'Link accessed · attendance not tracked':'Open the resource to record progress.'}</span></div></article>`:`<article class="gb-learning-lesson gb-learning-empty-lesson"><strong>No separate lesson selected for this topic</strong><p>Open one of the topic's learning resources below to continue.</p></article>`;
   const orderedModules=[...(course.modules||[])].sort((a,b)=>Number(a.sort_order||0)-Number(b.sort_order||0));
-  const nextModuleId=orderedModules.find(module=>!module.is_completed)?.id||'';
+  const nextModuleId=orderedModules.find(module=>!module.is_student_completed)?.id||'';
+  const currentModuleId=orderedModules.find(module=>module.student_progress_state==='current')?.id||nextModuleId;
   const lessonNav=orderedModules.map((module,index)=>{
-    const topicStatus=module.is_completed?'completed':String(module.id)===String(nextModuleId)?'next':'pending';
-    const topicLabel=topicStatus==='completed'?'✓ Completed by administrator':topicStatus==='next'?'Up next':'Upcoming';
+    const topicStatus=module.is_student_completed?'completed':module.student_progress_state==='current'||String(module.id)===String(currentModuleId)?'current':module.student_progress_state==='up_next'?'next':'pending';
+    const topicLabel=topicStatus==='completed'?'✓ Completed':topicStatus==='current'?'Current Studying':topicStatus==='next'?'Up Next':'Upcoming';
     const resourceCount=(module.lessons||[]).length+(module.programmeResources||[]).length;
     return `<section class="gb-learning-module-nav"><div class="gb-learning-module-heading"><small>TOPIC ${index+1}</small><button type="button" class="gb-learning-module-select" onclick="state.studentActiveModuleId='${escAttr(module.id)}';state.studentLessonId='${escAttr((module.lessons||[])[0]?.id||'')}';render()">${esc(module.title)}</button><span class="gb-learning-status ${topicStatus}">${topicLabel}</span><small>${resourceCount} learning resource(s)</small></div>${(module.lessons||[]).map(item=>`<button class="gb-learning-lesson-link ${String(item.id)===String(lesson?.id)?'active':''} ${item.progress?.status==='completed'?'done':''}" onclick="state.studentActiveModuleId='${escAttr(module.id)}';state.studentLessonId='${escAttr(item.id)}';render()"><span>${item.progress?.status==='completed'?'✓':'⚪'}</span><span><strong>${esc(item.title)}</strong><small>${esc(item.lesson_type)}${item.duration_minutes?' · '+item.duration_minutes+' min':''}</small></span></button>`).join('')||'<small class="gb-learning-empty">Learning resources will appear here.</small>'}</section>`;
   }).join('');
@@ -846,7 +870,50 @@ function studentCourseWorkspace(){
   const assignmentCards=(course.assignments||[]).map(a=>{const submission=a.submission;const late=a.due_at&&Date.parse(a.due_at)<Date.now();return `<article class="gb-learning-assignment"><div class="gb-learning-assignment-head"><div><span class="gb-portal-kicker">ASSIGNMENT · MAX ${Number(a.max_score)||100} MARKS</span><h3>${esc(a.title)}</h3></div><span class="gb-learning-status ${submission?.status==='graded'?'completed':submission?'pending':'pending'}">${submission?.status==='graded'?'Graded':submission?'Submitted':late?'Deadline passed':'Not submitted'}</span></div><p>${esc(a.instructions||'Complete the assignment and submit your written response.')}</p>${a.due_at?`<small class="gb-learning-due">Due: ${esc(formatDateTime(a.due_at))}</small>`:''}${submission?`<div class="gb-learning-submission"><strong>Your submission</strong><p>${esc(submission.response_text||'Response submitted')}</p>${submission.status==='graded'?`<div class="gb-learning-grade"><strong>${Number(submission.score)||0} / ${Number(a.max_score)||100}</strong><span>${esc(submission.feedback||'No additional feedback.')}</span></div>`:`<small>Submitted ${esc(formatDateTime(submission.submitted_at))}. Awaiting marking.</small>`}</div>`:late?'<div class="gb-learning-empty">The deadline has passed. Contact your instructor if an extension is required.</div>':`<div class="gb-learning-submit-form"><label for="gbAssignment_${escAttr(a.id)}">Your response</label><textarea id="gbAssignment_${escAttr(a.id)}" rows="5" maxlength="20000" placeholder="Type your assignment response here…"></textarea><button class="gb-btn gb-btn-navy" onclick="studentSubmitAcademyAssignment('${escAttr(a.id)}')">Submit assignment </button></div>`}</article>`;}).join('');
   return portalShell(`<section class="gb-learning-workspace"><div class="gb-learning-course-head"><button class="gb-back-link" onclick="studentAccountNavigate('my-academy')"> My Academy</button><div class="gb-learning-course-title"><span class="gb-portal-kicker">GIFTED BRAINZ ACADEMY</span><h1>${esc(course.title)}</h1><p>${esc(course.description||'Your structured learning space.')}</p></div><div class="gb-learning-progress"><div><strong>${Number(course.progressPercent)||0}%</strong><small>SUBJECT PROGRESS</small></div><div class="gb-learning-progress-track"><span style="width:${Math.max(0,Math.min(100,Number(course.progressPercent)||0))}%"></span></div><small>${Number(course.completedLessons)||0} of ${Number(course.totalLessons)||0} resources completed</small></div></div><div class="gb-learning-layout"><aside class="gb-learning-sidebar"><div class="gb-learning-sidebar-head"><strong>Subject contents</strong><small>${allLessons.length} lessons</small></div>${lessonNav}</aside><div class="gb-learning-main">${lessonContent}${moduleLearningResources}<section class="gb-learning-assignments"><div class="gb-student-section-head"><div><span class="gb-portal-kicker">PUT YOUR LEARNING INTO PRACTICE</span><h2>Assignments</h2><p>Submit your work here and review your instructor's feedback.</p></div></div>${assignmentCards||'<div class="gb-learning-empty">There are no assignments for this course yet.</div>'}</section></div></div></section>`);
 }
-async function studentMarkLessonComplete(lessonId){try{await api('student-lesson-complete',{method:'POST',body:{lessonId}});await loadStudentAcademyData(false);toast('Lesson progress saved.');render();}catch(error){toast(error.message||'Progress could not be saved.');}}
+async function studentTrackAcademyLessonAccess(lessonId,eventType,details={}){
+  try{
+    const result=await api('student-lesson-complete',{method:'POST',body:{lessonId,eventType,...(details&&typeof details==='object'?details:{})}});
+    await loadStudentAcademyData(false);
+    render();
+    toast(result?.accessOnly?'Live-class link access recorded. This is not attendance.':eventType==='flashcards_reviewed'?'Flashcard set marked as reviewed.':'Learning progress updated.');
+    return result;
+  }catch(error){
+    toast(error.message||'Resource access could not be recorded.');
+    return null;
+  }
+}
+async function studentLaunchAcademyLessonLink(lessonId,url,eventType){
+  const safe=String(url||'').trim();
+  const isProtectedAcademyFile=/^\/api\?action=student-academy-media-download&assetId=[0-9a-f-]{36}$/i.test(safe);
+  if(isProtectedAcademyFile){
+    if(!studentAuth.token){openStudentAccount();return;}
+    try{
+      const response=await fetch(safe,{method:'GET',headers:{'x-student-session':studentAuth.token,'accept':'application/octet-stream'}});
+      if(!response.ok){
+        let payload={};try{payload=await response.json();}catch{}
+        throw new Error(payload.error||'The learning material could not be downloaded. Please try again.');
+      }
+      const blob=await response.blob();
+      if(!blob.size)throw new Error('The learning material is empty. Please contact your instructor.');
+      const disposition=response.headers.get('content-disposition')||'';
+      const match=disposition.match(/filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i);
+      let filename='learning-material';
+      try{filename=decodeURIComponent(match?.[1]||match?.[2]||filename);}catch{filename=match?.[2]||filename;}
+      const objectUrl=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.href=objectUrl;link.download=filename;link.rel='noopener';
+      document.body.appendChild(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+      await studentTrackAcademyLessonAccess(lessonId,eventType);
+      return;
+    }catch(error){toast(error.message||'The learning material could not be downloaded.');return;}
+  }
+  if(!/^https:\/\//i.test(safe)){toast('This learning resource does not have a valid secure link.');return;}
+  const opened=window.open(safe,'_blank');
+  if(!opened){toast('Your browser blocked the new tab. Allow pop-ups and try again.');return;}
+  try{opened.opener=null;}catch{}
+  return studentTrackAcademyLessonAccess(lessonId,eventType);
+}
 async function studentSubmitAcademyAssignment(assignmentId){const responseText=$(`#gbAssignment_${CSS.escape(assignmentId)}`)?.value||'';if(!responseText.trim())return toast('Write your response before submitting.');if(!await appConfirm('Submit this assignment?','After submission, your instructor will be able to review and mark your response.','Submit assignment'))return;try{await api('student-assignment-submit',{method:'POST',body:{assignmentId,responseText}});await loadStudentAcademyData(false);toast('Assignment submitted successfully.');render();}catch(error){toast(error.message||'Assignment could not be submitted.');}}
 async function loadStudentAcademyData(showLoading=true){
   if(showLoading){state.studentAcademyLoading=true;render();}
@@ -865,16 +932,24 @@ function academySelectedProgramme(){
 function academyProgrammeCourses(programmeId){
   return (academyAdminData().courses||[]).filter(c=>String(c.portal_programme_id||'')===String(programmeId||''));
 }
+function academyFilterProgrammePoolTopics(){
+  const selectedPool=String(document.getElementById('gbAcPoolSelect')?.value||'');
+  const groups=document.querySelectorAll('[data-pool-topic-group]');
+  groups.forEach(group=>{group.hidden=!selectedPool||String(group.dataset.poolId||'')!==selectedPool;});
+  academyFilterProgrammeResourcePicker('question_pool');
+}
 function academyFilterProgrammeResourcePicker(type){
   if(!['assessment','assignment','question_pool','theory_question'].includes(type))return;
   const searchId=type==='assessment'?'gbAcAssessmentSearch':type==='assignment'?'gbAcAssignmentSearch':type==='question_pool'?'gbAcPoolSearch':'gbAcTheorySearch';
   const query=String(document.getElementById(searchId)?.value||'').trim().toLowerCase();
   const selectedLibrary=type==='assessment'?String(document.getElementById('gbAcResourceLibraryFilter')?.value||''):'';
+  const selectedPool=type==='question_pool'?String(document.getElementById('gbAcPoolSelect')?.value||''):'';
   document.querySelectorAll('[data-programme-resource-item="'+type+'"]').forEach(label=>{
     const matchesText=!query||String(label.textContent||'').toLowerCase().includes(query);
     const libraryIds=String(label.dataset.libraryIds||'').split(',').filter(Boolean);
     const matchesLibrary=type!=='assessment'||!selectedLibrary||libraryIds.includes(selectedLibrary);
-    label.hidden=!(matchesText&&matchesLibrary);
+    const matchesPool=type!=='question_pool'||(selectedPool&&String(label.dataset.poolId||'')===selectedPool);
+    label.hidden=!(matchesText&&matchesLibrary&&matchesPool);
   });
 }
 function academySetVisibleProgrammeResources(type,checked){
@@ -943,8 +1018,9 @@ function academyTopicCard(topic,index,lessons,assignedResources=[]){
     '<button class="mini" onclick="academyOpenModal(&quot;module&quot;,&quot;'+escAttr(topic.id)+'&quot;)">Edit topic</button>'+
     '<button class="mini danger" onclick="academyDeleteItem(&quot;module&quot;,&quot;'+escAttr(topic.id)+'&quot;)">Delete</button>';
   const lessonRows=lessons.map(resource=>{
-    const icon=resource.lesson_type==='video'||resource.lesson_type==='live'?'video':resource.lesson_type==='resource'?'file':'file-text';
-    const type=resource.lesson_type==='live'?'Live class link':resource.lesson_type==='video'?'Video lesson':resource.lesson_type==='resource'?'Learning material':'Reading / lesson';
+    const flashcardSet=academyFlashcardsFromContent(resource.content);
+    const icon=flashcardSet?'layers':resource.lesson_type==='video'||resource.lesson_type==='live'?'video':resource.lesson_type==='resource'?'file':'file-text';
+    const type=flashcardSet?'Interactive flashcard set':resource.lesson_type==='live'?'Live class link':resource.lesson_type==='video'?'Video lesson':resource.lesson_type==='resource'?'Learning material':'Reading / lesson';
     const linkedQuiz=quizById.get(String(resource.linked_quiz_id||''));
     return '<div class="gb-academy-lesson-row"><span class="gb-academy-admin-resource-icon">'+(window.gb62Icon?window.gb62Icon(icon,17):'')+'</span>'+
       '<div><strong>'+esc(resource.title)+'</strong><small>'+type+' · '+esc(resource.status)+(linkedQuiz?' · CBT: '+esc(linkedQuiz.title):'')+'</small></div>'+
@@ -1005,7 +1081,7 @@ function academyAdminPage(){
   const lessonCount=(data.lessons||[]).filter(l=>(data.modules||[]).some(m=>subjects.some(c=>String(c.id)===String(m.course_id))&&String(m.id)===String(l.module_id))).length;
   const allProgrammeSubscriptions=data.programmeSubscriptions||[];
   const active=allProgrammeSubscriptions.filter(s=>s.status==='active').length,pending=allProgrammeSubscriptions.filter(s=>s.status==='pending').length;
-  const header='<div class="section-head"><div><h1 class="page-title">Gifted Brainz Academy</h1><div class="page-sub">Manage programmes, subjects, topics, resources and student access.</div></div><div class="toolbar"><button class="btn btn-primary" onclick="academyOpenModal(&quot;programme&quot;)">➕ Create programme</button></div></div>';
+  const header='<div class="section-head"><div><h1 class="page-title">Gifted Brainz Academy</h1><div class="page-sub">Manage programmes, subjects, topics, resources and student access.</div></div><div class="toolbar"><button class="btn btn-ghost" onclick="academyOpenSyllabusManager()">Syllabus library</button><button class="btn btn-primary" onclick="academyOpenModal(&quot;programme&quot;)">➕ Create programme</button></div></div>';
   const error=state.academyAdminError?'<div class="system-warning" role="alert"><strong>'+esc(state.academyAdminError)+'</strong><button class="mini" type="button" onclick="loadAcademyAdminData(false)">Retry Academy</button></div>':'';
   const stats='<div class="grid stats gb-academy-stats"><div class="stat"><div class="label">PROGRAMMES</div><div class="value">'+programmes.length+'</div></div><div class="stat"><div class="label">SUBJECTS</div><div class="value">'+allCourses.length+'</div></div><div class="stat"><div class="label">TOPICS / RESOURCES</div><div class="value">'+topicCount+' / '+lessonCount+'</div></div><div class="stat"><div class="label">ACTIVE PROGRAMME SUBSCRIPTIONS</div><div class="value">'+active+'</div><div class="delta">'+pending+' pending payment review</div></div></div>';
   const programmeSubscriptions=programme?.plan_id?allProgrammeSubscriptions.filter(s=>String(s.plan_id)===String(programme.plan_id)):[];
@@ -1044,9 +1120,84 @@ function academyAdminPage(){
   const subjectPage=course?'<div class="gb-academy-breadcrumb"><button class="gb-back-link" onclick="academyBackToProgramme()"> '+esc(programme?.name||'Programme subjects')+'</button><span> / '+esc(course.title)+'</span></div><section class="gb-academy-full-subject-workspace">'+academyAdminCoursePanel(course)+'</section>'
     :'<div class="gb-academy-empty-workspace"><h2>Subject not found</h2><button class="btn btn-ghost" onclick="academyBackToProgramme()"> Back to programme</button></div>';
   const view=state.academyAdminView||'programmes';
-  const pageContent=view==='subject'?subjectPage:view==='programme'?programmePage:programmesPage;
+  const syllabusPage=academySyllabusManagerHtml();
+  const pageContent=view==='syllabus'?syllabusPage:view==='subject'?subjectPage:view==='programme'?programmePage:programmesPage;
   return shell(header+error+stats+'<div class="gb-academy-full-page-view">'+pageContent+'</div>'+(state.academyModal?academyModalHtml():''));
 }
+function academyOpenSyllabusManager(){
+  state.academyAdminView='syllabus';
+  loadAcademySyllabusData(true);
+}
+async function loadAcademySyllabusData(showLoading=true){
+  if(showLoading){state.academySyllabusLoading=true;render();}
+  try{
+    const data=await api('admin-study-syllabus');
+    state.academySyllabusData=data;
+    state.academySyllabusError='';
+  }catch(error){
+    state.academySyllabusError=gbStudentSafeError(error).message||'The syllabus library could not be loaded.';
+  }finally{
+    state.academySyllabusLoading=false;
+    if(state.adminPage==='academy'||state.academyAdminView==='syllabus')render();
+  }
+}
+function academySyllabusManagerHtml(){
+  const data=state.academySyllabusData||{topics:[],batches:[]};
+  const topics=Array.isArray(data.topics)?data.topics:[];
+  const batches=Array.isArray(data.batches)?data.batches:[];
+  const pending=topics.filter(row=>row.review_status==='pending').length;
+  const approved=topics.filter(row=>row.review_status==='approved').length;
+  const rejected=topics.filter(row=>row.review_status==='rejected').length;
+  const error=state.academySyllabusError?'<div class="system-warning" role="alert">'+esc(state.academySyllabusError)+'<button class="mini" type="button" onclick="loadAcademySyllabusData(true)">Retry</button></div>':'';
+  const batchCards=batches.slice(0,20).map(batch=>'<article class="gb-syllabus-batch-card"><div><strong>'+esc(batch.source_name||'Syllabus import')+'</strong><small>'+esc(batch.exam_type)+' · '+Number(batch.row_count||0)+' submitted topic(s) · '+esc(batch.review_status||'pending')+'</small><small>Imported '+esc(formatDateTime(batch.created_at))+'</small></div><span class="tag '+(batch.review_status==='approved'?'green':batch.review_status==='rejected'?'red':'gold')+'">'+esc(batch.review_status)+'</span></article>').join('');
+  const topicRows=topics.slice(0,300).map(topic=>{
+    const status=topic.review_status||'pending';
+    return '<label class="gb-syllabus-topic-row"><input type="checkbox" data-syllabus-topic value="'+escAttr(topic.id)+'" '+(status==='pending'?'':'disabled')+'><span><strong>'+esc(topic.subject)+' · '+esc(topic.topic)+'</strong><small>'+esc(topic.exam_type)+(topic.subtopic?' · '+esc(topic.subtopic):'')+(topic.source_label?' · '+esc(topic.source_label):'')+'</small></span><em class="tag '+(status==='approved'?'green':status==='rejected'||status==='archived'?'red':'gold')+'">'+esc(status)+'</em></label>';
+  }).join('');
+  return '<section class="gb-academy-page-heading"><div><span class="gb-portal-kicker">ADMINISTRATOR CURRICULUM CONTROL</span><h2>Approved examination syllabi</h2><p>Import syllabus topics for an examination, review the entries and approve them before students can use them in their personalised study planners.</p></div><button type="button" class="btn btn-ghost" onclick="state.academyAdminView=\'programmes\';render()">Back to programmes</button></section>'+
+    '<div class="gb-syllabus-stats"><article><small>PENDING REVIEW</small><strong>'+pending+'</strong></article><article><small>APPROVED TOPICS</small><strong>'+approved+'</strong></article><article><small>REJECTED / ARCHIVED</small><strong>'+rejected+'</strong></article></div>'+
+    '<section class="card gb-syllabus-import-card"><div class="gb-academy-list-head"><div><h3>Import syllabus topics</h3><p>Paste one topic per line using: Subject | Topic | Subtopic | Description. Every imported topic starts as pending and is hidden from students until approved.</p></div></div>'+
+    '<div class="gb-syllabus-import-fields"><label>Examination<input id="gbSyllabusExamType" maxlength="60" placeholder="e.g. UTME 2027"></label><label>Source name<input id="gbSyllabusSourceName" maxlength="180" placeholder="e.g. Official examination syllabus"></label><label>Official source URL (optional)<input id="gbSyllabusSourceReference" type="url" placeholder="https://"></label><label class="gb-syllabus-lines">Topics to import<textarea id="gbSyllabusTopicLines" rows="7" placeholder="Use of English | Lexis and Structure | Synonyms | ...&#10;Mathematics | Algebra | Simultaneous Equations | ..."></textarea></label></div>'+
+    '<div class="gb-syllabus-import-footer"><small>Maximum 1,000 valid topics per import. Check the source and spelling before submission.</small><button type="button" class="btn btn-primary" onclick="academyImportSyllabusTopics()">Import as pending</button></div></section>'+
+    '<section class="card gb-syllabus-review-card"><div class="gb-academy-list-head"><div><h3>Review topics</h3><p>Select pending topics and approve or reject them. Only approved topics are available for learner study plans.</p></div><button type="button" class="btn btn-ghost" onclick="loadAcademySyllabusData(true)">Refresh</button></div>'+
+    '<div class="gb-syllabus-review-actions"><button type="button" class="btn btn-primary" onclick="academyReviewSyllabusTopics(\'approved\')">Approve selected</button><button type="button" class="btn btn-ghost danger" onclick="academyReviewSyllabusTopics(\'rejected\')">Reject selected</button></div>'+
+    (state.academySyllabusLoading?'<div class="gb-page-loading"><span class="gb63-small-loading"></span><span>Loading syllabus topics...</span></div>':topicRows||'<div class="empty">No syllabus topics have been imported yet.</div>')+
+    (topics.length>300?'<p class="gb-syllabus-limit-note">Showing the first 300 topics. Refine or split large syllabus imports before reviewing.</p>':'')+'</section>'+
+    '<section class="card gb-syllabus-batches"><div class="gb-academy-list-head"><div><h3>Import history</h3><p>Review status for recent syllabus imports.</p></div></div>'+(batchCards||'<div class="empty">No import history yet.</div>')+'</section>';
+}
+async function academyImportSyllabusTopics(){
+  const examType=$('#gbSyllabusExamType')?.value?.trim()||'';
+  const sourceName=$('#gbSyllabusSourceName')?.value?.trim()||'Administrator syllabus import';
+  const sourceReference=$('#gbSyllabusSourceReference')?.value?.trim()||'';
+  const lines=String($('#gbSyllabusTopicLines')?.value||'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+  const topics=lines.map(line=>{
+    const parts=line.split('|').map(value=>value.trim());
+    return {subject:parts[0]||'',topic:parts[1]||'',subtopic:parts[2]||'',description:parts.slice(3).join(' | ')};
+  }).filter(row=>row.subject&&row.topic);
+  if(!examType||!topics.length){toast('Enter the examination and at least one valid Subject | Topic line.');return;}
+  if(topics.length>1000){toast('Split this import into batches of no more than 1,000 topics.');return;}
+  const button=document.querySelector('.gb-syllabus-import-footer .btn-primary');
+  if(button){button.disabled=true;button.textContent='Importing…';}
+  try{
+    const result=await api('admin-study-syllabus-import',{method:'POST',body:{examType,sourceName,sourceReference,sourceFormat:'manual',topics}});
+    toast(Number(result.imported||0)+' syllabus topic(s) imported as pending review.');
+    if($('#gbSyllabusTopicLines'))$('#gbSyllabusTopicLines').value='';
+    await loadAcademySyllabusData(false);
+  }catch(error){toast(error.message||'The syllabus import could not be completed.');}
+  finally{if(button){button.disabled=false;button.textContent='Import as pending';}}
+}
+async function academyReviewSyllabusTopics(reviewStatus){
+  const topicIds=[...document.querySelectorAll('[data-syllabus-topic]:checked')].map(input=>input.value).filter(Boolean);
+  if(!topicIds.length){toast('Select one or more pending syllabus topics.');return;}
+  const approved=reviewStatus==='approved';
+  if(!await appConfirm(approved?'Approve selected syllabus topics?':'Reject selected syllabus topics?',approved?'Approved topics will become available to learner study planners.':'Rejected topics will remain unavailable to learners.',approved?'Approve topics':'Reject topics'))return;
+  try{
+    const result=await api('admin-study-syllabus-review',{method:'POST',body:{topicIds,reviewStatus}});
+    toast(Number(result.updated||0)+' syllabus topic(s) '+(approved?'approved.':'rejected.'));
+    await loadAcademySyllabusData(false);
+  }catch(error){toast(error.message||'The syllabus review could not be saved.');}
+}
+
 async function academyReviewProgrammePayment(paymentId,decision){
   if(!['verified','rejected'].includes(decision))return;
   const verb=decision==='verified'?'verify':'reject';
@@ -1066,6 +1217,41 @@ async function academyToggleTopicCompletion(topicId,isCompleted){
     toast(isCompleted?'Topic marked completed.':'Topic completion removed.');
   }catch(error){toast(error.message||'Topic completion could not be updated.');}
 }
+const GB_ACADEMY_FLASHCARD_PREFIX='GB_FLASHCARDS_V1:';
+function academyFlashcardsFromContent(content){
+  const value=String(content||'');
+  if(!value.startsWith(GB_ACADEMY_FLASHCARD_PREFIX))return null;
+  try{
+    const data=JSON.parse(value.slice(GB_ACADEMY_FLASHCARD_PREFIX.length));
+    if(data?.version!==1||!Array.isArray(data.cards)||data.cards.length<2||data.cards.length>24)return null;
+    const cards=data.cards.map(card=>({front:String(card?.front||''),back:String(card?.back||'')}));
+    if(cards.some(card=>!card.front.trim()||!card.back.trim()||card.front.length>450||card.back.length>450))return null;
+    return cards;
+  }catch{return null;}
+}
+function academyCaptureFlashcardDraft(){
+  return [...document.querySelectorAll('.gb-academy-flashcard-card')].map(row=>({
+    front:row.querySelector('[data-flashcard-side="front"]')?.value||'',
+    back:row.querySelector('[data-flashcard-side="back"]')?.value||''
+  }));
+}
+function academyRenderFlashcardDraftCards(){
+  const cards=Array.isArray(state.academyFlashcardsDraft)?state.academyFlashcardsDraft:[];
+  return cards.map((card,index)=>'<article class="gb-academy-flashcard-card" data-flashcard-index="'+index+'"><div class="gb-academy-flashcard-card-head"><strong>Card '+(index+1)+'</strong><button type="button" class="mini danger" '+(cards.length<=2?'disabled':'')+' onclick="academyRemoveFlashcardDraftCard('+index+')">Remove</button></div><div class="gb-academy-flashcard-fields"><label>Front<textarea data-flashcard-side="front" rows="3" maxlength="450" placeholder="Enter the word, question or prompt">'+esc(card.front||'')+'</textarea></label><label>Back<textarea data-flashcard-side="back" rows="3" maxlength="450" placeholder="Enter the meaning, answer or explanation">'+esc(card.back||'')+'</textarea></label></div></article>').join('');
+}
+function academyAddFlashcardDraftCard(){
+  const current=academyCaptureFlashcardDraft();
+  if(current.length>=24){toast('A flashcard set can contain up to 24 cards.');return;}
+  state.academyFlashcardsDraft=[...current,{front:'',back:''}];
+  render();
+}
+function academyRemoveFlashcardDraftCard(index){
+  const current=academyCaptureFlashcardDraft();
+  if(current.length<=2){toast('A flashcard set must contain at least two cards.');return;}
+  current.splice(Number(index),1);
+  state.academyFlashcardsDraft=current;
+  render();
+}
 function academyOpenModal(type,id='',moduleId='',resourceKind=''){
   const d=academyAdminData(),course=academySelectedCourse(),programme=academySelectedProgramme();let item={};
   if(type==='programme')item=id?d.programmes.find(x=>String(x.id)===String(id))||{}:{name:'',description:'',details:'',image_url:'',status:'draft',access_mode:'public',price_kobo:0,subscription_days:30,duration_label:'',cta_label:'Enrolment information',cta_url:'',outline:[]};
@@ -1076,7 +1262,15 @@ function academyOpenModal(type,id='',moduleId='',resourceKind=''){
   if(type==='programme-enrolment')item={programmeId:programme?.id||'',planId:programme?.plan_id||''};
   if(type==='course')item=id?d.courses.find(x=>String(x.id)===String(id))||{}:{title:'',icon_emoji:'📘',description:'',cover_image_url:'',portal_programme_id:programme?.id||'',enrollment_mode:'assigned_only',status:'draft'};
   if(type==='module')item=id?d.modules.find(x=>String(x.id)===String(id))||{}:{course_id:course?.id||'',title:'',description:'',sort_order:(d.modules||[]).filter(m=>String(m.course_id)===String(course?.id)).length+1,status:'published'};
-  if(type==='lesson')item=id?d.lessons.find(x=>String(x.id)===String(id))||{}:{module_id:moduleId||d.modules.find(m=>String(m.course_id)===String(course?.id))?.id||'',title:'',description:'',lesson_type:['video','live','resource'].includes(resourceKind)?resourceKind:'article',content:'',media_url:'',resource_url:'',duration_minutes:0,linked_quiz_id:'',sort_order:1,status:'published'};
+  if(type==='lesson'){
+    const existing=id?{...(d.lessons.find(x=>String(x.id)===String(id))||{})}:{module_id:moduleId||d.modules.find(m=>String(m.course_id)===String(course?.id))?.id||'',title:'',description:'',lesson_type:['video','live','resource'].includes(resourceKind)?resourceKind:'article',content:'',media_url:'',resource_url:'',duration_minutes:0,linked_quiz_id:'',sort_order:1,status:'published'};
+    const savedCards=academyFlashcardsFromContent(existing.content);
+    const flashcardMode=Boolean(savedCards||resourceKind==='flashcards');
+    const academyMediaAsset=(d.mediaAssets||[]).find(asset=>String(asset.lesson_id||'')===String(existing.id||''))||null;
+    if(academyMediaAsset)existing.resource_url='';
+    item={...existing,academyFlashcardMode:flashcardMode,academyMediaAsset};
+    state.academyFlashcardsDraft=flashcardMode?(savedCards||[{front:'',back:''},{front:'',back:''}]):null;
+  }
   if(type==='assignment')item=id?d.assignments.find(x=>String(x.id)===String(id))||{}:{course_id:course?.id||'',module_id:'',title:'',instructions:'',due_at:'',max_score:100,status:'published'};
   if(type==='grade')item=d.submissions.find(x=>String(x.id)===String(id))||{};
   if(type==='enrolment')item={courseId:course?.id||''};
@@ -1093,8 +1287,25 @@ function academyChooseTopicResource(kind){
   const item=state.academyModal?.item||{},moduleId=String(item.moduleId||'');
   if(!moduleId){toast('Choose a topic before adding a resource.');return;}
   if(['video','live','resource'].includes(kind)){academyOpenModal('lesson','',moduleId,kind);return;}
+  if(kind==='flashcards'){academyOpenModal('lesson','',moduleId,'flashcards');return;}
   if(['assessment','assignment','question-practice'].includes(kind)){academyOpenModal('programme-resources','',moduleId,kind);return;}
   toast('Choose one of the available learning resource types.');
+}
+function academyResetUploadRequestId(){
+  const item=state.academyModal?.item;
+  if(item)item.academyUploadRequestId=crypto.randomUUID();
+}
+function academyRefreshLessonFields(){
+  const modal=state.academyModal;
+  if(!modal||modal.type!=='lesson'||modal.item?.academyFlashcardMode)return;
+  const item=modal.item;
+  const read=(id)=>document.getElementById(id)?.value;
+  const type=String(read('gbAcLessonType')||item.lesson_type||'article');
+  for(const [id,key] of [['gbAcTitle','title'],['gbAcDescription','description'],['gbAcContent','content'],['gbAcMedia','media_url'],['gbAcResource','resource_url'],['gbAcDuration','duration_minutes'],['gbAcPlatform','live_platform'],['gbAcQuiz','linked_quiz_id']]){
+    const value=read(id);if(value!==undefined)item[key]=value;
+  }
+  item.lesson_type=type;
+  render();
 }
 function academyResourceTypeMenuHtml(item,data){
   const topic=(data.modules||[]).find(row=>String(row.id)===String(item.moduleId||''));
@@ -1102,6 +1313,7 @@ function academyResourceTypeMenuHtml(item,data){
     ['video','Video lessons','play-circle','Add a recorded video lesson.'],
     ['live','Live class links','radio-tower','Add a link for a scheduled live class.'],
     ['resource','Documents and learning materials','file-text','Add notes, documents or downloadable materials.'],
+    ['flashcards','Interactive flashcard sets','book-open','Create a set of question-and-answer cards for revision.'],
     ['assessment','CBT assessments','clipboard-check','Choose individual published tests from a CBT Library.'],
     ['assignment','Assignments','file-pen-line','Choose individual assignments from Theory Questions.'],
     ['question-practice','Question Pools and Theory Questions','brain','Choose specific question pools or theory questions.']
@@ -1154,13 +1366,18 @@ function academyProgrammeResourcePickerHtml(item,data,programme){
       (assignments.map(row=>'<label data-programme-resource-item="assignment"><input type="checkbox" data-programme-resource="assignment" data-resource-id="'+escAttr(row.id)+'" '+(selected('assignment',row.id)?'checked':'')+'><span>'+esc(row.title)+'<small>'+esc([row.subject,row.topic].filter(Boolean).join(' · ')||'Theory Question')+'</small></span></label>').join('')||'<small>No published Theory Questions are available to assign.</small>')+'</div></div>';
   }else if(kind==='question-practice'){
     const pools=data.pools||[],questions=(data.theoryQuestions||[]).filter(row=>row.status==='published');
+    const existingPoolLink=links.find(row=>String(row.subject_course_id||'')===subjectId&&String(row.module_id||'')===moduleId&&row.resource_type==='question_pool');
+    const selectedPoolId=String(item.selectedPoolId||existingPoolLink?.resource_id||pools[0]?.id||'');
     const poolTopicGroups=pools.map(pool=>{
       const topics=Array.isArray(pool.topics)?pool.topics:[];
-      return '<section class="gb-academy-pool-topic-group" data-programme-resource-item="question_pool"><div class="gb-academy-pool-topic-heading"><strong>'+esc(pool.name)+'</strong><small>'+topics.length+' topic(s)</small></div>'+
-        (topics.map(topic=>'<label class="gb-academy-pool-topic-choice" data-programme-resource-item="question_pool"><input type="checkbox" data-programme-resource="question_pool" data-resource-id="'+escAttr(pool.id)+'" data-pool-topic-id="'+escAttr(topic.id)+'" '+(selected('question_pool',pool.id,topic.id)?'checked':'')+'><span><strong>'+esc(topic.name)+'</strong><small>'+esc(pool.name)+' · '+Number(topic.questionCount||0)+' questions</small></span></label>').join('')||'<small class="gb-academy-no-pool-topics">No topics have been added to this Question Pool yet.</small>')+'</section>';
+      const isSelected=String(pool.id)===selectedPoolId;
+      return '<section class="gb-academy-pool-topic-group" data-pool-topic-group data-pool-id="'+escAttr(pool.id)+'" '+(isSelected?'':'hidden')+'><div class="gb-academy-pool-topic-heading"><strong>'+esc(pool.name)+'</strong><small>'+topics.length+' topic(s)</small></div>'+
+        (topics.map(topic=>'<label class="gb-academy-pool-topic-choice" data-programme-resource-item="question_pool" data-pool-id="'+escAttr(pool.id)+'"><input type="checkbox" data-programme-resource="question_pool" data-resource-id="'+escAttr(pool.id)+'" data-pool-topic-id="'+escAttr(topic.id)+'" '+(selected('question_pool',pool.id,topic.id)?'checked':'')+'><span><strong>'+esc(topic.name)+'</strong><small>'+esc(pool.name)+' · '+Number(topic.questionCount||0)+' questions</small></span></label>').join('')||'<small class="gb-academy-no-pool-topics">No topics have been added to this Question Pool yet.</small>')+'</section>';
     }).join('');
-    section='<div class="field gb-academy-span"><label>Select a Question Pool topic</label><small class="sub">Choose the Question Pool first, then tick only the specific topic or topics you want to assign. The entire pool will not be assigned.</small>'+
-      searchHeader('gbAcPoolSearch','Search Question Pools or topics…','question_pool')+selectButtons('question_pool')+
+    section='<div class="field gb-academy-span"><label for="gbAcPoolSelect">Question Pool</label><small class="sub">Choose one Question Pool. Only topics belonging to that pool are displayed below.</small>'+
+      '<select id="gbAcPoolSelect" onchange="academyFilterProgrammePoolTopics()"><option value="">Choose a Question Pool</option>'+
+      pools.map(pool=>'<option value="'+escAttr(pool.id)+'" '+(String(pool.id)===selectedPoolId?'selected':'')+'>'+esc(pool.name)+'</option>').join('')+'</select>'+
+      searchHeader('gbAcPoolSearch','Search topics in the selected pool…','question_pool')+selectButtons('question_pool')+
       '<div class="gb-academy-pool-topic-groups">'+(poolTopicGroups||'<small>No Question Pools are available.</small>')+'</div></div>'+
       '<div class="field gb-academy-span"><label>Theory Questions</label><small class="sub">Select individual theory questions to make available as learning practice.</small>'+
       searchHeader('gbAcTheorySearch','Search Theory Questions…','theory_question')+selectButtons('theory_question')+
@@ -1222,15 +1439,39 @@ function academyModalHtml(){
       <div class="field"><label>Status</label><select id="gbAcStatus"><option value="published" ${i.status!=='draft'?'selected':''}>Published</option><option value="draft" ${i.status==='draft'?'selected':''}>Draft</option></select></div>`;
   }else if(m.type==='lesson'){
     title=m.id?'Edit learning resource':'Add learning resource';saveLabel='Save resource';
-    body=`<div class="field"><label>Topic</label><select id="gbAcModule">${d.modules.filter(x=>String(x.course_id)===String(course?.id||i.course_id||d.modules.find(m=>String(m.id)===String(i.module_id))?.course_id)).map(x=>`<option value="${escAttr(x.id)}" ${String(x.id)===String(i.module_id)?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div>
-      ${field('Resource title','gbAcTitle',i.title)}${field('Short description','gbAcDescription',i.description)}
-      <div class="field"><label>Resource type</label><select id="gbAcLessonType">${[['article','Reading / text'],['video','Recorded video'],['resource','Document / downloadable resource'],['live','Live class / meeting']].map(([v,l])=>`<option value="${v}" ${i.lesson_type===v?'selected':''}>${l}</option>`).join('')}</select></div>
-      <div class="field gb-academy-span"><label>Content / notes</label><textarea id="gbAcContent" rows="7" maxlength="30000">${esc(i.content||'')}</textarea></div>
-      ${field('Video / live-class URL (HTTPS)','gbAcMedia',i.media_url)}${field('Document / resource URL (HTTPS)','gbAcResource',i.resource_url)}
-      ${field('Duration (minutes, optional)','gbAcDuration',i.duration_minutes||0,'number','min="0" max="10000')}
-      ${field('Display order','gbAcOrder',i.sort_order||1,'number','min="0" max="10000')}
-      <div class="field"><label>Optional linked CBT knowledge check</label><select id="gbAcQuiz"><option value="">No linked CBT</option>${d.quizzes.filter(q=>q.status==='published').map(q=>`<option value="${escAttr(q.id)}" ${String(q.id)===String(i.linked_quiz_id)?'selected':''}>${esc(q.title)}</option>`).join('')}</select></div>
-      <div class="field"><label>Status</label><select id="gbAcStatus"><option value="published" ${i.status!=='draft'?'selected':''}>Published</option><option value="draft" ${i.status==='draft'?'selected':''}>Draft</option></select></div>`;
+    const currentType=['video','live','resource'].includes(i.lesson_type)?i.lesson_type:'article';
+    const platformValues=['WhatsApp','Telegram','Zoom','Google Meet','Other'];
+    const selectedPlatform=platformValues.includes(i.live_platform||i.description)?(i.live_platform||i.description):'Zoom';
+    const lessonContentFields=i.academyFlashcardMode
+      ? `<div class="gb-academy-flashcard-editor-intro"><strong>Interactive flashcard set</strong><p>Create 2–24 cards. Students flip each card and review the full set before it is marked complete. Each side supports up to 450 characters.</p></div><div class="gb-academy-flashcard-draft-list">${academyRenderFlashcardDraftCards()}</div><button type="button" class="btn btn-secondary" onclick="academyAddFlashcardDraftCard()">+ Add flashcard</button>`
+      : `<div class="field"><label for="gbAcLessonType">Resource type</label><select id="gbAcLessonType" onchange="academyRefreshLessonFields()">${[['article','Reading / text'],['video','Video lesson'],['live','Live class'],['resource','Document / learning material']].map(([v,l])=>`<option value="${v}" ${currentType===v?'selected':''}>${l}</option>`).join('')}</select></div>
+        <div id="gbAcVideoFields" class="gb-academy-span" data-academy-type-fields="video" ${currentType==='video'?'':'hidden'}>
+          ${field('Video link (HTTPS)','gbAcMedia',i.media_url,'url','required placeholder="https://"')}
+          ${field('Duration (minutes)','gbAcDuration',i.duration_minutes||'','number','min="1" max="10000" required')}
+        </div>
+        <div id="gbAcLiveFields" class="gb-academy-span" data-academy-type-fields="live" ${currentType==='live'?'':'hidden'}>
+          ${field('Live-class link (HTTPS)','gbAcMedia',i.media_url,'url','required placeholder="https://"')}
+          <div class="field"><label for="gbAcPlatform">Live class platform</label><select id="gbAcPlatform">${platformValues.map(value=>`<option value="${value}" ${selectedPlatform===value?'selected':''}>${value}</option>`).join('')}</select></div>
+        </div>
+        <div id="gbAcDocumentFields" class="gb-academy-span" data-academy-type-fields="resource" ${currentType==='resource'?'':'hidden'}>
+          ${field('Resource title','gbAcTitle',i.title,'text','required maxlength="160"')}
+          ${field('Short description','gbAcDescription',i.description)}
+          <div class="field"><label for="gbAcFile">Upload document or learning material</label><input id="gbAcFile" type="file" onchange="academyResetUploadRequestId()" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png,.webp,.gif,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,image/jpeg,image/png,image/webp,image/gif"><small class="sub">PDF, Word, Excel, PowerPoint, TXT, JPG, PNG, WebP or GIF. Maximum 20 MB for documents and 8 MB for images.</small></div>
+          ${i.academyMediaAsset?'<div class="gb-academy-uploaded-file"><span>Currently attached</span><strong>'+esc(i.academyMediaAsset.original_filename||'Uploaded learning material')+'</strong><small>'+Math.max(1,Math.round(Number(i.academyMediaAsset.file_size_bytes||0)/1024))+' KB · authenticated Cloudinary asset</small></div>':i.resource_url?'<div class="gb-academy-uploaded-file"><span>Existing external resource</span><strong>HTTPS link retained</strong><small>Choose a file above to replace this link.</small></div>':''}
+          ${field('External document link (optional)','gbAcResource',i.academyMediaAsset?'':i.resource_url,'url','placeholder="https://"')}
+          <small class="sub">New uploads are stored as authenticated Cloudinary assets. Student links are generated server-side after Academy access is checked.</small>
+        </div>
+        <div id="gbAcArticleFields" class="gb-academy-span" data-academy-type-fields="article" ${currentType==='article'?'':'hidden'}>
+          ${field('Resource title','gbAcTitle',i.title,'text','required maxlength="160"')}
+          ${field('Short description','gbAcDescription',i.description)}
+          <div class="field"><label for="gbAcContent">Content / notes</label><textarea id="gbAcContent" rows="7" maxlength="30000">${esc(i.content||'')}</textarea></div>
+          ${field('Supporting media link (HTTPS, optional)','gbAcMedia',i.media_url,'url','placeholder="https://"')}
+          ${field('Supporting resource link (HTTPS, optional)','gbAcResource',i.resource_url,'url','placeholder="https://"')}
+          <div class="field"><label for="gbAcQuiz">Optional linked CBT knowledge check</label><select id="gbAcQuiz"><option value="">No linked CBT</option>${d.quizzes.filter(q=>q.status==='published').map(q=>`<option value="${escAttr(q.id)}" ${String(q.id)===String(i.linked_quiz_id)?'selected':''}>${esc(q.title)}</option>`).join('')}</select></div>
+        </div>`;
+    body=`<div class="gb-academy-resource-picker-context"><span>TOPIC</span><strong>${esc(d.modules.find(x=>String(x.id)===String(i.module_id||i.moduleId))?.title||'Selected topic')}</strong></div>
+      ${i.academyFlashcardMode?field('Flashcard set title','gbAcTitle',i.title,'text','required maxlength="160"'):lessonContentFields}
+      ${i.academyFlashcardMode?'':`<input type="hidden" id="gbAcOrder" value="${Number(i.sort_order)||1}"><input type="hidden" id="gbAcStatus" value="${escAttr(i.status||'published')}">`}`;
   }else if(m.type==='assignment'){
     title=m.id?'Edit assignment':'Create assignment';saveLabel='Save assignment';
     body=`${field('Assignment title','gbAcTitle',i.title)}
@@ -1309,11 +1550,76 @@ async function academySaveModal(){
       body={id:m.id||'',title:$('#gbAcTitle')?.value||'',iconEmoji:$('#gbAcEmoji')?.value||i.icon_emoji||'📘',portalProgrammeId:programmeId,description:$('#gbAcDescription')?.value||'',duration:'',coverImageUrl:$('#gbAcCover')?.value||'',enrollmentMode:$('#gbAcMode')?.value||'assigned_only',certificateOnCompletion:false,status:$('#gbAcStatus')?.value||'draft'};
     }
     if(m.type==='module'){action='admin-academy-module-save';Object.assign(body,{courseId:$('#gbAcCourse')?.value||'',title:$('#gbAcTitle')?.value||'',description:$('#gbAcDescription')?.value||'',sortOrder:$('#gbAcOrder')?.value||0,status:$('#gbAcStatus')?.value||'published'});}
-    if(m.type==='lesson'){action='admin-academy-lesson-save';Object.assign(body,{moduleId:$('#gbAcModule')?.value||'',title:$('#gbAcTitle')?.value||'',description:$('#gbAcDescription')?.value||'',lessonType:$('#gbAcLessonType')?.value||'article',content:$('#gbAcContent')?.value||'',mediaUrl:$('#gbAcMedia')?.value||'',resourceUrl:$('#gbAcResource')?.value||'',durationMinutes:$('#gbAcDuration')?.value||0,sortOrder:$('#gbAcOrder')?.value||0,linkedQuizId:$('#gbAcQuiz')?.value||'',status:$('#gbAcStatus')?.value||'published'});}
+    if(m.type==='lesson'){
+      action='admin-academy-lesson-save';
+      const flashcardMode=Boolean(i.academyFlashcardMode);
+      const lessonType=flashcardMode?'article':String($('#gbAcLessonType')?.value||i.lesson_type||'article');
+      let lessonContent='',mediaUrl='',resourceUrl='',linkedQuizId='',durationMinutes=0;
+      let title=String($('#gbAcTitle')?.value||i.title||'').trim();
+      let description=String($('#gbAcDescription')?.value||i.description||'').trim();
+      let livePlatform=String($('#gbAcPlatform')?.value||i.live_platform||'');
+      if(flashcardMode){
+        const cards=academyCaptureFlashcardDraft().map(card=>({front:String(card.front||'').trim(),back:String(card.back||'').trim()}));
+        if(cards.length<2||cards.length>24)throw new Error('A flashcard set must contain between 2 and 24 cards.');
+        if(cards.some(card=>!card.front||!card.back))throw new Error('Complete both sides of every flashcard before saving.');
+        if(cards.some(card=>card.front.length>450||card.back.length>450))throw new Error('Each flashcard side must be 450 characters or fewer.');
+        lessonContent=GB_ACADEMY_FLASHCARD_PREFIX+JSON.stringify({version:1,cards});
+        if(lessonContent.length>30000)throw new Error('This flashcard set is too large. Shorten the card text and try again.');
+        title=String($('#gbAcTitle')?.value||i.title||'').trim();description='';linkedQuizId='';
+      }else if(lessonType==='video'){
+        mediaUrl=$('#gbAcMedia')?.value||'';
+        durationMinutes=Number($('#gbAcDuration')?.value||0);
+        if(!mediaUrl)throw new Error('Enter the video link.');
+        if(!Number.isFinite(durationMinutes)||durationMinutes<=0)throw new Error('Enter the video duration in minutes.');
+        let host='recorded lesson';try{host=new URL(mediaUrl).hostname.replace(/^www\./,'')||host;}catch{}
+        title='Video lesson · '+host;description='';
+      }else if(lessonType==='live'){
+        mediaUrl=$('#gbAcMedia')?.value||'';
+        livePlatform=$('#gbAcPlatform')?.value||i.live_platform||'Zoom';
+        if(!mediaUrl)throw new Error('Enter the live-class link.');
+        if(!['WhatsApp','Telegram','Zoom','Google Meet','Other'].includes(livePlatform))throw new Error('Choose a supported live-class platform.');
+        title='Live class · '+livePlatform;description=livePlatform;
+      }else if(lessonType==='resource'){
+        title=String($('#gbAcTitle')?.value||'').trim();
+        description=String($('#gbAcDescription')?.value||'').trim();
+        resourceUrl=$('#gbAcResource')?.value||'';
+        let mediaAsset=i.academyMediaAsset||null;
+        const selectedFile=$('#gbAcFile')?.files?.[0]||null;
+        if(!title)throw new Error('Enter a resource title.');
+        if(selectedFile){
+          const uploadForm=new FormData();
+          uploadForm.append('file',selectedFile);
+          uploadForm.append('moduleId',String(i.module_id||i.moduleId||''));
+          const uploadRequestId=i.academyUploadRequestId||crypto.randomUUID();
+          i.academyUploadRequestId=uploadRequestId;
+          uploadForm.append('uploadRequestId',uploadRequestId);
+          if(saveButton){saveButton.textContent='Uploading file…';}
+          const uploaded=await apiUpload('admin-academy-media-upload',{form:uploadForm});
+          mediaAsset={id:uploaded.assetId,original_filename:uploaded.fileName,mime_type:uploaded.mimeType,file_size_bytes:uploaded.size,status:uploaded.status};
+          i.academyMediaAsset=mediaAsset;
+          const fileInput=$('#gbAcFile');if(fileInput)fileInput.value='';
+          resourceUrl='';
+        }else if(resourceUrl.trim()){
+          mediaAsset=null;
+        }
+        if(mediaAsset?.id)body.mediaAssetId=mediaAsset.id;
+        else if(!resourceUrl)throw new Error('Upload a document or enter an external HTTPS link.');
+      }else{
+        title=String($('#gbAcTitle')?.value||'').trim();
+        description=String($('#gbAcDescription')?.value||'').trim();
+        lessonContent=$('#gbAcContent')?.value||'';
+        mediaUrl=$('#gbAcMedia')?.value||'';
+        resourceUrl=$('#gbAcResource')?.value||'';
+        linkedQuizId=$('#gbAcQuiz')?.value||'';
+        if(!title)throw new Error('Enter a resource title.');
+      }
+      Object.assign(body,{moduleId:$('#gbAcModule')?.value||i.module_id||i.moduleId||'',title,description,lessonType,content:lessonContent,mediaUrl,resourceUrl,durationMinutes,sortOrder:Number(i.sort_order)||1,linkedQuizId,livePlatform:livePlatform||description,uploadRequestId:i.academyUploadRequestId||'',status:i.status||'published'});
+    }
     if(m.type==='assignment'){action='admin-academy-assignment-save';const due=$('#gbAcDue')?.value||'';Object.assign(body,{courseId:academySelectedCourse()?.id||'',moduleId:$('#gbAcModule')?.value||'',title:$('#gbAcTitle')?.value||'',instructions:$('#gbAcInstructions')?.value||'',dueAt:due?cbtWatIso(due):'',maxScore:$('#gbAcMaxScore')?.value||100,status:$('#gbAcStatus')?.value||'published'});}
     if(m.type==='enrolment'){action='admin-academy-enrolment-save';Object.assign(body,{courseId:academySelectedCourse()?.id||'',studentIds:$$('[data-academy-student]:checked').map(x=>x.dataset.academyStudent),groupIds:$$('[data-academy-group]:checked').map(x=>x.dataset.academyGroup),status:'active'});}
     if(m.type==='grade'){action='admin-academy-submission-grade';Object.assign(body,{submissionId:m.id,score:$('#gbAcScore')?.value,feedback:$('#gbAcFeedback')?.value||''});}
     result=await api(action,{method:'POST',body});
+    if(m.type==='lesson'&&i.academyUploadRequestId)i.academyUploadRequestId='';
     if(m.type==='programme'&&result?.programme){state.academySelectedProgrammeId=result.programme.id;state.academySelectedCourseId='';state.academyAdminView='programme';}
     if(m.type==='course'&&result?.course){state.academySelectedProgrammeId=result.course.portal_programme_id;state.academySelectedCourseId=result.course.id;state.academyAdminView='subject';}
     state.academyModal=null;await loadAcademyAdminData(true);
@@ -3175,47 +3481,27 @@ function studentFeedbackPanel(){
   if(state.studentFeedbackSubmitted)return `<section class="student-feedback-panel submitted" aria-live="polite"><div class="feedback-success-icon">✓</div><div><h3>Thank you for your feedback</h3><p>Your comments have been received by the Gifted Brainz team.</p></div></section>`;
   return `<section class="student-feedback-panel" aria-labelledby="studentFeedbackTitle"><div class="student-feedback-head"><div class="feedback-icon">💬</div><div><div class="eyebrow">HELP US IMPROVE</div><h2 id="studentFeedbackTitle">Complaint or feedback about this mock test?</h2><p>Tell us what went wrong, what needs correction, or what you would like improved.</p></div></div><div class="feedback-form-grid"><div class="field"><label for="studentFeedbackCategory">What would you like to report?</label><select id="studentFeedbackCategory"><option value="general">General feedback</option><option value="question_issue">Question or answer issue</option><option value="technical">Technical problem</option><option value="timing">Timing or submission issue</option><option value="accessibility">Accessibility or readability</option><option value="complaint">Complaint</option><option value="suggestion">Suggestion</option></select></div><div class="field"><label for="studentFeedbackContact">Contact (optional)</label><input id="studentFeedbackContact" type="text" maxlength="160" placeholder="Email or phone number, if you want a response"></div><div class="field full"><label for="studentFeedbackMessage">Your message</label><textarea id="studentFeedbackMessage" rows="5" maxlength="1800" placeholder="Describe the issue or share your feedback…"></textarea><div class="feedback-limit">Please do not include your password or other sensitive information.</div></div></div><div class="toolbar end feedback-submit-row"><button class="btn btn-primary" onclick="submitStudentFeedback()" ${state.studentFeedbackSending?'disabled':''}>${state.studentFeedbackSending?'Sending…':'Send Feedback'}</button></div></section>`;
 }
-// Deterministic topic report remains visible even if the optional AI is offline.
-const gbPersonalAiReview={key:'',status:'',review:'',message:''};
-// Shown on demand in its own overlay (opened from the results page via the
-// "AI Review" button) rather than inline, so the results page itself stays
-// short — score, breakdown and action buttons only, not a full AI essay.
+// Missed-topic review is a deterministic summary of the verified attempt result.
+function gbMissedTopicsListHtml(items){
+  const rows=(Array.isArray(items)?items:[]).filter(item=>Number(item?.wrong)>0).slice(0,12);
+  if(!rows.length)return '<div class="gb-weak-empty"><strong>No missed topics were recorded.</strong><p>There are no incorrect or unanswered questions to review for this assessment.</p></div>';
+  return '<div class="gb-weak-list">'+rows.map(function(item){
+    const count=Math.max(0,Math.floor(Number(item.wrong)||0));
+    return '<article class="gb-weak-topic"><div><span class="gb-weak-subject">'+esc(item.subject||'Unclassified')+'</span><h3>'+esc(item.topic||'Unclassified')+'</h3></div><strong>'+count+' question'+(count===1?'':'s')+' missed</strong></article>';
+  }).join('')+'</div>';
+}
 function showStudentAiReview(){
-  const result=state.studentResult;
-  const key=result?.resultToken?String(result.resultToken):'';
-  if(key&&gbPersonalAiReview.key!==key){gbPersonalAiReview.key=key;gbPersonalAiReview.status='';gbPersonalAiReview.review='';gbPersonalAiReview.message='';}
-  const loading=gbPersonalAiReview.status==='loading';
-  const output=gbPersonalAiReview.review;
-  const html=`<div class="modal-backdrop" onclick="if(event.target===this)closeStudentOverlay()"><div class="modal modal-wide gb-ai-review-modal"><div class="modal-head"><div><h2>✨ AI Personalised Revision</h2><div class="sub">Focused explanations based on the questions you missed.</div></div><button class="close" aria-label="Close" title="Close" onclick="closeStudentOverlay()">❌</button></div><div id="gbAiReviewBody">${output?richHtml(output,'smart'):`<div class="gb-page-loading"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div>`}</div><div class="toolbar end" style="margin-top:14px"><button class="btn btn-light" id="gbReviewRetry" type="button" onclick="gbLoadPersonalReview(true)" ${loading?'disabled':''}>${loading?'Loading...':output?'🔄 Refresh revision':'✨ Generate my revision'}</button></div><small style="display:block;margin-top:10px">AI explanations may contain mistakes. Check important results against your lesson notes.</small></div></div>`;
+  const result=state.studentResult||{};
+  const items=Array.isArray(result.weakAreas)?result.weakAreas:[];
+  const html='<div class="modal-backdrop" onclick="if(event.target===this)closeStudentOverlay()"><div class="modal modal-wide gb-ai-review-modal"><div class="modal-head"><div><h2>Review missed topics</h2><div class="sub">Only topics attached to incorrect or unanswered questions in this assessment are shown.</div></div><button class="close" type="button" onclick="closeStudentOverlay()">Close</button></div><div id="gbAiReviewBody">'+gbMissedTopicsListHtml(items)+'</div></div></div>';
   $('#studentOverlay').innerHTML=html;
-  renderMath($('#studentOverlay'));
-  if(!output&&gbPersonalAiReview.status!=='loading')gbLoadPersonalReview(false);
 }
-async function gbLoadPersonalReview(manual=false){
-  const result=state.studentResult;
-  if(!result?.resultToken||!Array.isArray(result.weakAreas)||!result.weakAreas.length)return;
-  if(gbPersonalAiReview.status==='loading'||(gbPersonalAiReview.status==='ready'&&!manual))return;
-  const key=String(result.resultToken);
-  gbPersonalAiReview.key=key;gbPersonalAiReview.status='loading';gbPersonalAiReview.message='Loading...';
-  const update=()=>{
-    const body=document.getElementById('gbAiReviewBody'),btn=document.getElementById('gbReviewRetry');
-    if(body)body.innerHTML=gbPersonalAiReview.review?richHtml(gbPersonalAiReview.review,'smart'):`<div class="gb-page-loading"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div>`;
-    if(btn){btn.disabled=gbPersonalAiReview.status==='loading';btn.textContent=gbPersonalAiReview.status==='loading'?'Loading...':gbPersonalAiReview.review?'🔄 Refresh revision':'🔄 Retry AI revision';}
-    if(body)renderMath(body);
-  };update();
-  try{
-    const r=await api('attempt-ai-review',{method:'POST',body:{resultToken:key,deviceId:getDeviceId()},timeoutMs:26000});
-    if(gbPersonalAiReview.key!==key)return;
-    if(r.review){gbPersonalAiReview.status='ready';gbPersonalAiReview.review=String(r.review);gbPersonalAiReview.message='';}
-    else{gbPersonalAiReview.status='error';gbPersonalAiReview.message=r.message||'Your review is being prepared. Retry shortly.';}
-  }catch(e){if(gbPersonalAiReview.key===key){gbPersonalAiReview.status='error';gbPersonalAiReview.message=e?.message||'AI is unavailable. Your topic report remains available.';}}
-  update();
-}
-function gbWeakAreasHtml(items){if(!Array.isArray(items)||!items.length)return '';
- return `<section class="gb-weak-report" aria-label="Topics to revise"><div class="gb-weak-heading"><span class="gb-weak-icon" aria-hidden="true">🎯</span><div><h2>Areas to focus on</h2><p>Based on the questions you missed in this assessment.</p></div></div><div class="gb-weak-list">${items.slice(0,8).map(item=>`<article class="gb-weak-topic"><div><span class="gb-weak-subject">${esc(item.subject)}</span><h3>${esc(item.topic)}</h3><small>${item.wrong} missed out of ${item.total} question${item.total===1?'':'s'} · ${item.correct} correct</small></div><strong>${item.accuracy}%</strong></article>`).join('')}</div><p class="gb-weak-note">Prioritise the topics with the most missed questions. A topic represented by only one question is an indication to revise, not a reliable diagnosis of mastery.</p></section>`;
+function gbWeakAreasHtml(items){
+  if(!Array.isArray(items)||!items.length)return '';
+  return '<section class="gb-weak-report" aria-label="Topics missed in this assessment"><div class="gb-weak-heading"><span class="gb-weak-icon" aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('book-open',19):'')+'</span><div><h2>Missed topics</h2><p>Topics linked to questions you missed in this assessment.</p></div></div>'+gbMissedTopicsListHtml(items)+'</section>';
 }
 function studentResult(){const r=state.studentResult,q=state.studentQuiz,s=Number(r.percent)>=Number(r.passMark),pct=Math.max(0,Math.min(100,Number(r.percent)||0));let tone='blue',remark='Excellent';if(pct<40){tone='red';remark='Needs Work'}else if(pct<60){tone='orange';remark='Room for Improvement'}else if(pct<80){tone='green';remark='Good — You Can Do Better'}const breakdown=subjectScoresHtml(r.subjectScores,r.score,r.total);const resultShown=q.settings?.resultEnabled!==false;
-return `<div class="result-wrap student-result"><div class="result-card result-card-themed"><div class="student-card-topbar">${studentThemeToggle()}</div><img src="assets/icon.png" class="result-logo" alt="Gifted Brainz"><div class="eyebrow">🏁 CBT submitted successfully</div><h1>${s?'Well done!':'Test completed'}</h1>${!resultShown?`<p class="sub">Your submission has been recorded. The result is not currently displayed for this CBT.</p>`:`<div class="score-ring score-${tone}" style="--score-pct:0%"><strong>0%</strong></div><h3 class="score-remark score-${tone}">${remark}</h3><p class="result-performance-caption">${pct>=80?'A strong result. Keep practising to maintain your progress.':pct>=60?'Good progress. Review the questions you missed to improve further.':'Use your corrections to identify areas for focused revision.'}</p>${breakdown}${gbWeakAreasHtml(r.weakAreas)}<div class="result-stats"><div class="result-stat"><span>${breakdown?'Aggregate':'Score'}</span><b>${scoreOverTotalLabel(r.score,r.total)}</b></div><div class="result-stat"><span>Time</span><b>${fmt(r.timeUsed)}</b></div><div class="result-stat"><span>Status</span><b>${s?'Passed':'Not passed'}</b></div></div>`}<div class="result-actions">${q.settings?.reviewEnabled!==false&&r.corrections?.length?`<button class="btn btn-light" onclick="showStudentReview()">📖 View Corrections</button>`:''}${Array.isArray(r.weakAreas)&&r.weakAreas.length?`<button class="btn btn-light" onclick="showStudentAiReview()">✨ AI Review</button>`:''}${q.settings?.leaderboardEnabled!==false?`<button class="btn btn-light" onclick="showStudentLeaderboard()">🏆 View Leaderboard</button>`:''}${(r.attemptsRemaining===null||Number(r.attemptsRemaining||0)>0?`<button class="btn btn-primary" onclick="retakeStudent()">🔄 Retake Test <span class="sub">${r.attemptsRemaining===null?'(Unlimited attempts)':`(${r.attemptsRemaining} remaining)`}</span></button>`:`<span class="sub" style="display:block;margin:10px 0">🔐 You have used all ${r.maxAttempts||1} allowed attempt${Number(r.maxAttempts||1)===1?'':'s'} for this CBT on this device.</span>`)}${libraryReturnButton()}${studentWorkspaceReturnButton()}</div></div>${studentFeedbackPanel()}</div>`}
+return `<div class="result-wrap student-result"><div class="result-card result-card-themed"><div class="student-card-topbar">${studentThemeToggle()}</div><img src="assets/icon.png" class="result-logo" alt="Gifted Brainz"><div class="eyebrow">🏁 CBT submitted successfully</div><h1>${s?'Well done!':'Test completed'}</h1>${!resultShown?`<p class="sub">Your submission has been recorded. The result is not currently displayed for this CBT.</p>`:`<div class="score-ring score-${tone}" style="--score-pct:0%"><strong>0%</strong></div><h3 class="score-remark score-${tone}">${remark}</h3><p class="result-performance-caption">${pct>=80?'A strong result. Keep practising to maintain your progress.':pct>=60?'Good progress. Review the questions you missed to improve further.':'Use your corrections to identify areas for focused revision.'}</p>${breakdown}${gbWeakAreasHtml(r.weakAreas)}<div class="result-stats"><div class="result-stat"><span>${breakdown?'Aggregate':'Score'}</span><b>${scoreOverTotalLabel(r.score,r.total)}</b></div><div class="result-stat"><span>Time</span><b>${fmt(r.timeUsed)}</b></div><div class="result-stat"><span>Status</span><b>${s?'Passed':'Not passed'}</b></div></div>`}<div class="result-actions">${q.settings?.reviewEnabled!==false&&r.corrections?.length?`<button class="btn btn-light" onclick="showStudentReview()">📖 View Corrections</button>`:''}${Array.isArray(r.weakAreas)&&r.weakAreas.length?`<button class="btn btn-light" onclick="showStudentAiReview()">Review missed topics</button>`:''}${q.settings?.leaderboardEnabled!==false?`<button class="btn btn-light" onclick="showStudentLeaderboard()">🏆 View Leaderboard</button>`:''}${(r.attemptsRemaining===null||Number(r.attemptsRemaining||0)>0?`<button class="btn btn-primary" onclick="retakeStudent()">🔄 Retake Test <span class="sub">${r.attemptsRemaining===null?'(Unlimited attempts)':`(${r.attemptsRemaining} remaining)`}</span></button>`:`<span class="sub" style="display:block;margin:10px 0">🔐 You have used all ${r.maxAttempts||1} allowed attempt${Number(r.maxAttempts||1)===1?'':'s'} for this CBT on this device.</span>`)}${libraryReturnButton()}${studentWorkspaceReturnButton()}</div></div>${studentFeedbackPanel()}</div>`}
 async function hydrateReviewImages(container,quizId){
   if(!container||!quizId)return;
   const pending=[...container.querySelectorAll('[data-review-image-id]')];
@@ -3247,7 +3533,68 @@ function correctionOptionsHtml(x){
   const display=correctionDisplay(x);
   return display.options.map((option,i)=>`<div class="review-answer ${i===display.correct?'correct':''} ${i===display.selected&&i!==display.correct?'wrong':''}"><b>${String.fromCharCode(65+i)}.</b> ${mathHtml(option)} ${i===display.correct?'✓ Correct answer':''}${i===display.selected&&i!==display.correct?' — Your answer':''}${i===display.selected&&i===display.correct?' — Your answer':''}</div>`).join('');
 }
-function showStudentReview(){const rows=state.studentResult?.corrections||[];const html=`<div class="modal-backdrop" onclick="if(event.target===this)closeStudentOverlay()"><div class="modal modal-wide gb-review-modal"><div class="modal-head"><div><h2>📖 Practice Corrections</h2><div class="sub">Review your answers and explanations.</div></div><button class="close" aria-label="Close" title="Close" onclick="closeStudentOverlay()">❌</button></div>${rows.map((x,i)=>`<div class="review-item ${x.isCorrect?'correct':''}"><div class="q-head"><b>${i+1}. ${questionStemHtml(x.text)}</b></div>${safeImageSrc(x.image_data)?`<figure class="question-figure review-question-figure"><img class="question-image" src="${escAttr(safeImageSrc(x.image_data))}" alt="Question diagram or illustration" loading="lazy" decoding="async"></figure>`:x.image_available?`<div class="question-image-loading review-image-loading" role="status" data-review-image-id="${escAttr(String(x.questionId))}"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div>`:''}${x.passage?.content?studentQuestionPassage(x):''}${correctionOptionsHtml(x)}<div class="gb-result-explanation"><b>💡 Explanation:</b> ${richHtml(x.explanation||'No explanation provided.','smart')}</div></div>`).join('')}</div></div>`;$('#studentOverlay').innerHTML=html;renderMath($('#studentOverlay'));hydrateReviewImages($('#studentOverlay'),state.studentQuiz?.id);}
+function gbStudentCorrectionState(row){
+  if(row?.selectedAnswer===null||row?.selectedAnswer===undefined)return 'unanswered';
+  return row?.isCorrect===true?'correct':'incorrect';
+}
+function gbStudentCorrectionStateLabel(stateName){
+  return stateName==='correct'?'Correct':stateName==='incorrect'?'Incorrect':'Unanswered';
+}
+function showStudentReview(index=0){
+  const rows=Array.isArray(state.studentResult?.corrections)?state.studentResult.corrections:[];
+  if(!rows.length){toast('Corrections are not available for this assessment.');return;}
+  const requested=Number.isInteger(Number(index))?Number(index):0;
+  window.gbStudentReviewIndex=Math.max(0,Math.min(rows.length-1,requested));
+  gbRenderStudentCorrectionReview();
+}
+function gbStudentCorrectionSelect(index){
+  const rows=Array.isArray(state.studentResult?.corrections)?state.studentResult.corrections:[];
+  const next=Number(index);
+  if(!Number.isInteger(next)||next<0||next>=rows.length)return;
+  window.gbStudentReviewIndex=next;
+  gbRenderStudentCorrectionReview();
+}
+function gbStudentCorrectionMove(delta){
+  const rows=Array.isArray(state.studentResult?.corrections)?state.studentResult.corrections:[];
+  if(!rows.length)return;
+  const current=Number(window.gbStudentReviewIndex)||0;
+  gbStudentCorrectionSelect(Math.max(0,Math.min(rows.length-1,current+Number(delta||0))));
+}
+function gbRenderStudentCorrectionReview(){
+  const rows=Array.isArray(state.studentResult?.corrections)?state.studentResult.corrections:[];
+  if(!rows.length){closeStudentOverlay();return;}
+  const currentIndex=Math.max(0,Math.min(rows.length-1,Number(window.gbStudentReviewIndex)||0));
+  window.gbStudentReviewIndex=currentIndex;
+  const row=rows[currentIndex];
+  const stateName=gbStudentCorrectionState(row);
+  const counts=rows.reduce((acc,item)=>{acc[gbStudentCorrectionState(item)]++;return acc;},{correct:0,incorrect:0,unanswered:0});
+  const navigator=rows.map((item,index)=>{
+    const itemState=gbStudentCorrectionState(item);
+    const current=index===currentIndex;
+    return '<button type="button" class="gb-correction-nav-item" data-state="'+itemState+'" '+(current?'aria-current="step"':'')+' aria-label="Question '+(index+1)+', '+gbStudentCorrectionStateLabel(itemState)+(current?', current question':'')+'" onclick="gbStudentCorrectionSelect('+index+')"><span>'+String(index+1)+'</span><small>'+gbStudentCorrectionStateLabel(itemState)+'</small></button>';
+  }).join('');
+  const image=safeImageSrc(row.image_data)
+    ?'<figure class="question-figure review-question-figure"><img class="question-image" src="'+escAttr(safeImageSrc(row.image_data))+'" alt="Question diagram or illustration" loading="lazy" decoding="async"></figure>'
+    :row.image_available
+      ?'<div class="question-image-loading review-image-loading" role="status" data-review-image-id="'+escAttr(String(row.questionId||''))+'"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading question image…</span></div>'
+      :'';
+  const passage=row.passage?.content?studentQuestionPassage(row):'';
+  const explanation='<div class="gb-result-explanation"><b>💡 Explanation:</b> '+richHtml(row.explanation||'No explanation provided.','smart')+'</div>';
+  const previousDisabled=currentIndex===0?'disabled':'';
+  const nextDisabled=currentIndex===rows.length-1?'disabled':'';
+  const html='<div class="modal-backdrop gb-correction-backdrop" onclick="if(event.target===this)closeStudentOverlay()">'+
+    '<section class="modal modal-wide gb-review-modal gb-correction-review" role="dialog" aria-modal="true" aria-labelledby="gbCorrectionTitle">'+
+      '<div class="modal-head gb-correction-head"><div><div class="eyebrow">CBT CORRECTIONS</div><h2 id="gbCorrectionTitle">Review your answers</h2><p class="sub">Move between questions and check the correct answer and explanation.</p></div><button class="close" aria-label="Close corrections" title="Close" onclick="closeStudentOverlay()">×</button></div>'+
+      '<div class="gb-correction-summary" aria-label="Correction summary"><span class="gb-correction-count" data-state="correct">'+counts.correct+' correct</span><span class="gb-correction-count" data-state="incorrect">'+counts.incorrect+' incorrect</span><span class="gb-correction-count" data-state="unanswered">'+counts.unanswered+' unanswered</span></div>'+
+      '<div class="gb-correction-layout"><nav class="gb-correction-navigator" aria-label="Question navigator"><div class="gb-correction-navigator-title"><strong>Questions</strong><span>'+rows.length+' total</span></div><div class="gb-correction-nav-grid">'+navigator+'</div><div class="gb-correction-legend"><span data-state="correct">Correct</span><span data-state="incorrect">Incorrect</span><span data-state="unanswered">Unanswered</span></div></nav>'+
+      '<main class="gb-correction-question-pane" aria-live="polite"><div class="gb-correction-question-meta"><span>QUESTION '+(currentIndex+1)+' OF '+rows.length+'</span><span class="gb-correction-status" data-state="'+stateName+'">'+gbStudentCorrectionStateLabel(stateName)+'</span></div>'+
+      '<article class="gb-correction-question"><div class="q-head"><b>'+questionStemHtml(row.text)+'</b></div>'+image+passage+correctionOptionsHtml(row)+explanation+'</article></main></div>'+
+      '<footer class="gb-correction-footer"><button type="button" class="btn btn-light" onclick="gbStudentCorrectionMove(-1)" '+previousDisabled+'>Previous question</button><span>Question '+(currentIndex+1)+' of '+rows.length+'</span>'+(currentIndex===rows.length-1?'<button type="button" class="btn btn-primary" onclick="closeStudentOverlay()">Finish review</button>':'<button type="button" class="btn btn-primary" onclick="gbStudentCorrectionMove(1)" '+nextDisabled+'>Next question</button>')+'</footer>'+
+    '</section></div>';
+  $('#studentOverlay').innerHTML=html;
+  renderMath($('#studentOverlay'));
+  hydrateReviewImages($('#studentOverlay'),state.studentQuiz?.id);
+}
 async function showStudentLeaderboard(){try{const r=state.studentBiltz?await api('biltz-leaderboard',{query:{id:state.studentBiltz.slug,limit:1000}}):await api('leaderboard',{query:{id:state.studentQuiz.id,limit:1000}});const rows=(r.leaderboard||[]);const wrap=`<div class="modal-backdrop leaderboard-page-backdrop" onclick="if(event.target===this)closeStudentOverlay()"><div class="modal modal-wide leaderboard-modal official-leaderboard"><div class="official-leaderboard-header">${officialLogoHtml()}<div class="official-kicker">OFFICIAL</div><h2>${esc(state.studentQuiz.title||'Assessment')}</h2><div class="official-heading">LEADERBOARD</div><p class="official-leaderboard-caption">Verified assessment rankings · Highest scores first</p><div class="official-subheading">ALL PARTICIPANTS • ${rows.length}</div></div><button class="close official-close" onclick="closeStudentOverlay()" aria-label="Close" title="Close">❌</button>${leaderboardListHtml(rows,{emptyText:'No submitted results yet.'})}</div></div>`;$('#studentOverlay').innerHTML=wrap;}catch(e){toast(e.message)}}
 function closeStudentOverlay(){$('#studentOverlay').innerHTML=''}
 function retakeStudent(){clearInterval(state.timer);detachStudentGuard();clearInterval(state.whatsappTimer);try{if(state.studentQuiz)localStorage.removeItem(pendingSubmitKey(state.studentQuiz.id));}catch{}if(state.studentQuiz?.settings?.subjectChoiceEnabled){const slug=state.studentQuiz.slug;state.studentQuiz=null;state.studentResult=null;state.studentSelectedSectionIds=[];state.student=null;state.studentAttemptId=null;state.studentAttemptToken=null;state.studentBiltzSlug='';void loadStudent(slug);return;}state.whatsappOpened=false;state.whatsappCountdown=0;state.studentStage='intro';state.studentSelectedSectionIds=[...(state.studentQuiz?.settings?.compulsorySectionIds||[])];state.student=null;state.studentResult=null;state.studentAnswers={};state.studentFlags=new Set();state.studentFeedbackSubmitted=false;state.studentFeedbackSending=false;state.tabSwitchPending=false;state.studentImageCache={};state.studentImagePending=new Set();state.studentImageFailed=new Set();state.studentIndex=0;state.studentSection=null;state.studentSectionIndexes={};state.studentAttemptId=null;state.studentAttemptToken=null;state.studentAttemptNumber=0;const max=state.studentQuiz?.settings?.maxAttempts;state.studentMaxAttempts=(max===null||max===0||String(max).toLowerCase()==='unlimited')?null:Math.max(1,Number(max)||1);state.startedAt=null;state.timeLeft=0;state.submitting=false;state.submitError=null;state.submitRetryCount=0;state.autoSubmitQueued=false;state.studentStage='intro';state.whatsappOpened=false;renderStudent();}
@@ -3411,7 +3758,7 @@ function studentLoadingMarkup(){
   // of the individual preparation steps.
   return '<div class="gb-page-loading" role="status" aria-live="polite" aria-busy="true"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div>';
 }
-function renderStudent(){applyStudentTheme();clearInterval(state.quizScheduleTimer);state.quizScheduleTimer=null;if(state.studentStage==='loading'){app.innerHTML=studentLoadingMarkup();}else if(state.studentStage==='whatsapp'){state.studentStage='intro';app.innerHTML=studentIntro();}else if(state.studentStage==='intro'){app.innerHTML=studentIntro();startCbtScheduleClock();}else if(state.studentStage==='subject-choice')app.innerHTML=gbSubjectChoiceView();else if(state.studentStage==='details')app.innerHTML=studentDetails();else if(state.studentStage==='instructions')app.innerHTML=studentInstructions();else if(state.studentStage==='test'){app.innerHTML=studentTest();const current=currentStudentQuestion();if(current?.image_available&&!state.studentImageCache[current.id]&&!state.studentImageFailed.has(current.id))queueMicrotask(()=>loadStudentQuestionImage(current.id));}else if(state.studentStage==='submitting'){app.innerHTML=studentSubmitting();}else if(state.studentStage==='result'){app.innerHTML=studentResult();if(state.studentResult?.weakAreas?.length&&state.studentResult?.resultToken&&gbPersonalAiReview.status==='')setTimeout(()=>gbLoadPersonalReview(false),80);setTimeout(()=>animateScore(app,Math.max(0,Math.min(100,Number(state.studentResult?.percent)||0))),60);}renderMath(app);}
+function renderStudent(){applyStudentTheme();clearInterval(state.quizScheduleTimer);state.quizScheduleTimer=null;if(state.studentStage==='loading'){app.innerHTML=studentLoadingMarkup();}else if(state.studentStage==='whatsapp'){state.studentStage='intro';app.innerHTML=studentIntro();}else if(state.studentStage==='intro'){app.innerHTML=studentIntro();startCbtScheduleClock();}else if(state.studentStage==='subject-choice')app.innerHTML=gbSubjectChoiceView();else if(state.studentStage==='details')app.innerHTML=studentDetails();else if(state.studentStage==='instructions')app.innerHTML=studentInstructions();else if(state.studentStage==='test'){app.innerHTML=studentTest();const current=currentStudentQuestion();if(current?.image_available&&!state.studentImageCache[current.id]&&!state.studentImageFailed.has(current.id))queueMicrotask(()=>loadStudentQuestionImage(current.id));}else if(state.studentStage==='submitting'){app.innerHTML=studentSubmitting();}else if(state.studentStage==='result'){app.innerHTML=studentResult();setTimeout(()=>animateScore(app,Math.max(0,Math.min(100,Number(state.studentResult?.percent)||0))),60);}renderMath(app);}
 async function loadStudent(slug,challengeSlug=''){studyAiReset();state.studentPool=null; // prevent previous Question Pool context from capturing CBT Study Mode Ask AI
   if(new URLSearchParams(location.search).get('review')==='1'){
     // Existing result tokens remain bound to server-side result access rules.

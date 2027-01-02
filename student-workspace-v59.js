@@ -10,6 +10,7 @@
     studentTopicId:state.studentTopicId||'',
     studentResourceType:state.studentResourceType||'',
     studentResourceId:state.studentResourceId||'',
+    studentFlashcardSessions:state.studentFlashcardSessions||{},
     studentLearningCatalogue:state.studentLearningCatalogue||null,
     studentLearningCatalogueLoading:false,
     studentLearningCatalogueError:'',
@@ -26,11 +27,28 @@
     studentResultsError:'',
     studentResultsLoaded:false,
     studentResultsRequestId:Number(state.studentResultsRequestId)||0,
+    studentMistakeBook:state.studentMistakeBook||null,
+    studentMistakeBookLoading:false,
+    studentMistakeBookError:'',
+    studentTutorMessages:Array.isArray(state.studentTutorMessages)?state.studentTutorMessages:[],
+    studentTutorSubject:state.studentTutorSubject||'General',
+    studentTutorTopic:state.studentTutorTopic||'',
+    studentTutorBusy:false,
+    studentTutorError:'',
+    studentPersonalFlashcards:Array.isArray(state.studentPersonalFlashcards)?state.studentPersonalFlashcards:[],
+    studentPersonalFlashcardsLoaded:Boolean(state.studentPersonalFlashcardsLoaded),
+    studentPersonalFlashcardsLoading:false,
+    studentPersonalFlashcardsError:'',
+    studentPersonalFlashcardsSaving:false,
+    studentPersonalFlashcardReviewId:'',
+    studentPersonalFlashcardArchiveId:'',
+    studentPersonalFlashcardFaces:state.studentPersonalFlashcardFaces||{},
+    studentPersonalFlashcardDraft:state.studentPersonalFlashcardDraft||{id:'',subject:'General',topic:'',front:'',back:''},
     studentDashboardError:''
   });
 
   function workspaceHeader(){
-    var workspacePages=['dashboard','dashboard-error','assessments','libraries','pools','my-academy','programme','subject','topic','resource','results','services','profile','course'];
+    var workspacePages=['dashboard','dashboard-error','assessments','libraries','pools','my-academy','programme','subject','topic','resource','results','preparation','services','profile','course'];
     var preview=Boolean(!studentAuth.token&&state.studentProgrammePreview&&state.studentPortalPage==='programme');
     var active=Boolean((studentAuth.token||preview)&&workspacePages.indexOf(state.studentPortalPage)>=0);
     if(!active){
@@ -39,7 +57,7 @@
     }
     if(preview){
       return '<aside class="gb61-sidebar gb61-preview-sidebar" aria-label="Student workspace programme preview">'+
-        '<div class="gb61-sidebar-header"><a class="gb61-sidebar-brand" href="'+location.pathname+'"><img src="assets/icon.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>STUDENT WORKSPACE</small></span></a><button type="button" class="gb61-mobile-nav-toggle" aria-label="Open student navigation" aria-expanded="false" aria-controls="gb61StudentNav" onclick="studentWorkspaceMenuToggle(this)"><span class="gb61-menu-glyph" aria-hidden="true">☰</span><span class="gb61-menu-toggle-label">Menu</span></button></div>'+
+        '<div class="gb61-sidebar-header"><a class="gb61-sidebar-brand" href="'+location.pathname+'"><img src="assets/icon.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>STUDENT WORKSPACE</small></span></a><button type="button" class="gb61-mobile-nav-toggle" aria-label="Open student navigation" aria-expanded="false" aria-controls="gb61StudentNav" onclick="studentWorkspaceMenuToggle(this)"><span class="gb61-menu-glyph" aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('menu',18):'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>')+'</span><span class="gb61-menu-toggle-label">Menu</span></button></div>'+
         '<div class="gb61-sidebar-profile"><div class="gb61-avatar">G</div><div><strong>Guest learner</strong><small>Programme preview</small></div><span class="gb61-profile-dot" aria-hidden="true"></span></div>'+
         '<nav class="gb61-sidebar-nav" id="gb61StudentNav" aria-label="Programme navigation"><div class="gb61-nav-group"><span class="gb61-nav-label">LEARNING</span><button type="button" class="gb61-nav-item active" aria-current="page"><span class="gb61-nav-icon" aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('book-open',16):'')+'</span><span>Programme details</span><i aria-hidden="true"></i></button></div></nav>'+
       '</aside>';
@@ -50,7 +68,7 @@
     var groups=[
       {label:'OVERVIEW',items:[['dashboard','grid','Dashboard']]},
       {label:'LEARNING',items:[['assessments','clipboard','Assessments'],['libraries','book-open','CBT Library'],['pools','puzzle','Question Pools'],['my-academy','book-open','My Academy']]},
-      {label:'MY PROGRESS',items:[['results','chart','Results']]},
+      {label:'MY PROGRESS',items:[['results','chart','Results'],['preparation','book-open','Preparation Centre']]},
       {label:'ACCOUNT',items:[['services','message','Support'],['profile','user','My Profile']]}
     ];
     var nav=groups.map(function(group){
@@ -61,7 +79,7 @@
       return '<div class="gb61-nav-group"><span class="gb61-nav-label">'+group.label+'</span>'+items+'</div>';
     }).join('');
     return '<aside class="gb61-sidebar" aria-label="Student workspace sidebar">'+
-      '<div class="gb61-sidebar-header"><a class="gb61-sidebar-brand" href="'+location.pathname+'"><img src="assets/icon.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>STUDENT WORKSPACE</small></span></a><button type="button" class="gb61-mobile-nav-toggle" aria-label="Open student navigation" aria-expanded="false" aria-controls="gb61StudentNav" onclick="studentWorkspaceMenuToggle(this)"><span class="gb61-menu-glyph" aria-hidden="true">☰</span><span class="gb61-menu-toggle-label">Menu</span></button></div>'+
+      '<div class="gb61-sidebar-header"><a class="gb61-sidebar-brand" href="'+location.pathname+'"><img src="assets/icon.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>STUDENT WORKSPACE</small></span></a><button type="button" class="gb61-mobile-nav-toggle" aria-label="Open student navigation" aria-expanded="false" aria-controls="gb61StudentNav" onclick="studentWorkspaceMenuToggle(this)"><span class="gb61-menu-glyph" aria-hidden="true">'+(window.gb62Icon?window.gb62Icon('menu',18):'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>')+'</span><span class="gb61-menu-toggle-label">Menu</span></button></div>'+
       '<div class="gb61-sidebar-profile"><div class="gb61-avatar">'+esc(initials)+'</div><div><strong>'+esc(name)+'</strong><small>Student account</small></div><span class="gb61-profile-dot" aria-hidden="true"></span></div>'+
       '<nav class="gb61-sidebar-nav" id="gb61StudentNav" aria-label="Student workspace navigation">'+nav+'</nav>'+
       '<div class="gb61-sidebar-bottom"><div class="gb61-sidebar-motto"><span>'+(window.gb62Icon?window.gb62Icon('sparkles',16):'')+'</span><div><strong>Keep learning.</strong><small>Every step moves you forward.</small></div></div></div>'+
@@ -157,7 +175,7 @@
   }
   function studentAccountNavigate(page){
     studentAccountMenuClose();
-    var allowed=['dashboard','assessments','libraries','pools','my-academy','results','services','profile'];
+    var allowed=['dashboard','assessments','libraries','pools','my-academy','results','preparation','services','profile'];
     if(allowed.indexOf(page)<0)return;
     if(!studentAuth.token){
       state.studentPendingPage=page;
@@ -178,6 +196,9 @@
     if(page==='my-academy'&&!state.studentAcademyData&&!state.studentAcademyLoading)loadStudentAcademyData(true);
     if(page==='services'&&!state.studentEngagementData&&!state.studentEngagementLoading)loadStudentEngagementData(true);
     if(page==='results')loadStudentResultsPage(0,true);
+    if(page==='preparation'&&!state.studentMistakeBook&&!state.studentMistakeBookLoading)loadStudentMistakeBook(true);
+    if(page==='preparation'&&!state.studentStudyPlanLoaded&&!state.studentStudyPlanLoading)loadStudentStudyPlan(false);
+    if(page==='preparation'&&!state.studentPersonalFlashcardsLoaded&&!state.studentPersonalFlashcardsLoading)loadStudentPersonalFlashcards(true);
   }
 
   function studentOpenLearningCatalogue(page){
@@ -553,6 +574,67 @@
     state.studentPortalPage='topic';
     render();
   }
+  async function studentAccountContinueLearning(programmeId,courseId,topicId){
+    await studentAccountOpenProgramme(programmeId);
+    var course=studentAcademyCourseById(courseId);
+    if(!course||!topicId||!(course.modules||[]).some(function(module){return String(module.id)===String(topicId);})){
+      toast('Your current learning topic is not available in this programme.');
+      return;
+    }
+    studentAccountOpenSubject(courseId);
+    studentAccountOpenTopic(topicId);
+  }
+  var GB_STUDENT_FLASHCARD_PREFIX='GB_FLASHCARDS_V1:';
+  function studentAcademyFlashcardsFromContent(content){
+    var value=String(content||'');
+    if(value.indexOf(GB_STUDENT_FLASHCARD_PREFIX)!==0)return null;
+    try{
+      var data=JSON.parse(value.slice(GB_STUDENT_FLASHCARD_PREFIX.length));
+      if(data?.version!==1||!Array.isArray(data.cards)||data.cards.length<2||data.cards.length>24)return null;
+      var cards=data.cards.map(function(card){return {front:String(card?.front||''),back:String(card?.back||'')};});
+      if(cards.some(function(card){return !card.front.trim()||!card.back.trim()||card.front.length>450||card.back.length>450;}))return null;
+      return cards;
+    }catch(error){return null;}
+  }
+  function studentAcademyFlashcardViewer(lesson,cards){
+    var id=String(lesson.id),sessions=state.studentFlashcardSessions||(state.studentFlashcardSessions={});
+    var session=sessions[id];
+    if(!session||Number(session.cardCount)!==cards.length){session={cardCount:cards.length,index:0,face:'front',seen:{}};sessions[id]=session;}
+    session.index=Math.max(0,Math.min(cards.length-1,Number(session.index)||0));
+    var current=cards[session.index],seenCount=Object.keys(session.seen||{}).filter(function(key){return session.seen[key];}).length;
+    var allReviewed=seenCount===cards.length,side=session.face==='back'?'back':'front',label=side==='back'?'BACK':'FRONT',text=side==='back'?current.back:current.front;
+    return '<section class="gb-academy-flashcard-viewer" aria-label="Interactive flashcards">'+
+      '<div class="gb-academy-flashcard-viewer-head"><span>Card '+(session.index+1)+' of '+cards.length+'</span><span>Flip each card to reveal its back</span></div>'+
+      '<button type="button" class="gb-academy-flashcard-face '+side+'" onclick="studentAcademyFlashcardFlip(&quot;'+escAttr(id)+'&quot;)" aria-label="Flip flashcard '+(session.index+1)+'">'+
+        '<span class="gb-academy-flashcard-face-label">'+label+'</span><strong>'+esc(text).replace(/\n/g,'<br>')+'</strong><small>Tap to flip</small></button>'+
+      '<div class="gb-academy-flashcard-controls"><button type="button" class="gb-btn gb-btn-outline" onclick="studentAcademyFlashcardMove(&quot;'+escAttr(id)+'&quot;,-1)" '+(session.index===0?'disabled':'')+'>Previous</button>'+
+        '<button type="button" class="gb-btn gb-btn-outline" onclick="studentAcademyFlashcardFlip(&quot;'+escAttr(id)+'&quot;)">Flip card</button>'+
+        '<button type="button" class="gb-btn gb-btn-outline" onclick="studentAcademyFlashcardMove(&quot;'+escAttr(id)+'&quot;,1)" '+(session.index===cards.length-1?'disabled':'')+'>Next</button></div>'+
+      '<div class="gb-academy-flashcard-review-status"><span>'+seenCount+' of '+cards.length+' cards reviewed</span><span class="gb-academy-flashcard-review-track"><i style="width:'+Math.round(seenCount/cards.length*100)+'%"></i></span></div>'+
+      '<button type="button" class="gb-btn gb-btn-gold gb-academy-flashcard-complete" onclick="studentAcademyFlashcardCompleteReview(&quot;'+escAttr(id)+'&quot;,'+cards.length+')" '+(allReviewed?'':'disabled')+'>'+(allReviewed?'Mark flashcard set as reviewed':'Flip through every card to finish')+'</button>'+
+      '<p class="gb-academy-flashcard-honesty-note">Reviewing the set records that you have viewed every card. It does not measure mastery.</p></section>';
+  }
+  function studentAcademyFlashcardFlip(lessonId){
+    var id=String(lessonId||''),session=state.studentFlashcardSessions&&state.studentFlashcardSessions[id];
+    if(!session)return;
+    session.face=session.face==='back'?'front':'back';
+    if(session.face==='back')session.seen[String(session.index)]=true;
+    renderStudentAccountPage();
+  }
+  function studentAcademyFlashcardMove(lessonId,delta){
+    var id=String(lessonId||''),session=state.studentFlashcardSessions&&state.studentFlashcardSessions[id];
+    if(!session)return;
+    session.index=Math.max(0,Math.min(session.cardCount-1,Number(session.index||0)+Number(delta||0)));
+    session.face='front';renderStudentAccountPage();
+  }
+  async function studentAcademyFlashcardCompleteReview(lessonId,cardCount){
+    var id=String(lessonId||''),session=state.studentFlashcardSessions&&state.studentFlashcardSessions[id];
+    if(!session||Number(cardCount)!==Number(session.cardCount)||Object.keys(session.seen||{}).filter(function(key){return session.seen[key];}).length!==session.cardCount){
+      toast('Flip through the back of every card before completing this review.');return;
+    }
+    if(typeof window.studentTrackAcademyLessonAccess!=='function'){toast('The progress service is not available. Refresh and try again.');return;}
+    await window.studentTrackAcademyLessonAccess(id,'flashcards_reviewed',{reviewedCardCount:session.cardCount});
+  }
   function studentAccountOpenAcademyResource(type,resourceId){
     type=String(type||'');
     resourceId=String(resourceId||'');
@@ -563,6 +645,17 @@
     render();
     if(type==='question_bank'&&typeof studentOpenProgrammeQuestionBank==='function'){
       studentOpenProgrammeQuestionBank(state.studentSubjectCourseId,state.studentTopicId==='__supplementary__'?'':state.studentTopicId);
+    }
+    if(type==='lesson'){
+      var course=studentAcademyCourseById(state.studentSubjectCourseId);
+      var lesson=null;
+      (course&&course.modules||[]).some(function(module){
+        var match=(module.lessons||[]).find(function(item){return String(item.id)===resourceId;});
+        if(match){lesson=match;return true;}return false;
+      });
+      if(lesson&&lesson.lesson_type==='article'&&String(lesson.content||'').trim()&&!studentAcademyFlashcardsFromContent(lesson.content)&&lesson.progress?.status!=='completed'&&typeof studentTrackAcademyLessonAccess==='function'){
+        setTimeout(function(){studentTrackAcademyLessonAccess(resourceId,'article_opened');},0);
+      }
     }
   }
   function studentAccountBackToAcademy(){
@@ -648,12 +741,51 @@
     if(hasPrice&&paidActive&&subscription.endsAt){
       accessNote='<span class="gb-academy-learning-access">'+academyOutlineIcon('shield',14)+' Access ends '+esc(formatDateTime(subscription.endsAt))+'</span>';
     }
+    var programmeTopicTotal=subjects.reduce(function(total,course){return total+(Number(course.totalTopics)||0);},0);
+    var programmeTopicComplete=subjects.reduce(function(total,course){return total+(Number(course.completedTopics)||0);},0);
+    var programmeResourceTotal=subjects.reduce(function(total,course){return total+(Number(course.totalLessons)||0)+(course.programmeResources||[]).length;},0);
+    var programmeAssessmentMap=new Map();
+    subjects.forEach(function(course){
+      (course.programmeResources||[]).forEach(function(resource){
+        if(resource.resource_type==='assessment'&&resource.assessment)programmeAssessmentMap.set(String(resource.assessment.id),resource.assessment);
+      });
+      (course.modules||[]).forEach(function(module){
+        (module.lessons||[]).forEach(function(lesson){
+          if(lesson.linkedQuiz)programmeAssessmentMap.set(String(lesson.linkedQuiz.id),lesson.linkedQuiz);
+        });
+      });
+    });
+    var programmeAssessments=Array.from(programmeAssessmentMap.values());
+    var programmeAssessmentComplete=programmeAssessments.filter(function(item){return item.completed===true;}).length;
+    var programmeProgress=programmeTopicTotal?Math.round(programmeTopicComplete/programmeTopicTotal*100):0;
+    var currentCourse=subjects.find(function(course){return course.currentTopic&&course.currentTopic.id;})||null;
+    var currentTopic=currentCourse&&currentCourse.currentTopic||null;
+    var nextTopic=currentCourse&&currentCourse.upNextTopic||null;
+    var programmeDashboard='<section class="gb-academy-programme-dashboard">'+
+      '<div class="gb-academy-programme-progress-head"><div><span class="gb-portal-kicker">OVERALL PROGRAMME PROGRESS</span><strong>'+programmeProgress+'%</strong></div><span>'+programmeTopicComplete+' of '+programmeTopicTotal+' topics completed</span></div>'+
+      '<div class="gb-academy-programme-progress-track"><span style="width:'+programmeProgress+'%"></span></div>'+
+      '<div class="gb-academy-programme-metrics">'+
+        '<div><strong>'+subjects.length+'</strong><span>Subjects</span></div>'+
+        '<div><strong>'+programmeTopicTotal+'</strong><span>Topics</span></div>'+
+        '<div><strong>'+programmeResourceTotal+'</strong><span>Learning resources</span></div>'+
+        '<div><strong>'+programmeAssessmentComplete+'/'+programmeAssessments.length+'</strong><span>Assigned CBTs completed</span></div>'+
+      '</div>'+
+      '<div class="gb-academy-programme-next">'+
+        '<article><span class="gb-portal-kicker">CURRENT STUDYING</span><strong>'+(currentTopic?esc(currentTopic.title):'All available topics completed')+'</strong><small>'+(currentCourse?esc(currentCourse.title):'Your programme')+'</small>'+
+          (currentTopic?'<button type="button" class="gb-btn gb-btn-gold" onclick="studentAccountContinueLearning(&quot;'+escAttr(programme.id)+'&quot;,&quot;'+escAttr(currentCourse.id)+'&quot;,&quot;'+escAttr(currentTopic.id)+'&quot;)">Continue learning</button>':'')+
+        '</article>'+
+        '<article><span class="gb-portal-kicker">UP NEXT</span><strong>'+(nextTopic?esc(nextTopic.title):'Next topic will appear here')+'</strong><small>'+(nextTopic&&currentCourse?esc(currentCourse.title):'Complete your current topic to advance.')+'</small></article>'+
+      '</div>'+
+    '</section>';
     var cards=subjects.map(function(course){
       var topicCount=Number(course.totalTopics)||0;
       var resourceCount=Number(course.totalLessons)||0;
+      var current=course.currentTopic&&course.currentTopic.title||'Not started';
+      var next=course.upNextTopic&&course.upNextTopic.title||'—';
+      var progress=Math.max(0,Math.min(100,Number(course.progressPercent)||0));
       return '<button type="button" class="gb-academy-learning-card gb-academy-subject-card" onclick="studentAccountOpenSubject(&quot;'+escAttr(course.id)+'&quot;)">'+
-        '<span class="gb-academy-learning-card-icon"><span class="gb-academy-emoji-icon" aria-hidden="true">'+esc(course.icon_emoji||'📘')+'</span></span>'+
-        '<span class="gb-academy-learning-card-copy"><strong>'+esc(course.title)+'</strong><small>'+esc(course.description||'Explore this subject and its learning topics.')+'</small><em>'+topicCount+' topics · '+resourceCount+' resources</em></span>'+
+        '<span class="gb-academy-learning-card-icon">'+academyOutlineIcon('book-open',20)+'</span>'+
+        '<span class="gb-academy-learning-card-copy"><strong>'+esc(course.title)+'</strong><small>'+esc(course.description||'Explore this subject and its learning topics.')+'</small><em>'+topicCount+' topics · '+resourceCount+' resources · '+progress+'% complete</em><small>Current: '+esc(current)+' · Up next: '+esc(next)+'</small></span>'+
         '<span class="gb-academy-learning-card-arrow">'+academyOutlineIcon('arrow-right',17)+'</span></button>';
     }).join('');
     var paymentPanel=paymentRequired
@@ -667,6 +799,7 @@
       '<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">PROGRAMME DETAILS</span><h1>'+esc(programme.name)+'</h1><p>'+esc(programme.description||'Explore the subjects and guided learning resources in this programme.')+'</p>'+accessNote+'</header>'+
       ((programme.image_url||programme.details)?'<article class="gb-academy-programme-overview">'+(programme.image_url?'<div class="gb-academy-programme-overview-image"><img src="'+escAttr(programme.image_url)+'" alt="'+escAttr(programme.name)+'"></div>':'')+(programme.details?'<div class="gb-academy-programme-overview-copy"><span class="gb-portal-kicker">PROGRAMME OVERVIEW</span><p>'+esc(programme.details)+'</p></div>':'')+'</article>':'')+
       (refreshWarning?refreshWarning:'')+
+      programmeDashboard+
       (paymentPanel?paymentPanel:'')+
       '<section class="gb-academy-learning-section"><div class="gb-academy-learning-section-head"><div><span class="gb-portal-kicker">LEARNING CONTENT</span><h2>Available subjects</h2></div><small>'+subjects.length+' subject(s)</small></div>'+
       (cards?'<div class="gb-academy-learning-list">'+cards+'</div>':(paymentRequired?'':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('book-open',24)+'<strong>No subjects have been published yet</strong><p>The administrator will add subjects to this programme.</p></div>'))+
@@ -678,10 +811,13 @@
     var modules=(course.modules||[]).slice().sort(function(a,b){return Number(a.sort_order||0)-Number(b.sort_order||0);});
     var hasSupplementary=(course.programmeResources||[]).some(function(item){return !item.module_id;})||(course.assignments||[]).some(function(item){return !item.module_id;});
     var cards=modules.map(function(topic){
-      return '<button type="button" class="gb-academy-learning-card gb-academy-topic-card" onclick="studentAccountOpenTopic(&quot;'+escAttr(topic.id)+'&quot;)">'+
+      var progressState=topic.student_progress_state||'upcoming';
+      var stateLabel=progressState==='completed'?'Completed':progressState==='current'?'Current Studying':progressState==='up_next'?'Up Next':'Upcoming';
+      var stateIcon=progressState==='completed'?'check':progressState==='current'?'play-circle':progressState==='up_next'?'arrow-right':'circle';
+      return '<button type="button" class="gb-academy-learning-card gb-academy-topic-card gb-academy-topic-'+escAttr(progressState)+'" onclick="studentAccountOpenTopic(&quot;'+escAttr(topic.id)+'&quot;)">'+
         '<span class="gb-academy-learning-card-icon">'+academyOutlineIcon('file-text',20)+'</span>'+
-        '<span class="gb-academy-learning-card-copy"><strong>'+esc(topic.title)+'</strong></span>'+
-        (topic.is_completed?'<span class="gb-academy-topic-complete" title="Completed by administrator" aria-label="Completed by administrator">'+academyOutlineIcon('check',16)+'</span>':'')+
+        '<span class="gb-academy-learning-card-copy"><strong>'+esc(topic.title)+'</strong><small>'+esc(stateLabel)+' · '+Number(topic.student_progress_percent||0)+'% complete</small></span>'+
+        '<span class="gb-academy-topic-complete" aria-label="'+escAttr(stateLabel)+'">'+academyOutlineIcon(stateIcon,16)+'</span>'+
         '<span class="gb-academy-learning-card-arrow">'+academyOutlineIcon('arrow-right',17)+'</span></button>';
     }).join('');
     if(hasSupplementary){
@@ -692,7 +828,10 @@
     }
     return portalShell('<section class="gb-academy-learning-page">'+
       academyStudentBack('Programme','studentAccountOpenProgramme(state.studentProgrammeId)')+
-      '<header class="gb-academy-learning-intro gb-academy-learning-subject-intro"><h1>'+esc(course.title)+'</h1></header>'+
+      '<header class="gb-academy-learning-intro gb-academy-learning-subject-intro"><h1>'+esc(course.title)+'</h1><div class="gb-academy-current-next">'+
+      (course.currentTopic?'<div><small>Current Studying</small><strong>'+esc(course.currentTopic.title)+'</strong><button type="button" onclick="studentAccountOpenTopic(&quot;'+escAttr(course.currentTopic.id)+'&quot;)">Continue learning</button></div>':'<div><small>Current Studying</small><strong>All published topics completed</strong></div>')+
+      (course.upNextTopic?'<div><small>Up Next</small><strong>'+esc(course.upNextTopic.title)+'</strong></div>':'')+
+      '</div></header>'+
       '<section class="gb-academy-learning-section">'+
       (cards?'<div class="gb-academy-learning-list">'+cards+'</div>':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('file-text',24)+'<strong>No topics have been published yet</strong></div>')+
       '</section></section>');
@@ -719,8 +858,9 @@
       });
     }else{
       (topic.lessons||[]).forEach(function(item){
-        var icon=item.lesson_type==='video'||item.lesson_type==='live'?'video':item.lesson_type==='resource'?'file':'file-text';
-        var description=item.description||String(item.lesson_type||'lesson').replace(/_/g,' ');
+        var flashcards=studentAcademyFlashcardsFromContent(item.content);
+        var icon=flashcards?'book-open':item.lesson_type==='video'||item.lesson_type==='live'?'video':item.lesson_type==='resource'?'file':'file-text';
+        var description=flashcards?'Interactive flashcard set':item.description||String(item.lesson_type||'lesson').replace(/_/g,' ');
         var complete=item.progress&&item.progress.status==='completed';
         resources+='<button type="button" class="gb-academy-resource-row" onclick="studentAccountOpenAcademyResource(&quot;lesson&quot;,&quot;'+escAttr(item.id)+'&quot;)"><span class="gb-academy-resource-icon">'+academyOutlineIcon(icon,19)+'</span><span><strong>'+esc(item.title)+'</strong><small>'+esc(description)+(item.duration_minutes?' · '+Number(item.duration_minutes)+' min':'')+'</small></span><span class="gb-academy-resource-status">'+(complete?academyOutlineIcon('check',15):academyOutlineIcon('arrow-right',16))+'</span></button>';
       });
@@ -738,10 +878,12 @@
       });
     }
     var title=supplementary?'Additional practice and resources':topic.title;
-    var completed=topic&&topic.is_completed===true;
+    var completed=topic&&topic.is_student_completed===true;
+    var topicState=topic&&topic.student_progress_state||'upcoming';
+    var topicStateLabel=completed?'Completed':topicState==='current'?'Current Studying':topicState==='up_next'?'Up Next':'Upcoming';
     return portalShell('<section class="gb-academy-learning-page">'+
       academyStudentBack('Subject','studentAccountOpenSubject(state.studentSubjectCourseId)')+
-      '<header class="gb-academy-learning-intro gb-academy-learning-topic-intro"><h1>'+esc(title)+'</h1>'+(completed?'<span class="gb-academy-learning-access">'+academyOutlineIcon('check',14)+' Completed by administrator</span>':'')+'</header>'+
+      '<header class="gb-academy-learning-intro gb-academy-learning-topic-intro"><h1>'+esc(title)+'</h1>'+(topic?'<span class="gb-academy-learning-access">'+academyOutlineIcon(completed?'check':'book-open',14)+' '+esc(topicStateLabel)+' · '+Number(topic.student_progress_percent||0)+'% complete</span>':'')+'</header>'+
       (resources?'<div class="gb-academy-resource-list">'+resources+'</div>':'<div class="gb-academy-learning-empty">'+academyOutlineIcon('file-text',24)+'<strong>No resources have been added yet</strong></div>')+
       '</section>');
   }
@@ -758,12 +900,21 @@
       });
       if(!lesson)return portalShell('<section class="gb-academy-learning-page">'+back+'<div class="gb-academy-learning-empty"><strong>Learning resource not found</strong></div></section>');
       var complete=lesson.progress&&lesson.progress.status==='completed';
-      var body='<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">'+esc(String(lesson.lesson_type||'lesson').replace(/_/g,' ').toUpperCase())+'</span><h1>'+esc(lesson.title)+'</h1><p>'+esc(lesson.description||topic&&topic.title||course.title)+'</p></header>';
-      if(lesson.content)body+='<article class="gb-academy-resource-content">'+esc(lesson.content).replace(/\n/g,'<br>')+'</article>';
-      if(lesson.media_url)body+='<a class="gb-academy-resource-row gb-academy-resource-link" href="'+escAttr(lesson.media_url)+'" target="_blank" rel="noopener noreferrer"><span class="gb-academy-resource-icon">'+academyOutlineIcon('video',19)+'</span><span><strong>Open video lesson</strong><small>Opens the lesson media in a new tab.</small></span>'+academyOutlineIcon('arrow-up-right',16)+'</a>';
-      if(lesson.resource_url)body+='<a class="gb-academy-resource-row gb-academy-resource-link" href="'+escAttr(lesson.resource_url)+'" target="_blank" rel="noopener noreferrer"><span class="gb-academy-resource-icon">'+academyOutlineIcon('file',19)+'</span><span><strong>Open learning material</strong><small>Supplementary resource</small></span>'+academyOutlineIcon('arrow-up-right',16)+'</a>';
+      var flashcards=studentAcademyFlashcardsFromContent(lesson.content);
+      var body='<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">'+(flashcards?'INTERACTIVE FLASHCARD SET':esc(String(lesson.lesson_type||'lesson').replace(/_/g,' ').toUpperCase()))+'</span><h1>'+esc(lesson.title)+'</h1><p>'+esc(lesson.description||topic&&topic.title||course.title)+'</p></header>';
+      if(flashcards)body+=studentAcademyFlashcardViewer(lesson,flashcards);
+      else if(lesson.content)body+='<article class="gb-academy-resource-content">'+esc(lesson.content).replace(/\n/g,'<br>')+'</article>';
+      if(lesson.media_url){
+        var mediaEvent=lesson.lesson_type==='live'?'live_opened':lesson.lesson_type==='video'?'video_opened':'document_opened';
+        body+='<button type="button" class="gb-academy-resource-row gb-academy-resource-link" onclick="studentLaunchAcademyLessonLink(&quot;'+escAttr(lesson.id)+'&quot;,&quot;'+escAttr(lesson.media_url)+'&quot;,&quot;'+mediaEvent+'&quot;)"><span class="gb-academy-resource-icon">'+academyOutlineIcon(lesson.lesson_type==='live'?'video':'play-circle',19)+'</span><span><strong>'+(lesson.lesson_type==='live'?'Open live-class link':lesson.lesson_type==='video'?'Open video lesson':'Open media resource')+'</strong><small>Opens in a new tab and records link access.</small></span>'+academyOutlineIcon('arrow-up-right',16)+'</button>';
+      }
+      if(lesson.resource_url){
+        body+='<button type="button" class="gb-academy-resource-row gb-academy-resource-link" onclick="studentLaunchAcademyLessonLink(&quot;'+escAttr(lesson.id)+'&quot;,&quot;'+escAttr(lesson.resource_url)+'&quot;,&quot;'+(lesson.lesson_type==='live'?'live_opened':'document_opened')+'&quot;)"><span class="gb-academy-resource-icon">'+academyOutlineIcon('file',19)+'</span><span><strong>Open learning material</strong><small>Downloads securely and records document access.</small></span>'+academyOutlineIcon('arrow-up-right',16)+'</button>';
+      }
       if(lesson.linkedQuiz)body+='<button type="button" class="gb-academy-resource-row" onclick="studentAccountOpenAssessment(&quot;'+escAttr(lesson.linkedQuiz.slug)+'&quot;)"><span class="gb-academy-resource-icon">'+academyOutlineIcon('clipboard',19)+'</span><span><strong>'+esc(lesson.linkedQuiz.title)+'</strong><small>Knowledge check</small></span>'+academyOutlineIcon('arrow-right',16)+'</button>';
-      body+='<div class="gb-academy-resource-completion"><span>'+ (complete?'Completed':'Not yet completed')+'</span><button type="button" class="gb-btn gb-btn-gold" '+(complete?'disabled':'')+' onclick="studentMarkLessonComplete(&quot;'+escAttr(lesson.id)+'&quot;)">'+(complete?'Completed':'Mark as complete')+'</button></div>';
+      var lastAccess=lesson.progress&&lesson.progress.last_access_type||'';
+      var progressLabel=complete?'Completed':lastAccess==='live_opened'?'Live-class link accessed · attendance not tracked':'Not yet accessed';
+      body+='<div class="gb-academy-resource-completion"><span>'+esc(progressLabel)+'</span>'+(lesson.progress&&lesson.progress.last_accessed_at?'<small>Last accessed '+esc(formatDateTime(lesson.progress.last_accessed_at))+'</small>':'')+'</div>';
       return portalShell('<section class="gb-academy-learning-page">'+back+body+'</section>');
     }
     if(type==='assignment'){
@@ -851,8 +1002,19 @@
         var topics=programmeCourses.reduce(function(total,course){return total+(Number(course.totalTopics)||0);},0);
         var complete=programmeCourses.reduce(function(total,course){return total+(Number(course.completedTopics)||0);},0);
         var percent=topics?Math.round(complete/topics*100):0;
+        var currentSubject=programmeCourses.find(function(course){return course.currentTopic&&course.currentTopic.id;})||null;
+        var continueAction=currentSubject
+          ?'<button type="button" class="gb-btn gb-btn-gold gb-student-programme-continue" onclick="studentAccountContinueLearning(&quot;'+escAttr(programme.id)+'&quot;,&quot;'+escAttr(currentSubject.id)+'&quot;,&quot;'+escAttr(currentSubject.currentTopic.id)+'&quot;)">Continue learning</button>'
+          :'';
         var terms=privateProgramme?'₦'+(Number(programme.price_kobo||0)/100).toLocaleString('en-NG')+' · '+(Number(programme.subscription_days)||0)+' days':'Free public access';
-        return '<article class="gb-student-course-card"><div class="gb-student-course-cover gb-academy-cover-icon">'+(window.gb62Icon?window.gb62Icon('graduation',26):'')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACADEMY PROGRAMME</span><h3>'+esc(programme.name)+'</h3><p>'+esc(programme.description||'Your programme learning space.')+'</p><div class="gb-student-course-progress"><span style="width:'+percent+'%"></span></div><small>'+programmeCourses.length+' subject(s) · '+complete+'/'+topics+' topics completed</small><small>'+esc(terms)+' · '+esc(statusLabel)+'</small>'+expiryNotice+renewalNotice+'<button type="button" class="gb-btn gb-btn-navy" onclick="openStudentAcademyProgramme(&quot;'+escAttr(programme.id)+'&quot;)">'+(expiresSoon?'Renew programme ':active?'Open programme ':status==='pending'?'View payment status ':'Renew programme ')+'</button></div></article>';
+        var subjectProgress=programmeCourses.map(function(course){
+          var topicTotal=Number(course.totalTopics)||0,topicDone=Number(course.completedTopics)||0;
+          var subjectPercent=topicTotal?Math.round(topicDone/topicTotal*100):0;
+          var currentTitle=course.currentTopic&&course.currentTopic.title||'All topics completed';
+          var nextTitle=course.upNextTopic&&course.upNextTopic.title||'—';
+          return '<div class="gb-student-programme-subject-progress"><span><strong>'+esc(course.title)+'</strong><small>'+subjectPercent+'% · '+topicDone+'/'+topicTotal+' topics</small></span><small>Current: '+esc(currentTitle)+'<br>Up next: '+esc(nextTitle)+'</small></div>';
+        }).join('');
+        return '<article class="gb-student-course-card"><div class="gb-student-course-cover gb-academy-cover-icon">'+(window.gb62Icon?window.gb62Icon('graduation',26):'')+'</div><div class="gb-student-course-copy"><span class="gb-portal-kicker">ACADEMY PROGRAMME</span><h3>'+esc(programme.name)+'</h3><p>'+esc(programme.description||'Your programme learning space.')+'</p><div class="gb-student-course-progress"><span style="width:'+percent+'%"></span></div><small>'+programmeCourses.length+' subject(s) · '+complete+'/'+topics+' topics completed</small><small>'+esc(terms)+' · '+esc(statusLabel)+'</small>'+expiryNotice+renewalNotice+'<div class="gb-student-programme-subject-list">'+subjectProgress+'</div>'+continueAction+'<button type="button" class="gb-btn gb-btn-navy" onclick="openStudentAcademyProgramme(&quot;'+escAttr(programme.id)+'&quot;)">'+(expiresSoon?'Renew programme ':active?'Open programme ':status==='pending'?'View payment status ':'Renew programme ')+'</button></div></article>';
       }).join('');
       var visibleProgrammeIds=new Set(programmes.map(function(programme){return String(programme.id);}));
       var subscriptionCards=subscriptions.filter(function(item){return item.programmeId&&!visibleProgrammeIds.has(String(item.programmeId));}).map(function(item){
@@ -875,7 +1037,7 @@
     }else{
       content='<div class="gb-portal-empty"><span class="gb-academy-empty-icon">'+(window.gb62Icon?window.gb62Icon('graduation',26):'')+'</span><strong>You do not have an active Academy programme yet</strong><p>Browse public programmes or view private programme prices and subscription terms. A private programme unlocks its subjects, topics, learning materials and assigned assessments after payment is verified.</p><button type="button" class="gb-btn gb-btn-outline" onclick="openStudentAcademyCatalogue()">Browse Academy programmes </button></div>';
     }
-    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('GIFTED BRAINZ ACADEMY','My Academy','Your programmes, subjects, administrator-confirmed topic completion and learning resources.')+content+'</section>');
+    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('GIFTED BRAINZ ACADEMY','My Academy','Your programmes, subject progress, current and upcoming topics, and learning resources.')+content+'</section>');
   }
 
 
@@ -934,6 +1096,432 @@
     return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('YOUR PERFORMANCE','Results centre','Your full assessment history. Open a released result to see your score, corrections and available feedback.')+
       '<div class="gb-student-page-summary"><span>Assessment history</span><small>Results appear here only after they have been released by Gifted Brainz.</small></div>'+content+'</section>');
   }
+
+  async function loadStudentMistakeBook(showLoading){
+    if(state.studentMistakeBookLoading)return;
+    state.studentMistakeBookLoading=true;
+    state.studentMistakeBookError='';
+    if(showLoading)render();
+    try{
+      state.studentMistakeBook=await api('student-mistake-book',{feedback:showLoading?'compact':'none'});
+      state.studentMistakeBookError='';
+    }catch(error){
+      if(handleStudentSessionError(error))return;
+      state.studentMistakeBook=null;
+      state.studentMistakeBookError=error.message||'Your Mistake Book could not be loaded.';
+    }finally{
+      state.studentMistakeBookLoading=false;
+      if(state.studentPortalPage==='preparation')render();
+    }
+  }
+
+
+
+  async function loadStudentPersonalFlashcards(showLoading){
+    if(state.studentPersonalFlashcardsLoading)return;
+    state.studentPersonalFlashcardsLoading=true;
+    state.studentPersonalFlashcardsError='';
+    if(showLoading)render();
+    try{
+      var response=await api('student-flashcards');
+      state.studentPersonalFlashcards=Array.isArray(response.cards)?response.cards:[];
+      state.studentPersonalFlashcardsLoaded=true;
+    }catch(error){
+      if(handleStudentSessionError(error))return;
+      state.studentPersonalFlashcardsError=error.message||'Your personal flashcards could not be loaded.';
+    }finally{
+      state.studentPersonalFlashcardsLoading=false;
+      if(state.studentPortalPage==='preparation')render();
+    }
+  }
+
+  function studentPersonalFlashcardEdit(id){
+    var card=(state.studentPersonalFlashcards||[]).find(function(item){return String(item.id)===String(id);});
+    if(!card)return;
+    state.studentPersonalFlashcardDraft={id:card.id,subject:card.subject||'General',topic:card.topic||'',front:card.front||'',back:card.back||''};
+    render();
+    document.getElementById('gbPersonalFlashcardFront')?.focus();
+  }
+
+  function studentPersonalFlashcardCancelEdit(){
+    state.studentPersonalFlashcardDraft={id:'',subject:'General',topic:'',front:'',back:''};
+    render();
+  }
+
+  async function studentPersonalFlashcardSave(event){
+    if(event&&typeof event.preventDefault==='function')event.preventDefault();
+    if(state.studentPersonalFlashcardsSaving)return;
+    var draft=state.studentPersonalFlashcardDraft||{};
+    var front=String(document.getElementById('gbPersonalFlashcardFront')?.value||'').trim();
+    var back=String(document.getElementById('gbPersonalFlashcardBack')?.value||'').trim();
+    var subject=String(document.getElementById('gbPersonalFlashcardSubject')?.value||'General').trim();
+    var topic=String(document.getElementById('gbPersonalFlashcardTopic')?.value||'').trim();
+    if(!front||!back){toast('Enter both sides of the flashcard.');return;}
+    state.studentPersonalFlashcardDraft={id:draft.id||'',subject,topic,front,back};
+    state.studentPersonalFlashcardsSaving=true;
+    state.studentPersonalFlashcardsError='';
+    render();
+    try{
+      var result=await api('student-flashcard-save',{method:'POST',body:{id:draft.id||'',subject,topic,front,back}});
+      if(result.card){
+        var cards=Array.isArray(state.studentPersonalFlashcards)?state.studentPersonalFlashcards.slice():[];
+        var index=cards.findIndex(function(item){return String(item.id)===String(result.card.id);});
+        if(index>=0)cards[index]=result.card;else cards.unshift(result.card);
+        state.studentPersonalFlashcards=cards;
+      }
+      state.studentPersonalFlashcardDraft={id:'',subject:'General',topic:'',front:'',back:''};
+      toast('Flashcard saved.');
+    }catch(error){
+      if(handleStudentSessionError(error))return;
+      state.studentPersonalFlashcardsError=error.message||'The flashcard could not be saved.';
+    }finally{
+      state.studentPersonalFlashcardsSaving=false;
+      if(state.studentPortalPage==='preparation')render();
+    }
+  }
+
+  function studentPersonalFlashcardFlip(id){
+    var key=String(id||'');
+    state.studentPersonalFlashcardFaces=state.studentPersonalFlashcardFaces||{};
+    state.studentPersonalFlashcardFaces[key]=!state.studentPersonalFlashcardFaces[key];
+    render();
+  }
+
+  async function studentPersonalFlashcardReview(id,rating){
+    if(state.studentPersonalFlashcardReviewId)return;
+    state.studentPersonalFlashcardReviewId=String(id||'');
+    state.studentPersonalFlashcardsError='';
+    render();
+    try{
+      var result=await api('student-flashcard-review',{method:'POST',body:{id,rating}});
+      if(result.card){
+        state.studentPersonalFlashcards=(state.studentPersonalFlashcards||[]).map(function(item){return String(item.id)===String(result.card.id)?Object.assign({},item,result.card,{isDue:false}):item;});
+        state.studentPersonalFlashcardFaces[String(id)]=false;
+      }
+      toast('Review saved. Your next review date has been updated.');
+    }catch(error){
+      if(handleStudentSessionError(error))return;
+      state.studentPersonalFlashcardsError=error.message||'Your review could not be saved.';
+    }finally{
+      state.studentPersonalFlashcardReviewId='';
+      if(state.studentPortalPage==='preparation')render();
+    }
+  }
+
+  async function studentPersonalFlashcardArchive(id){
+    if(state.studentPersonalFlashcardArchiveId)return;
+    if(!confirm('Archive this flashcard? It will be hidden from your active revision collection.'))return;
+    state.studentPersonalFlashcardArchiveId=String(id||'');
+    render();
+    try{
+      await api('student-flashcard-archive',{method:'POST',body:{id}});
+      state.studentPersonalFlashcards=(state.studentPersonalFlashcards||[]).filter(function(item){return String(item.id)!==String(id);});
+      toast('Flashcard archived.');
+    }catch(error){
+      if(handleStudentSessionError(error))return;
+      state.studentPersonalFlashcardsError=error.message||'The flashcard could not be archived.';
+    }finally{
+      state.studentPersonalFlashcardArchiveId='';
+      if(state.studentPortalPage==='preparation')render();
+    }
+  }
+
+  function studentAccountPersonalFlashcardsPanel(){
+    var cards=Array.isArray(state.studentPersonalFlashcards)?state.studentPersonalFlashcards:[];
+    var due=cards.filter(function(item){return item.isDue||!Number.isFinite(Date.parse(item.next_review_at||''))||Date.parse(item.next_review_at)<=Date.now();});
+    var draft=state.studentPersonalFlashcardDraft||{id:'',subject:'General',topic:'',front:'',back:''};
+    var subjectOptions=['General','Use of English','Mathematics','Physics','Chemistry','Biology','Economics','Government','Literature','Christian Religious Studies'];
+    var cardHtml=cards.map(function(card){
+      var flipped=Boolean(state.studentPersonalFlashcardFaces&&state.studentPersonalFlashcardFaces[String(card.id)]);
+      var isDue=card.isDue||!Number.isFinite(Date.parse(card.next_review_at||''))||Date.parse(card.next_review_at)<=Date.now();
+      var text=flipped?card.back:card.front;
+      var busy=state.studentPersonalFlashcardReviewId===String(card.id);
+      var archiveBusy=state.studentPersonalFlashcardArchiveId===String(card.id);
+      var ratings=isDue&&flipped
+        ?'<div class="gb-personal-flashcard-ratings"><span>How well did you recall it?</span><div><button type="button" onclick="studentPersonalFlashcardReview(\''+escAttr(card.id)+'\',\'again\')" '+(busy?'disabled':'')+'>Again</button><button type="button" onclick="studentPersonalFlashcardReview(\''+escAttr(card.id)+'\',\'hard\')" '+(busy?'disabled':'')+'>Hard</button><button type="button" onclick="studentPersonalFlashcardReview(\''+escAttr(card.id)+'\',\'good\')" '+(busy?'disabled':'')+'>Good</button><button type="button" onclick="studentPersonalFlashcardReview(\''+escAttr(card.id)+'\',\'easy\')" '+(busy?'disabled':'')+'>Easy</button></div></div>'
+        :isDue?'<p class="gb-personal-flashcard-hint">Flip the card to rate your recall and schedule the next review.</p>':'<p class="gb-personal-flashcard-hint">Next review: '+esc(formatDateTime(card.next_review_at))+'</p>';
+      return '<article class="gb-personal-flashcard"><div class="gb-personal-flashcard-header"><div><span>'+esc(card.subject||'General')+'</span><strong>'+esc(card.topic||'Personal revision')+'</strong></div><span class="gb-personal-flashcard-state '+(isDue?'due':'scheduled')+'">'+(isDue?'Due now':'Scheduled')+'</span></div>'+
+        '<button type="button" class="gb-personal-flashcard-face '+(flipped?'back':'front')+'" aria-expanded="'+(flipped?'true':'false')+'" onclick="studentPersonalFlashcardFlip(\''+escAttr(card.id)+'\')"><small>'+(flipped?'BACK':'FRONT')+'</small><strong>'+esc(text||'').replace(/\n/g,'<br>')+'</strong><span>Tap to flip</span></button>'+ratings+
+        '<div class="gb-personal-flashcard-footer"><button type="button" onclick="studentPersonalFlashcardEdit(\''+escAttr(card.id)+'\')">Edit</button><button type="button" onclick="studentPersonalFlashcardArchive(\''+escAttr(card.id)+'\')"'+(archiveBusy?'disabled':'')+'>Archive</button></div></article>';
+    }).join('');
+    var form='<form class="gb-personal-flashcard-form" onsubmit="studentPersonalFlashcardSave(event)"><div class="gb-personal-flashcard-form-heading"><div><strong>'+(draft.id?'Edit flashcard':'Create a personal flashcard')+'</strong><p>Turn a concept, formula or difficult point into a prompt and answer.</p></div>'+(draft.id?'<button type="button" class="gb-btn gb-btn-outline" onclick="studentPersonalFlashcardCancelEdit()">Cancel edit</button>':'')+'</div>'+
+      '<div class="gb-personal-flashcard-fields"><label>Subject<select id="gbPersonalFlashcardSubject">'+subjectOptions.map(function(item){return '<option value="'+escAttr(item)+'" '+(draft.subject===item?'selected':'')+'>'+esc(item)+'</option>';}).join('')+'</select></label><label>Topic (optional)<input id="gbPersonalFlashcardTopic" maxlength="120" value="'+escAttr(draft.topic||'')+'" placeholder="e.g. Quadratic equations"></label>'+
+      '<label>Front / prompt<textarea id="gbPersonalFlashcardFront" rows="3" maxlength="1500" placeholder="What should you recall?">'+esc(draft.front||'')+'</textarea></label><label>Back / answer<textarea id="gbPersonalFlashcardBack" rows="3" maxlength="1500" placeholder="Write the answer or explanation">'+esc(draft.back||'')+'</textarea></label></div>'+
+      '<div class="gb-personal-flashcard-form-footer"><small>Up to 500 active cards per student. Your cards are private to your account.</small><button type="submit" class="gb-btn gb-btn-navy" '+(state.studentPersonalFlashcardsSaving?'disabled':'')+'>'+(state.studentPersonalFlashcardsSaving?'Saving…':draft.id?'Save changes':'Save flashcard')+'</button></div></form>';
+    var body=state.studentPersonalFlashcardsLoading&&!state.studentPersonalFlashcardsLoaded
+      ?'<div class="gb-page-loading"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading your personal flashcards…</span></div>'
+      :state.studentPersonalFlashcardsError?dataWarning('Personal flashcards could not be loaded.',state.studentPersonalFlashcardsError,'loadStudentPersonalFlashcards(true)')
+      :cards.length?'<div class="gb-personal-flashcard-summary"><span>'+cards.length+' active cards</span><span>'+due.length+' due for review</span></div><div class="gb-personal-flashcard-grid">'+cardHtml+'</div>'
+      :'<div class="gb-preparation-empty"><h3>Your revision collection is empty</h3><p>Create your first personal flashcard to begin a spaced-review collection.</p></div>';
+    return '<section class="gb-personal-flashcard-section"><div class="gb-preparation-section-heading"><div><span class="gb-portal-kicker">PERSONAL REVISION</span><h2>My flashcards</h2><p>Create your own question-and-answer cards and review them on a spaced schedule.</p></div><button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentPersonalFlashcards(true)">Refresh</button></div>'+
+      (state.studentPersonalFlashcardsError&&state.studentPersonalFlashcardsLoaded?'<div class="gb-preparation-tutor-error" role="alert">'+esc(state.studentPersonalFlashcardsError)+'</div>':'')+body+form+'</section>';
+  }
+
+  function studentAccountTutorClear(){
+    state.studentTutorMessages=[];
+    state.studentTutorError='';
+    render();
+  }
+
+  async function studentAccountTutorSend(event){
+    if(event&&typeof event.preventDefault==='function')event.preventDefault();
+    if(state.studentTutorBusy)return;
+    var message=String(document.getElementById('gbPreparationTutorMessage')?.value||'').trim();
+    var subject=String(document.getElementById('gbPreparationTutorSubject')?.value||'General').trim().slice(0,80)||'General';
+    var topic=String(document.getElementById('gbPreparationTutorTopic')?.value||'').trim().slice(0,120);
+    if(!message){toast('Type a question for the AI Tutor first.');return;}
+    state.studentTutorSubject=subject;
+    state.studentTutorTopic=topic;
+    var history=(state.studentTutorMessages||[]).slice(-8).map(function(item){return {role:item.role,content:String(item.content||'').slice(0,1800)};});
+    state.studentTutorMessages=[...(state.studentTutorMessages||[]),{role:'user',content:message}].slice(-24);
+    state.studentTutorBusy=true;
+    state.studentTutorError='';
+    render();
+    try{
+      var response=await api('student-ai-tutor',{method:'POST',body:{subject:subject,topic:topic,message:message,history:history}});
+      state.studentTutorMessages=[...(state.studentTutorMessages||[]),{role:'assistant',content:String(response.answer||'No answer was returned.') }].slice(-24);
+    }catch(error){
+      if(handleStudentSessionError(error))return;
+      state.studentTutorError=error.message||'The AI Tutor could not respond. Please try again.';
+    }finally{
+      state.studentTutorBusy=false;
+      if(state.studentPortalPage==='preparation')render();
+    }
+  }
+
+  function studentAccountTutorPanel(){
+    var messages=Array.isArray(state.studentTutorMessages)?state.studentTutorMessages:[];
+    var transcript=messages.map(function(item){
+      return '<article class="gb-preparation-tutor-message '+(item.role==='assistant'?'assistant':'student')+'"><span>'+(item.role==='assistant'?'GIFTED BRAINZ AI TUTOR':'YOU')+'</span><div>'+richHtml(String(item.content||''),'smart')+'</div></article>';
+    }).join('');
+    if(!transcript)transcript='<div class="gb-preparation-tutor-welcome"><strong>Hello! I’m your AI Tutor.</strong><p>Ask me to explain a concept, work through a calculation, compare ideas or create a few practice questions. Choose a subject and topic to guide the response.</p></div>';
+    var options=['General','Use of English','Mathematics','Physics','Chemistry','Biology','Economics','Government','Literature','Christian Religious Studies'];
+    return '<section class="gb-preparation-tutor-panel"><div class="gb-preparation-tutor-heading"><div><span class="gb-portal-kicker">PERSONALISED LEARNING SUPPORT</span><h2>AI Tutor</h2><p>Get an explanation and ask follow-up questions in the same conversation.</p></div><button type="button" class="gb-btn gb-btn-outline" onclick="studentAccountTutorClear()" '+(messages.length?'':'disabled')+'>Clear chat</button></div>'+
+      '<div class="gb-preparation-tutor-transcript" id="gbPreparationTutorTranscript" aria-live="polite" aria-label="AI Tutor conversation">'+transcript+(state.studentTutorBusy?'<article class="gb-preparation-tutor-message assistant"><span>GIFTED BRAINZ AI TUTOR</span><div><span class="gb63-small-loading" aria-hidden="true"></span> Thinking through your question…</div></article>':'')+'</div>'+
+      (state.studentTutorError?'<div class="gb-preparation-tutor-error" role="alert">'+esc(state.studentTutorError)+'</div>':'')+
+      '<form class="gb-preparation-tutor-form" onsubmit="studentAccountTutorSend(event)"><div class="gb-preparation-tutor-context">'+
+        '<label>Subject<select id="gbPreparationTutorSubject">'+options.map(function(item){return '<option value="'+escAttr(item)+'" '+(state.studentTutorSubject===item?'selected':'')+'>'+esc(item)+'</option>';}).join('')+'</select></label>'+
+        '<label>Topic (optional)<input id="gbPreparationTutorTopic" maxlength="120" value="'+escAttr(state.studentTutorTopic||'')+'" placeholder="e.g. Simultaneous equations"></label></div>'+
+        '<label class="gb-preparation-tutor-prompt">Your question<textarea id="gbPreparationTutorMessage" rows="3" maxlength="1600" placeholder="What would you like help understanding?" '+(state.studentTutorBusy?'disabled':'')+'></textarea></label>'+
+        '<div class="gb-preparation-tutor-actions"><small>AI responses may contain errors. Check important facts against your approved learning materials.</small><button type="submit" class="gb-btn gb-btn-navy" '+(state.studentTutorBusy?'disabled':'')+'>'+(state.studentTutorBusy?'Thinking…':'Ask AI Tutor')+'</button></div></form>'+
+      '<p class="gb-preparation-tutor-privacy">This conversation is held in the current page session and is not saved as a permanent chat history.</p></section>';
+  }
+
+  function studentStudyPlanLocalDate(daysAhead, timezone){
+    var target=new Date(Date.now()+Number(daysAhead||0)*86400000);
+    var parts=new Intl.DateTimeFormat('en-CA',{timeZone:timezone||'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(target);
+    var get=function(key){return parts.find(function(part){return part.type===key;})?.value||'';};
+    return get('year')+'-'+get('month')+'-'+get('day');
+  }
+  function studentStudyPlanTimerText(startedAt){
+    var start=Date.parse(startedAt||'');
+    var seconds=Number.isFinite(start)?Math.max(0,Math.floor((Date.now()-start)/1000)):0;
+    var hours=String(Math.floor(seconds/3600)).padStart(2,'0');
+    var minutes=String(Math.floor(seconds%3600/60)).padStart(2,'0');
+    var secs=String(seconds%60).padStart(2,'0');
+    return hours+':'+minutes+':'+secs;
+  }
+  function studentStudyPlanTicker(activeSession){
+    if(activeSession){
+      if(window.gbStudentStudyPlanTicker)return;
+      window.gbStudentStudyPlanTicker=setInterval(function(){
+        var el=document.querySelector('[data-study-plan-timer]');
+        if(el)el.textContent=studentStudyPlanTimerText(activeSession.started_at);
+      },1000);
+    }else if(window.gbStudentStudyPlanTicker){
+      clearInterval(window.gbStudentStudyPlanTicker);
+      window.gbStudentStudyPlanTicker=null;
+    }
+  }
+  async function loadStudentStudyPlan(showLoading){
+    if(state.studentStudyPlanLoading)return;
+    state.studentStudyPlanLoading=true;
+    state.studentStudyPlanError='';
+    if(showLoading)render();
+    try{
+      state.studentStudyPlanData=await api('student-study-plan');
+      state.studentStudyPlanLoaded=true;
+    }catch(error){
+      if(handleStudentSessionError(error))return;
+      state.studentStudyPlanError=error.message||'Your study planner could not be loaded.';
+    }finally{
+      state.studentStudyPlanLoading=false;
+      if(state.studentPortalPage==='preparation')render();
+    }
+  }
+  async function studentStudyPlanSave(){
+    var data=state.studentStudyPlanData||{},plan=data.plan||{};
+    var examType=document.getElementById('gbStudyPlanExam')?.value||'';
+    var targetDate=document.getElementById('gbStudyPlanTargetDate')?.value||'';
+    var minutesPerDay=Number(document.getElementById('gbStudyPlanMinutes')?.value||60);
+    var preferredStartTime=document.getElementById('gbStudyPlanStartTime')?.value||'18:00';
+    var preferredDays=Array.from(document.querySelectorAll('[data-study-plan-day]:checked')).map(function(el){return Number(el.value);});
+    var selectedSubjects=Array.from(document.querySelectorAll('[data-study-plan-subject]:checked')).map(function(el){return el.value;});
+    if(!examType||!targetDate||preferredDays.length===0){toast('Choose your examination, target date and at least one study day.');return;}
+    var button=document.querySelector('[data-study-plan-save]');
+    if(button){button.disabled=true;button.textContent='Saving…';}
+    try{
+      await api('student-study-plan-save',{method:'POST',body:{
+        examType:examType,targetDate:targetDate,minutesPerDay:minutesPerDay,
+        preferredStartTime:preferredStartTime,preferredDays:preferredDays,
+        selectedSubjects:selectedSubjects,timezone:'Africa/Lagos'
+      }});
+      toast('Your study-plan preferences have been saved.');
+      await loadStudentStudyPlan(false);
+    }catch(error){
+      if(!handleStudentSessionError(error))toast(error.message||'Your study plan could not be saved.');
+    }finally{
+      if(button){button.disabled=false;button.textContent='Save preferences';}
+    }
+  }
+  async function studentStudyPlanGenerate(){
+    var result;
+    try{
+      result=await api('student-study-plan-generate',{method:'POST',body:{}});
+      if(result?.needsConfirmation){
+        if(!await appConfirm('Replace future planned tasks?',result.message||'Completed and in-progress tasks will be preserved.','Replace future tasks'))return;
+        result=await api('student-study-plan-generate',{method:'POST',body:{confirmReplace:true}});
+      }
+      toast(Number(result.created||0)+' study task(s) placed on your timetable.');
+      await loadStudentStudyPlan(false);
+    }catch(error){
+      if(!handleStudentSessionError(error))toast(error.message||'The timetable could not be generated.');
+    }
+  }
+  async function studentStudyPlanUpdateItem(itemId,status){
+    try{
+      await api('student-study-plan-item-update',{method:'POST',body:{itemId:itemId,status:status}});
+      toast(status==='completed'?'Study task marked as completed.':status==='skipped'?'Study task skipped.':'Study task updated.');
+      await loadStudentStudyPlan(false);
+    }catch(error){
+      if(!handleStudentSessionError(error))toast(error.message||'The study task could not be updated.');
+    }
+  }
+  async function studentStudyPlanReschedule(itemId){
+    var input=document.getElementById('gbStudyPlanReschedule_'+itemId);
+    var scheduledDate=input?.value||'';
+    if(!scheduledDate){toast('Choose a new date for this study task.');return;}
+    try{
+      await api('student-study-plan-item-update',{method:'POST',body:{itemId:itemId,status:'planned',scheduledDate:scheduledDate}});
+      toast('Study task rescheduled.');
+      await loadStudentStudyPlan(false);
+    }catch(error){
+      if(!handleStudentSessionError(error))toast(error.message||'The study task could not be rescheduled.');
+    }
+  }
+  async function studentStudyPlanStartTimer(itemId){
+    try{
+      await api('student-study-session-start',{method:'POST',body:{itemId:itemId}});
+      toast('Study timer started.');
+      await loadStudentStudyPlan(false);
+    }catch(error){
+      if(!handleStudentSessionError(error))toast(error.message||'The study timer could not be started.');
+    }
+  }
+  async function studentStudyPlanStopTimer(){
+    try{
+      var result=await api('student-study-session-stop',{method:'POST',body:{}});
+      toast('Study session saved: '+Math.round(Number(result.session?.duration_seconds||0)/60)+' minute(s).');
+      await loadStudentStudyPlan(false);
+    }catch(error){
+      if(!handleStudentSessionError(error))toast(error.message||'The study timer could not be stopped.');
+    }
+  }
+  function studentAccountStudyPlannerPanel(){
+    var data=state.studentStudyPlanData||{},plan=data.plan||null,items=Array.isArray(data.items)?data.items:[];
+    var sessions=Array.isArray(data.sessions)?data.sessions:[];
+    var subjects=Array.isArray(data.approvedSubjects)?data.approvedSubjects:[];
+    var activeSession=sessions.find(function(session){return !session.ended_at;})||null;
+    studentStudyPlanTicker(activeSession);
+    if(state.studentStudyPlanLoading&&!state.studentStudyPlanLoaded){
+      return '<section class="gb-study-planner-panel"><div class="gb-page-loading" role="status" aria-live="polite"><span class="gb63-small-loading"></span><span>Loading your personalised study planner…</span></div></section>';
+    }
+    if(state.studentStudyPlanError){
+      return '<section class="gb-study-planner-panel"><div class="gb-preparation-section-heading"><div><span class="gb-portal-kicker">PERSONALISED STUDY PLANNER</span><h2>Study planner</h2></div><button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentStudyPlan(true)">Retry</button></div><p class="gb-study-planner-error">'+esc(state.studentStudyPlanError)+'</p></section>';
+    }
+    var defaultTarget=plan?.target_date||studentStudyPlanLocalDate(60,'Africa/Lagos');
+    var defaultDays=Array.isArray(plan?.preferred_study_days)?plan.preferred_study_days:[1,2,3,4,5,6];
+    var days=[['Mon',1],['Tue',2],['Wed',3],['Thu',4],['Fri',5],['Sat',6],['Sun',7]];
+    var dayInputs=days.map(function(day){
+      return '<label class="gb-study-day-option"><input type="checkbox" data-study-plan-day value="'+day[1]+'" '+(defaultDays.indexOf(day[1])>=0?'checked':'')+'><span>'+day[0]+'</span></label>';
+    }).join('');
+    var subjectInputs=subjects.map(function(subject){
+      var chosen=!Array.isArray(plan?.selected_subjects)||!plan.selected_subjects.length||plan.selected_subjects.indexOf(subject)>=0;
+      return '<label class="gb-study-subject-option"><input type="checkbox" data-study-plan-subject value="'+escAttr(subject)+'" '+(chosen?'checked':'')+'><span>'+esc(subject)+'</span></label>';
+    }).join('');
+    var settings='<details class="gb-study-plan-settings" '+(!plan?'open':'')+'><summary>'+(plan?'Edit study preferences':'Set up your study plan')+'</summary>'+
+      '<div class="gb-study-plan-form-grid"><label>Examination<select id="gbStudyPlanExam">'+[['UTME','UTME'],['WAEC','WAEC'],['NECO','NECO'],['Post-UTME','Post-UTME'],['General','General examination preparation']].map(function(option){return '<option value="'+option[0]+'" '+((plan?.exam_type||'UTME')===option[0]?'selected':'')+'>'+option[1]+'</option>';}).join('')+'</select></label>'+
+      '<label>Target examination date<input id="gbStudyPlanTargetDate" type="date" min="'+studentStudyPlanLocalDate(0,'Africa/Lagos')+'" value="'+escAttr(defaultTarget)+'"></label>'+
+      '<label>Study target per day<select id="gbStudyPlanMinutes">'+[30,45,60,90,120,150,180,240,300,360].map(function(value){return '<option value="'+value+'" '+(Number(plan?.minutes_per_day||60)===value?'selected':'')+'>'+value+' minutes</option>';}).join('')+'</select></label>'+
+      '<label>Preferred start time<input id="gbStudyPlanStartTime" type="time" value="'+escAttr(String(plan?.preferred_start_time||'18:00').slice(0,5))+'"></label></div>'+
+      '<div class="gb-study-plan-days"><strong>Preferred study days</strong><div>'+dayInputs+'</div></div>'+
+      (subjects.length?'<div class="gb-study-plan-subjects"><strong>Subjects to include</strong><small>Leave all selected to use every approved subject in this syllabus.</small><div>'+subjectInputs+'</div></div>':'<p class="gb-study-plan-note">'+(plan?'No administrator-approved subjects are available for this examination yet.':'Save the examination choice first. Your available approved syllabus subjects will appear here afterwards.')+'</p>')+
+      '<button type="button" class="gb-btn gb-btn-navy" data-study-plan-save onclick="studentStudyPlanSave()">Save preferences</button></details>';
+    if(!plan){
+      return '<section class="gb-study-planner-panel"><div class="gb-study-planner-heading"><div><span class="gb-portal-kicker">PERSONALISED STUDY PLANNER</span><h2>Build a study timetable</h2><p>Set your examination date and weekly study routine. Your planner uses syllabus topics approved by Gifted Brainz.</p></div><span class="gb-study-planner-icon">▦</span></div>'+settings+'</section>';
+    }
+    var completed=items.filter(function(item){return item.status==='completed';}).length;
+    var open=items.filter(function(item){return item.status!=='completed'&&item.status!=='skipped';}).length;
+    var totalSeconds=sessions.reduce(function(sum,session){return sum+Number(session.duration_seconds||0);},0);
+    if(activeSession){
+      var elapsedStart=Date.parse(activeSession.started_at);
+      if(Number.isFinite(elapsedStart))totalSeconds+=Math.max(0,Math.floor((Date.now()-elapsedStart)/1000));
+    }
+    var hours=Math.floor(totalSeconds/3600),minutes=Math.floor(totalSeconds%3600/60);
+    var timerCard=activeSession
+      ?'<div class="gb-study-active-timer"><div><small>STUDY TIMER RUNNING</small><strong data-study-plan-timer>'+studentStudyPlanTimerText(activeSession.started_at)+'</strong><span>'+esc(items.find(function(item){return String(item.id)===String(activeSession.plan_item_id);})?.topic||'Study session')+'</span></div><button type="button" class="gb-btn gb-btn-navy" onclick="studentStudyPlanStopTimer()">Stop timer</button></div>'
+      :'<div class="gb-study-active-timer idle"><div><small>NO ACTIVE TIMER</small><strong>'+hours+'h '+minutes+'m</strong><span>Total recorded study time</span></div><span class="gb-study-timer-idle-label">Start a task to track your next study session.</span></div>';
+    var sorted=items.slice().sort(function(left,right){return String(left.scheduled_date).localeCompare(String(right.scheduled_date))||String(left.subject).localeCompare(String(right.subject));});
+    var taskCards=sorted.map(function(item){
+      var status=item.status||'planned',dateLabel='';
+      try{dateLabel=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Africa/Lagos'}).format(new Date(item.scheduled_date+'T12:00:00Z'));}catch{dateLabel=item.scheduled_date;}
+      var reschedule='<div class="gb-study-task-reschedule"><input type="date" id="gbStudyPlanReschedule_'+escAttr(item.id)+'" min="'+studentStudyPlanLocalDate(0,'Africa/Lagos')+'" value="'+escAttr(item.scheduled_date)+'"><button type="button" class="gb-btn gb-btn-outline" onclick="studentStudyPlanReschedule(&quot;'+escAttr(item.id)+'&quot;)">Reschedule</button></div>';
+      var controls=status==='completed'?'<span class="gb-study-task-completed">Completed</span>':status==='skipped'?'<span class="gb-study-task-skipped">Skipped</span>':
+        '<div class="gb-study-task-actions"><button type="button" class="gb-btn gb-btn-outline" onclick="studentStudyPlanStartTimer(&quot;'+escAttr(item.id)+'&quot;)" '+(activeSession?'disabled':'')+'>Start timer</button><button type="button" class="gb-btn gb-btn-outline" onclick="studentStudyPlanUpdateItem(&quot;'+escAttr(item.id)+'&quot;,&#39;completed&#39;)">Mark complete</button><button type="button" class="gb-btn gb-btn-text" onclick="studentStudyPlanUpdateItem(&quot;'+escAttr(item.id)+'&quot;,&#39;skipped&#39;)">Skip</button></div>'+reschedule;
+      return '<article class="gb-study-task-card '+escAttr(status)+'"><div class="gb-study-task-date">'+esc(dateLabel)+'</div><div class="gb-study-task-content"><span>'+esc(item.subject)+'</span><h3>'+esc(item.topic)+'</h3>'+(item.subtopic?'<small>'+esc(item.subtopic)+'</small>':'')+'<p>'+Number(item.planned_minutes||30)+' planned minutes · '+esc(String(item.scheduled_start_time||plan.preferred_start_time||'18:00').slice(0,5))+'</p></div><div class="gb-study-task-state">'+controls+'</div></article>';
+    }).join('');
+    return '<section class="gb-study-planner-panel"><div class="gb-study-planner-heading"><div><span class="gb-portal-kicker">YOUR EXAMINATION PREPARATION</span><h2>Personalised study planner</h2><p>'+esc(plan.exam_type)+' · Target date '+esc(defaultTarget)+' · '+Number(plan.minutes_per_day||60)+' minutes per day</p></div><span class="gb-study-planner-icon">▦</span></div>'+
+      '<div class="gb-study-plan-stats"><article><small>TOPICS COMPLETED</small><strong>'+completed+'</strong></article><article><small>UPCOMING TASKS</small><strong>'+open+'</strong></article><article><small>RECORDED STUDY TIME</small><strong>'+hours+'h '+minutes+'m</strong></article></div>'+timerCard+
+      '<div class="gb-study-plan-toolbar"><button type="button" class="gb-btn gb-btn-navy" onclick="studentStudyPlanGenerate()" '+(!subjects.length?'disabled':'')+'>Generate timetable</button><button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentStudyPlan(true)">Refresh</button></div>'+
+      (!subjects.length?'<p class="gb-study-plan-note">The administrator has not approved syllabus topics for this examination yet. Your plan is saved; the timetable will become available after topics are approved.</p>':'')+
+      (taskCards?'<div class="gb-study-plan-task-list">'+taskCards+'</div>':'<div class="gb-study-plan-empty"><strong>No timetable tasks yet</strong><p>Generate a timetable from your approved examination syllabus.</p></div>')+
+      settings+'</section>';
+  }
+
+  function studentAccountPreparationPage(){
+    var data=state.studentMistakeBook||{};
+    var groups=Array.isArray(data.groups)?data.groups:[];
+    var content='';
+    if(state.studentMistakeBookLoading&&!state.studentMistakeBook){
+      content='<div class="gb-page-loading" role="status" aria-live="polite"><span class="gb63-small-loading" aria-hidden="true"></span><span>Building your Mistake Book...</span></div>';
+    }else if(state.studentMistakeBookError){
+      content=dataWarning('Your Mistake Book could not be loaded.',state.studentMistakeBookError,'loadStudentMistakeBook(true)');
+    }else if(groups.length){
+      var cards=groups.map(function(group){
+        var attempts=(group.assessments||[]).map(function(item){
+          var href=location.pathname+'?resultToken='+encodeURIComponent(item.resultToken||'');
+          return item.resultToken
+            ?'<a class="gb-preparation-mistake-result-link" href="'+escAttr(href)+'">Open corrections · '+esc(item.quizTitle||'Assessment')+(item.submittedAt?' · '+esc(formatDateTime(item.submittedAt)):'')+'</a>'
+            :'';
+        }).join('');
+        return '<article class="gb-preparation-mistake-card"><div class="gb-preparation-mistake-main"><span class="gb-preparation-mistake-kicker">'+esc(group.subject||'Unclassified subject')+'</span><h3>'+esc(group.topic||'Unclassified topic')+'</h3><p>'+Number(group.missedCount||0)+' missed or unanswered question(s) across '+Number(group.assessmentCount||0)+' assessment(s).</p></div><div class="gb-preparation-mistake-meta"><strong>'+Number(group.missedCount||0)+'</strong><small>to review</small></div>'+(attempts?'<div class="gb-preparation-mistake-links">'+attempts+'</div>':'')+'</article>';
+      }).join('');
+      content='<div class="gb-preparation-stats"><article><small>MISSED / UNANSWERED</small><strong>'+Number(data.totalMistakes||0)+'</strong></article><article><small>ASSESSMENTS ANALYSED</small><strong>'+Number(data.attemptsAnalysed||0)+'</strong></article><article><small>TOPIC AREAS</small><strong>'+groups.length+'</strong></article></div>'+
+        '<div class="gb-preparation-mistake-list">'+cards+'</div>';
+      if(data.capped)content+='<p class="gb-preparation-limit-note">This view analyses your 20 most recent submitted assessments with released corrections. Older assessments may not be included yet.</p>';
+    }else{
+      var hasAnalysedAttempts=Number(data.attemptsAnalysed||0)>0;
+      var emptyTitle=hasAnalysedAttempts?'No missed topics to revisit':'Your Mistake Book is ready';
+      var emptyCopy=hasAnalysedAttempts
+        ?'Great work. No incorrect or unanswered questions were found in the released assessments analysed.'
+        :'When you complete an assessment and its results and corrections are released, topics containing incorrect or unanswered questions will appear here.';
+      content='<div class="gb-preparation-empty"><span class="gb-preparation-empty-icon">'+(window.gb62Icon?window.gb62Icon('book-open',25):'')+'</span><h3>'+emptyTitle+'</h3><p>'+emptyCopy+'</p><button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountNavigate(\'results\')">View assessment results</button></div>';
+      if(!hasAnalysedAttempts)content+='<p class="gb-preparation-limit-note">Only released assessments with correction review enabled are included.</p>';
+    }
+    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('YOUR LEARNING PLAN','Preparation Centre','Plan your study sessions, monitor your study time and review topics that need more attention. The Mistake Book includes incorrect and unanswered questions from released assessments.')+
+      studentAccountStudyPlannerPanel()+'<div class="gb-preparation-section-heading"><div><span class="gb-portal-kicker">MISTAKE BOOK</span><h2>Topics to revisit</h2><p>Open the original correction report for the full question, answer options, explanations, passages and diagrams.</p></div><button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentMistakeBook(true)">Refresh</button></div>'+content+studentAccountTutorPanel()+studentAccountPersonalFlashcardsPanel()+'</section>');
+  }
+
   function studentAccountServicesPage(){
     var content=state.studentEngagementLoading&&!state.studentEngagementData
       ?'<div class="gb-page-loading" role="status" aria-live="polite"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading...</span></div>'
@@ -981,6 +1569,7 @@
     if(state.studentPortalPage==='pools'){app.innerHTML=studentAccountCataloguePage('pools');renderMath(app);return;}
     if(state.studentPortalPage==='my-academy'){app.innerHTML=studentAccountAcademyPage();renderMath(app);return;}
     if(state.studentPortalPage==='results'){app.innerHTML=studentAccountResultsPage();renderMath(app);return;}
+    if(state.studentPortalPage==='preparation'){app.innerHTML=studentAccountPreparationPage();renderMath(app);return;}
     if(state.studentPortalPage==='services'){app.innerHTML=studentAccountServicesPage();renderMath(app);return;}
     if(state.studentPortalPage==='profile'){app.innerHTML=studentAccountProfilePage();renderMath(app);return;}
     if(state.studentPortalPage==='programme'){app.innerHTML=studentAccountProgrammePage();renderMath(app);return;}
@@ -1026,6 +1615,23 @@
   window.studentOpenLearningCatalogue=studentOpenLearningCatalogue;
   window.loadStudentLearningCatalogue=loadStudentLearningCatalogue;
   window.loadStudentResultsPage=loadStudentResultsPage;
+  window.loadStudentMistakeBook=loadStudentMistakeBook;
+  window.loadStudentStudyPlan=loadStudentStudyPlan;
+  window.studentStudyPlanSave=studentStudyPlanSave;
+  window.studentStudyPlanGenerate=studentStudyPlanGenerate;
+  window.studentStudyPlanUpdateItem=studentStudyPlanUpdateItem;
+  window.studentStudyPlanReschedule=studentStudyPlanReschedule;
+  window.studentStudyPlanStartTimer=studentStudyPlanStartTimer;
+  window.studentStudyPlanStopTimer=studentStudyPlanStopTimer;
+  window.studentAccountTutorSend=studentAccountTutorSend;
+  window.studentAccountTutorClear=studentAccountTutorClear;
+  window.loadStudentPersonalFlashcards=loadStudentPersonalFlashcards;
+  window.studentPersonalFlashcardSave=studentPersonalFlashcardSave;
+  window.studentPersonalFlashcardEdit=studentPersonalFlashcardEdit;
+  window.studentPersonalFlashcardCancelEdit=studentPersonalFlashcardCancelEdit;
+  window.studentPersonalFlashcardFlip=studentPersonalFlashcardFlip;
+  window.studentPersonalFlashcardReview=studentPersonalFlashcardReview;
+  window.studentPersonalFlashcardArchive=studentPersonalFlashcardArchive;
   window.loadStudentEngagementData=loadStudentEngagementData;
   window.loadStudentAcademyData=loadStudentAcademyData;
   window.loadStudentAccountDashboard=loadStudentAccountDashboard;
@@ -1035,11 +1641,15 @@
   window.studentAccountOpenPool=studentAccountOpenPool;
   window.studentAccountBackToAcademy=studentAccountBackToAcademy;
   window.studentAccountOpenProgramme=studentAccountOpenProgramme;
+  window.studentAccountContinueLearning=studentAccountContinueLearning;
   window.studentSubmitProgrammePassword=studentSubmitProgrammePassword;
   window.studentOpenProgrammePaymentOptions=studentOpenProgrammePaymentOptions;
   window.studentAccountOpenSubject=studentAccountOpenSubject;
   window.studentAccountOpenTopic=studentAccountOpenTopic;
   window.studentAccountOpenAcademyResource=studentAccountOpenAcademyResource;
+  window.studentAcademyFlashcardFlip=studentAcademyFlashcardFlip;
+  window.studentAcademyFlashcardMove=studentAcademyFlashcardMove;
+  window.studentAcademyFlashcardCompleteReview=studentAcademyFlashcardCompleteReview;
   window.openStudentAcademyCatalogue=openStudentAcademyCatalogue;
   window.openStudentAcademyProgramme=openStudentAcademyProgramme;
   window.studentOpenCourseFromAcademy=studentOpenCourseFromAcademy;
@@ -1047,4 +1657,9 @@
   // Keep the account view usable when the overlay is opened after a previous
   // script has already rendered the public landing page.
   if(state.studentPortalPage&&state.studentPortalPage!=='login')renderStudentAccountPage();
+  if(state.studentPortalPage==='preparation'){
+    if(!state.studentMistakeBook&&!state.studentMistakeBookLoading)loadStudentMistakeBook(false);
+    if(!state.studentPersonalFlashcardsLoaded&&!state.studentPersonalFlashcardsLoading)loadStudentPersonalFlashcards(false);
+    if(!state.studentStudyPlanLoaded&&!state.studentStudyPlanLoading)loadStudentStudyPlan(false);
+  }
 })();

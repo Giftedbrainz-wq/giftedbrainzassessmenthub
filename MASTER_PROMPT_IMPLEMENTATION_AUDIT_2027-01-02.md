@@ -224,3 +224,21 @@ The following changes have been committed only to `master-spec-implementation-20
 - Phase 11: staging security/data-integrity tests, migration rollback verification, deployment and live verification.
 
 The draft PR must remain unmerged and the production branch unchanged until the remaining requirements and acceptance gates are satisfied.
+
+
+### Phase 3 — Resource-management refinement slice (2027-01-02, continued)
+- Reworked the Academy topic Add Resource form so each selected type exposes only its relevant inputs:
+  - Video lesson: HTTPS video link and duration; title is derived from the link host.
+  - Live class: HTTPS meeting link and platform selection (WhatsApp, Telegram, Zoom, Google Meet or Other); the selected platform is retained in the existing lesson description field for compatibility.
+  - Document/learning material: title, short description and HTTPS resource URL. Direct device upload remains pending the Cloudinary upload service in Phase 4.
+  - Reading/article: title, description, content, optional supporting links and optional linked CBT.
+  - Flashcards continue to use their existing separate editor.
+- Added server-side type validation so invalid or irrelevant fields do not create malformed lesson records. Video resources require a valid HTTPS URL and duration; live resources require a valid HTTPS URL and approved platform; document resources require a title and HTTPS resource URL. Type-specific content and links are normalised before persistence.
+- Changed Question Pool assignment to a one-pool-at-a-time selector. The topic list is filtered to the selected pool, and topic labels carry their owning pool identity. Existing assignment records are retained; this update does not migrate or delete them.
+- Added QA assertions for pool-specific topic visibility, type-dependent form controls, and server-side validation; updated the legacy pool-selection assertion to match the contextual picker.
+- Verification: full GitHub Actions `npm run check` passed on code revision `957a6b1f49b6554d4dee36fe2277efbc2783ba73` (run #53312479528, 2027-01-02). This included the existing Academy resource regressions plus the revised type/pool assertions.
+- Remaining for Phase 3: actual direct-from-device document upload through the central Cloudinary service; browser-based administrator/student workflow checks; and accessibility/device acceptance.
+
+### Updated implementation state
+- The separate AI Tutor now has its own protected student API/UI regression coverage (`qa_master_preparation_ai_tutor_v87.mjs`); it remains separate from the missed-topic-only AI Review. Full real-account and model-provider acceptance is still outstanding.
+- The current resource-management patch remains on the isolated draft branch. It has not been deployed to EdgeOne or merged to `main`.

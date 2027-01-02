@@ -1167,7 +1167,8 @@ function academyOpenModal(type,id='',moduleId='',resourceKind=''){
     const existing=id?d.lessons.find(x=>String(x.id)===String(id))||{}:{module_id:moduleId||d.modules.find(m=>String(m.course_id)===String(course?.id))?.id||'',title:'',description:'',lesson_type:['video','live','resource'].includes(resourceKind)?resourceKind:'article',content:'',media_url:'',resource_url:'',duration_minutes:0,linked_quiz_id:'',sort_order:1,status:'published'};
     const savedCards=academyFlashcardsFromContent(existing.content);
     const flashcardMode=Boolean(savedCards||resourceKind==='flashcards');
-    item={...existing,academyFlashcardMode:flashcardMode};
+    const academyMediaAsset=(d.mediaAssets||[]).find(asset=>String(asset.lesson_id||'')===String(existing.id||''))||null;
+    item={...existing,academyFlashcardMode:flashcardMode,academyMediaAsset};
     state.academyFlashcardsDraft=flashcardMode?(savedCards||[{front:'',back:''},{front:'',back:''}]):null;
   }
   if(type==='assignment')item=id?d.assignments.find(x=>String(x.id)===String(id))||{}:{course_id:course?.id||'',module_id:'',title:'',instructions:'',due_at:'',max_score:100,status:'published'};
@@ -1351,8 +1352,10 @@ function academyModalHtml(){
         <div id="gbAcDocumentFields" class="gb-academy-span" data-academy-type-fields="resource" ${currentType==='resource'?'':'hidden'}>
           ${field('Resource title','gbAcTitle',i.title,'text','required maxlength="160"')}
           ${field('Short description','gbAcDescription',i.description)}
-          ${field('Document URL (HTTPS)','gbAcResource',i.resource_url,'url','required placeholder="https://"')}
-          <small class="sub">Use a secure HTTPS document link. Direct device uploads will be connected through the central media-storage service.</small>
+          <div class="field"><label for="gbAcFile">Upload document or learning material</label><input id="gbAcFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png,.webp,.gif,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,image/jpeg,image/png,image/webp,image/gif"><small class="sub">PDF, Word, Excel, PowerPoint, TXT, JPG, PNG, WebP or GIF. Maximum 20 MB for documents and 8 MB for images.</small></div>
+          ${i.academyMediaAsset?'<div class="gb-academy-uploaded-file"><span>Currently attached</span><strong>'+esc(i.academyMediaAsset.original_filename||'Uploaded learning material')+'</strong><small>'+Math.max(1,Math.round(Number(i.academyMediaAsset.file_size_bytes||0)/1024))+' KB · authenticated Cloudinary asset</small></div>':i.resource_url?'<div class="gb-academy-uploaded-file"><span>Existing external resource</span><strong>HTTPS link retained</strong><small>Choose a file above to replace this link.</small></div>':''}
+          ${field('External document link (optional)','gbAcResource',i.academyMediaAsset?'':i.resource_url,'url','placeholder="https://"')}
+          <small class="sub">New uploads are stored as authenticated Cloudinary assets. Student links are generated server-side after Academy access is checked.</small>
         </div>
         <div id="gbAcArticleFields" class="gb-academy-span" data-academy-type-fields="article" ${currentType==='article'?'':'hidden'}>
           ${field('Resource title','gbAcTitle',i.title,'text','required maxlength="160"')}
@@ -1476,8 +1479,21 @@ async function academySaveModal(){
         title=String($('#gbAcTitle')?.value||'').trim();
         description=String($('#gbAcDescription')?.value||'').trim();
         resourceUrl=$('#gbAcResource')?.value||'';
+        let mediaAsset=i.academyMediaAsset||null;
+        const selectedFile=$('#gbAcFile')?.files?.[0]||null;
         if(!title)throw new Error('Enter a resource title.');
-        if(!resourceUrl)throw new Error('Enter the document URL.');
+        if(selectedFile){
+          const uploadForm=new FormData();
+          uploadForm.append('file',selectedFile);
+          uploadForm.append('moduleId',String(i.module_id||i.moduleId||''));
+          if(saveButton){saveButton.textContent='Uploading file…';}
+          const uploaded=await apiUpload('admin-academy-media-upload',{form:uploadForm});
+          mediaAsset={id:uploaded.assetId,original_filename:uploaded.fileName,mime_type:uploaded.mimeType,file_size_bytes:uploaded.size,status:uploaded.status};
+          i.academyMediaAsset=mediaAsset;
+          resourceUrl='';
+        }
+        if(mediaAsset?.id)body.mediaAssetId=mediaAsset.id;
+        else if(!resourceUrl)throw new Error('Upload a document or enter an external HTTPS link.');
       }else{
         title=String($('#gbAcTitle')?.value||'').trim();
         description=String($('#gbAcDescription')?.value||'').trim();
@@ -1487,7 +1503,7 @@ async function academySaveModal(){
         linkedQuizId=$('#gbAcQuiz')?.value||'';
         if(!title)throw new Error('Enter a resource title.');
       }
-      Object.assign(body,{moduleId:$('#gbAcModule')?.value||i.module_id||'',title,description,lessonType,content:lessonContent,mediaUrl,resourceUrl,durationMinutes,sortOrder:Number(i.sort_order)||1,linkedQuizId,livePlatform:livePlatform||description,status:i.status||'published'});
+      Object.assign(body,{moduleId:$('#gbAcModule')?.value||i.module_id||i.moduleId||'',title,description,lessonType,content:lessonContent,mediaUrl,resourceUrl,durationMinutes,sortOrder:Number(i.sort_order)||1,linkedQuizId,livePlatform:livePlatform||description,status:i.status||'published'});
     }
     if(m.type==='assignment'){action='admin-academy-assignment-save';const due=$('#gbAcDue')?.value||'';Object.assign(body,{courseId:academySelectedCourse()?.id||'',moduleId:$('#gbAcModule')?.value||'',title:$('#gbAcTitle')?.value||'',instructions:$('#gbAcInstructions')?.value||'',dueAt:due?cbtWatIso(due):'',maxScore:$('#gbAcMaxScore')?.value||100,status:$('#gbAcStatus')?.value||'published'});}
     if(m.type==='enrolment'){action='admin-academy-enrolment-save';Object.assign(body,{courseId:academySelectedCourse()?.id||'',studentIds:$$('[data-academy-student]:checked').map(x=>x.dataset.academyStudent),groupIds:$$('[data-academy-group]:checked').map(x=>x.dataset.academyGroup),status:'active'});}

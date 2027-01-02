@@ -3710,10 +3710,15 @@ async function handler(context) {
         const form = await request.formData();
         const file = form.get('file');
         const moduleId = cleanText(form.get('moduleId'));
+        const uploadRequestId = cleanText(form.get('uploadRequestId'));
         if (!isUuid(moduleId)) return bad('Choose a valid Academy topic.');
+        if (!isUuid(uploadRequestId)) return bad('Refresh the upload and try again.');
         if (!file || typeof file.arrayBuffer !== 'function') return bad('Choose a document or image to upload.');
         const moduleRows = await sb(context, 'gb_academy_modules', { query: 'select=id&id=eq.' + enc(moduleId) + '&limit=1' });
         if (!moduleRows?.length) return bad('Academy topic not found.', 404);
+        const priorUpload = await sb(context, 'gb_academy_media_assets', { query: 'select=id,module_id,original_filename,mime_type,file_size_bytes,status&upload_request_id=eq.' + enc(uploadRequestId) + '&limit=1' }).catch(() => []);
+        const priorMatch = (priorUpload||[]).find(row=>String(row.module_id)===String(moduleId)&&row.status!=='deleted');
+        if (priorMatch) return json({ ok:true, assetId:priorMatch.id, fileName:priorMatch.original_filename, mimeType:priorMatch.mime_type, size:priorMatch.file_size_bytes, status:priorMatch.status, reused:true });
         const mime = String(file.type || '').toLowerCase();
         const allowed = {
           'application/pdf': ['pdf','raw'],
@@ -3767,6 +3772,7 @@ async function handler(context) {
         }
         const assetValues = {
           module_id: moduleId,
+          upload_request_id: uploadRequestId,
           provider: 'cloudinary',
           cloudinary_asset_id: String(cloudResult.asset_id),
           cloudinary_public_id: String(cloudResult.public_id),

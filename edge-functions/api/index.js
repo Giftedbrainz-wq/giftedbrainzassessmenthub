@@ -53,17 +53,25 @@ async function cloudinaryDeleteUploadedAsset(context, asset) {
     return Boolean(response.ok && result.result === 'ok');
   } catch { return false; }
 }
-function cloudinaryAuthenticatedDeliveryUrl(context, asset) {
+async function cloudinaryAuthenticatedDeliveryUrl(context, asset) {
   const cloud = String(env(context, 'CLOUDINARY_CLOUD_NAME') || '');
+  const apiKey = String(env(context, 'CLOUDINARY_API_KEY') || '');
   const secret = String(env(context, 'CLOUDINARY_API_SECRET') || '');
-  if (!cloud || !secret || !asset?.cloudinary_public_id || !asset?.cloudinary_resource_type || !asset?.cloudinary_version) return '';
-  const publicId = String(asset.cloudinary_public_id);
-  const format = String(asset.cloudinary_format || '').replace(/[^a-z0-9]/gi, '');
-  const suffix = asset.cloudinary_resource_type === 'raw' ? publicId : (publicId + (format ? '.' + format : ''));
-  const path = 'v' + Number(asset.cloudinary_version) + '/' + suffix;
-  return cloudinaryDeliverySignature(path, secret).then(signature =>
-    'https://res.cloudinary.com/' + encodeURIComponent(cloud) + '/' + asset.cloudinary_resource_type + '/authenticated/s--' + signature + '--/' + path
-  );
+  if (!cloud || !apiKey || !secret || !asset?.cloudinary_public_id || !asset?.cloudinary_resource_type || !asset?.cloudinary_format) return '';
+  const timestamp = Math.floor(Date.now() / 1000);
+  const expiresAt = timestamp + 1800;
+  const params = {
+    public_id: String(asset.cloudinary_public_id),
+    format: String(asset.cloudinary_format),
+    type: 'authenticated',
+    timestamp,
+    expires_at: expiresAt
+  };
+  const signature = await cloudinaryUploadSignature(params, secret);
+  const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(params).map(([key,value])=>[key,String(value)])), signature, api_key: apiKey });
+  // Cloudinary private-download URLs expire after 30 minutes. They are issued
+  // only inside the student Academy response after server-side access checks.
+  return 'https://api.cloudinary.com/v1_1/' + encodeURIComponent(cloud) + '/' + asset.cloudinary_resource_type + '/download?' + query.toString();
 }
 function defaultPortalConfig(){return {
   brand:{name:'GIFTED BRAINZ',subtitle:'ASSESSMENT, EXAMINATION & ACADEMY',tagline:'No cramming, just understanding.'},

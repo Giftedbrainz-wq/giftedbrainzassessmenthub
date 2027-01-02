@@ -808,7 +808,7 @@ function studentModuleLearningResources(course,module){
     const type=String(item.lesson_type||'article');
     const flashcardSet=academyFlashcardsFromContent(item.content);
     const label=flashcardSet?'Interactive flashcard set':type==='live'?'Live class link':type==='video'?'Video lesson':type==='resource'?'Learning material':'Reading / lesson';
-    const icon=flashcardSet?'layers':type==='live'?'video':type==='video'?'play-circle':type==='resource'?'file':'book-open';
+    const icon=flashcardSet?'book-open':type==='live'?'video':type==='video'?'play-circle':type==='resource'?'file':'book-open';
     const selected=String(item.id)===String(state.studentLessonId);
     const links=(item.media_url?'<a class="gb-learning-resource-inline-link" href="'+escAttr(item.media_url)+'" target="_blank" rel="noopener noreferrer">'+(type==='live'?'Join live class':type==='video'?'Watch video':'Open link')+'</a>':'')+(item.resource_url?'<a class="gb-learning-resource-inline-link" href="'+escAttr(item.resource_url)+'" target="_blank" rel="noopener noreferrer">Open resource</a>':'');
     const linkedQuiz=item.linkedQuiz?'<div class="gb-learning-linked-quiz"><span>CBT knowledge check</span><strong>'+esc(item.linkedQuiz.title)+'</strong><button type="button" class="gb-btn gb-btn-outline" onclick="studentAccountOpenAssessment(&quot;'+escAttr(item.linkedQuiz.slug)+'&quot;)">Open CBT</button></div>':'';
@@ -1166,7 +1166,7 @@ function academyResourceTypeMenuHtml(item,data){
     ['video','Video lessons','play-circle','Add a recorded video lesson.'],
     ['live','Live class links','radio-tower','Add a link for a scheduled live class.'],
     ['resource','Documents and learning materials','file-text','Add notes, documents or downloadable materials.'],
-    ['flashcards','Interactive flashcard sets','layers','Create a set of question-and-answer cards for revision.'],
+    ['flashcards','Interactive flashcard sets','book-open','Create a set of question-and-answer cards for revision.'],
     ['assessment','CBT assessments','clipboard-check','Choose individual published tests from a CBT Library.'],
     ['assignment','Assignments','file-pen-line','Choose individual assignments from Theory Questions.'],
     ['question-practice','Question Pools and Theory Questions','brain','Choose specific question pools or theory questions.']

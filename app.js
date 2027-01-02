@@ -982,6 +982,7 @@ function academyTopicCard(topic,index,lessons,assignedResources=[]){
   const quizById=new Map((data.quizzes||[]).map(q=>[String(q.id),q]));
   const poolById=new Map((data.pools||[]).map(q=>[String(q.id),q]));
   const theoryById=new Map((data.theoryQuestions||[]).map(q=>[String(q.id),q]));
+  const flashcardById=new Map((data.flashcardSets||[]).map(q=>[String(q.id),q]));
   const buttons='<button class="mini" onclick="academyToggleTopicCompletion(&quot;'+escAttr(topic.id)+'&quot;,'+(topic.is_completed?'false':'true')+')">'+(topic.is_completed?'Undo completion':'Mark completed')+'</button>'+
     '<button class="mini" onclick="academyOpenModal(&quot;module&quot;,&quot;'+escAttr(topic.id)+'&quot;)">Edit topic</button>'+
     '<button class="mini danger" onclick="academyDeleteItem(&quot;module&quot;,&quot;'+escAttr(topic.id)+'&quot;)">Delete</button>';
@@ -999,9 +1000,10 @@ function academyTopicCard(topic,index,lessons,assignedResources=[]){
     const quiz=type==='assessment'?quizById.get(String(resource.resource_id)):null;
     const pool=type==='question_pool'?poolById.get(String(resource.resource_id)):null;
     const theory=(type==='theory_question'||type==='assignment')?theoryById.get(String(resource.resource_id)):null;
-    const title=type==='assessment'?(quiz?.title||'CBT assessment'):type==='question_pool'?(pool?.name||'Question Pool'):(type==='assignment'?(theory?.title||'Assignment'):(theory?.title||'Theory Question'));
-    const label=type==='assessment'?'CBT assessment':type==='question_pool'?'Question Pool':type==='assignment'?'Assignment':'Theory Question';
-    const icon=type==='assessment'?'clipboard':type==='question_pool'?'brain':'file-text';
+    const flashcards=type==='flashcard_set'?flashcardById.get(String(resource.resource_id)):null;
+    const title=type==='assessment'?(quiz?.title||'CBT assessment'):type==='question_pool'?(pool?.name||'Question Pool'):type==='flashcard_set'?(flashcards?.title||'Flashcard set'):(type==='assignment'?(theory?.title||'Assignment'):(theory?.title||'Theory Question'));
+    const label=type==='assessment'?'CBT assessment':type==='question_pool'?'Question Pool':type==='assignment'?'Assignment':type==='flashcard_set'?'Flashcard set':'Theory Question';
+    const icon=type==='assessment'?'clipboard':type==='question_pool'?'brain':type==='flashcard_set'?'layers':'file-text';
     return '<div class="gb-academy-lesson-row gb-academy-assigned-resource-row"><span class="gb-academy-admin-resource-icon">'+(window.gb62Icon?window.gb62Icon(icon,17):'')+'</span><div><strong>'+esc(title)+'</strong><small>'+label+(type==='assignment'?' · From Theory Questions':' · Learning resource')+'</small></div><span class="gb-academy-resource-type-label">Assigned</span></div>';
   }).join('');
   const count=lessons.length+assignedResources.length;
@@ -1341,15 +1343,21 @@ function academyModalHtml(){
       <div class="field"><label>Status</label><select id="gbAcStatus"><option value="published" ${i.status!=='draft'?'selected':''}>Published</option><option value="draft" ${i.status==='draft'?'selected':''}>Draft</option></select></div>`;
   }else if(m.type==='lesson'){
     title=m.id?'Edit learning resource':'Add learning resource';saveLabel='Save resource';
-    body=`<div class="field"><label>Topic</label><select id="gbAcModule">${d.modules.filter(x=>String(x.course_id)===String(course?.id||i.course_id||d.modules.find(m=>String(m.id)===String(i.module_id))?.course_id)).map(x=>`<option value="${escAttr(x.id)}" ${String(x.id)===String(i.module_id)?'selected':''}>${esc(x.title)}</option>`).join('')}</select></div>
-      ${field('Resource title','gbAcTitle',i.title)}${field('Short description','gbAcDescription',i.description)}
-      <div class="field"><label>Resource type</label><select id="gbAcLessonType">${[['article','Reading / text'],['video','Recorded video'],['resource','Document / downloadable resource'],['live','Live class / meeting']].map(([v,l])=>`<option value="${v}" ${i.lesson_type===v?'selected':''}>${l}</option>`).join('')}</select></div>
-      <div class="field gb-academy-span"><label>Content / notes</label><textarea id="gbAcContent" rows="7" maxlength="30000">${esc(i.content||'')}</textarea></div>
-      ${field('Video / live-class URL (HTTPS)','gbAcMedia',i.media_url)}${field('Document / resource URL (HTTPS)','gbAcResource',i.resource_url)}
-      ${field('Duration (minutes, optional)','gbAcDuration',i.duration_minutes||0,'number','min="0" max="10000')}
-      ${field('Display order','gbAcOrder',i.sort_order||1,'number','min="0" max="10000')}
-      <div class="field"><label>Optional linked CBT knowledge check</label><select id="gbAcQuiz"><option value="">No linked CBT</option>${d.quizzes.filter(q=>q.status==='published').map(q=>`<option value="${escAttr(q.id)}" ${String(q.id)===String(i.linked_quiz_id)?'selected':''}>${esc(q.title)}</option>`).join('')}</select></div>
-      <div class="field"><label>Status</label><select id="gbAcStatus"><option value="published" ${i.status!=='draft'?'selected':''}>Published</option><option value="draft" ${i.status==='draft'?'selected':''}>Draft</option></select></div>`;
+    const selectedType=i.lesson_type||'article';
+    const platformOptions=['WhatsApp','Telegram','Zoom','Google Meet','Other'].map(value=>'<option value="'+value+'" '+(i.platform===value?'selected':'')+'>'+value+'</option>').join('');
+    body='<div class="field"><label>Topic</label><select id="gbAcModule">'+d.modules.filter(x=>String(x.course_id)===String(course?.id||i.course_id||d.modules.find(m=>String(m.id)===String(i.module_id))?.course_id)).map(x=>'<option value="'+escAttr(x.id)+'" '+(String(x.id)===String(i.module_id)?'selected':'')+'>'+esc(x.title)+'</option>').join('')+'</select></div>'+
+      field('Resource title','gbAcTitle',i.title)+
+      '<div class="field"><label>Resource type</label><select id="gbAcLessonType" onchange="academyLessonTypeChange()">'+[['article','Reading / text'],['video','Recorded video'],['resource','Document / downloadable resource'],['live','Live class / meeting']].map(([value,label])=>'<option value="'+value+'" '+(selectedType===value?'selected':'')+'>'+label+'</option>').join('')+'</select></div>'+
+      '<div class="field gb-academy-span"><label>Short description</label><input id="gbAcDescription" value="'+escAttr(i.description||'')+'"></div>'+
+      '<div class="field gb-academy-span"><label>Content / notes</label><textarea id="gbAcContent" rows="7" maxlength="30000">'+esc(i.content||'')+'</textarea></div>'+
+      '<div class="field gb-academy-span"><label>Video / live-class URL (HTTPS)</label><input id="gbAcMedia" type="url" value="'+escAttr(i.media_url||'')+'" placeholder="https://"></div>'+
+      '<div class="field gb-academy-span"><label>Document / learning-material URL (HTTPS)</label><input id="gbAcResource" type="url" value="'+escAttr(i.resource_url||'')+'" placeholder="https://"></div>'+
+      '<div class="field"><label>Video duration (minutes)</label><input id="gbAcDuration" type="number" min="1" max="10000" value="'+(Number(i.duration_minutes)||0)+'"></div>'+
+      '<div class="field"><label>Live class platform</label><select id="gbAcPlatform">'+platformOptions+'</select></div>'+
+      field('Display order','gbAcOrder',i.sort_order||1,'number','min="0" max="10000')+
+      '<div class="field"><label>Optional linked CBT knowledge check</label><select id="gbAcQuiz"><option value="">No linked CBT</option>'+d.quizzes.filter(q=>q.status==='published').map(q=>'<option value="'+escAttr(q.id)+'" '+(String(q.id)===String(i.linked_quiz_id)?'selected':'')+'>'+esc(q.title)+'</option>').join('')+'</select></div>'+
+      '<div class="field"><label>Status</label><select id="gbAcStatus"><option value="published" '+(i.status!=='draft'?'selected':'')+'>Published</option><option value="draft" '+(i.status==='draft'?'selected':'')+'>Draft</option></select></div>';
+    if(selectedType==='video'||selectedType==='live'){}
   }else if(m.type==='assignment'){
     title=m.id?'Edit assignment':'Create assignment';saveLabel='Save assignment';
     body=`${field('Assignment title','gbAcTitle',i.title)}

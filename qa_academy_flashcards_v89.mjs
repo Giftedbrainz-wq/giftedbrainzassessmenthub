@@ -48,7 +48,7 @@ assert.ok(app.includes("studentAccountOpenFlashcards"));
 assert.ok(app.includes("studentAccountFlipFlashcard"));
 assert.ok(app.includes("studentAccountMoveFlashcard"));
 assert.ok(app.includes("resource_type==='flashcard_set'&&r.flashcardSet"));
-assert.ok(app.includes("resource.resource_type==='flashcard_set'"));
+assert.ok(app.includes("type==='flashcard_set'"));
 
 assert.ok(app.includes("function academyLessonTypeChange()"));
 assert.ok(api.includes("lessonType === 'video' &&"));

@@ -1,0 +1,150 @@
+# Master Development Prompt — Initial Audit and Implementation Plan
+
+Audit date: 2027-01-02  
+Repository: `Giftedbrainz-wq/giftedbrainzassessmenthub`  
+Target branch for this work: `master-spec-implementation-2027-01-02`  
+Production branch: `main` (not modified by this audit)
+
+## 1. Scope and change-control
+
+This work is governed by the uploaded **Gifted Brainz Assessment Hub — Complete Master Development Prompt**. It is an enhancement of the existing application, not a replacement.
+
+No production code, production database rows, migrations, project settings, or deployment configuration were changed during this audit. All code work is to be staged on the named implementation branch. No destructive production operation is permitted. Existing assessments, question banks, attempts, results, Academy programmes, student records and resource links must remain intact.
+
+The live web application could not be opened from the audit browser, so its currently served build and live visual behaviour remain unverified. The repository and connected Supabase project were inspected directly.
+
+## 2. Repository and runtime baseline
+
+- Current inspected `main` tree: commit `1b58434560bf37d04972ac34588d76a309ee44f4`.
+- `package.json` reports version `65.9.19`; `README.md` still labels the application `v65.9.1`. Release metadata is inconsistent and should be reconciled during the release/documentation phase.
+- Main application files include `app.js`, `styles.css`, `index.html`, `daily-challenge-v51.11.js`, `student-workspace-v59.js`, and `edge-functions/api/index.js`.
+- The application uses an EdgeOne server-side API with Supabase as the relational store. The API source contains the Daily Challenge routes, assessment attempt/result routes, Academy routes, Question Pool routes, and AI review routes.
+- The source tree contains an existing MathJax/KaTeX-style rendering integration through shared rich-content/math helpers. The detailed acceptance matrix must still test all the contexts required by the master prompt.
+- The package expects Node.js 20 or later. The repository provides a `npm run check` script and multiple regression scripts.
+
+## 3. Connected database baseline
+
+The connected Supabase project is `Gifted Brainz CBT website`, reference `eetyykmryavghpxjlpsr`, and was reported `ACTIVE_HEALTHY` during this audit.
+
+Current table counts observed during the audit include:
+
+| Area | Observed records |
+|---|---:|
+| Quizzes | 210 |
+| Questions | 16,381 |
+| Attempts | 6,292 |
+| Attempt answers | 123,815 |
+| CBT libraries | 10 |
+| CBT library items | 261 |
+| Question pools | 5 |
+| Question Pool topics | 79 |
+| Students | 229 |
+| Academy programmes | 2 |
+| Academy courses/subjects | 15 |
+| Academy modules | 44 |
+| Academy lessons | 26 |
+| Academy enrollments | 1 |
+| Academy lesson-progress rows | 1 |
+| Academy programme-resource links | 16 |
+| Manual theory Daily Challenges | 18 |
+| Manual theory Daily Challenge submissions | 100 |
+| Brainz Biltz challenges | 1 |
+
+These counts are a read-time snapshot, not a promise that records will remain unchanged. No records were edited or deleted.
+
+The latest migration recorded in Supabase at audit time was `20261216144006_preserve_historical_academy_plan_on_any_programme_edit`. The repository's migration folder includes the matching migration history through that date.
+
+Database security checks returned no warning-level findings. Informational findings included tables with RLS enabled but no individual policies, and unused indexes. The table-grant inspection showed server-role grants; no direct `anon` or `authenticated` table grants appeared in the returned grant set. This is consistent with the current server-mediated data-access design. **Do not add blanket RLS policies or expose table access to browser roles merely to silence the informational linter findings.** Review any table-specific policy only in the context of its actual server/client access path.
+
+## 4. First-pass feature audit against the master prompt
+
+Status labels: **Existing** = observed in source/database; **Partial** = a related implementation exists but does not yet satisfy the full requirement; **Gap** = no corresponding implementation was found in the inspected source/schema; **Verify** = requires deeper code tracing or live staging tests.
+
+### Phase 1 — Inspection and visual foundation
+- Existing: one integrated static application, one EdgeOne API, Supabase data store, existing student/admin workspaces and current regression scripts.
+- Gap/contradiction: the current application code explicitly forces the light theme. The master prompt requires a unified dark visual system. Several screens still render emoji/Unicode pictograms, while the prompt requires a consistent vector icon set.
+- Verify: full mobile pass at 320, 360, 375, 390 and 430 px, tablet/desktop, both orientations, plus navigation and accessibility.
+
+### Phase 2 — Academy dashboards and progress
+- Existing: programme, course, module and lesson tables; enrollments; lesson progress; programme-resource links; student programme workspace and administrator programme management.
+- Partial: the current data model is `programme → course → module → lesson`. The prompt describes `programme → subject → topic → resources`; courses can map to subjects and modules to topics, but that mapping and its ordering/completion semantics must be checked before schema or UI changes.
+- Partial: lesson completion is represented, but the complete per-student programme/subject/topic progress model, resource-access idempotency, assigned-CBT completion, Current Studying and Up Next rules, and accurate programme-level metrics still require end-to-end verification.
+
+### Phase 3 — Simplified resource management
+- Existing: programme resource assignments support assessment, Question Pool, Question Bank, theory question and assignment resources. Question Pool-to-topic association is present.
+- Partial: lesson rows support lesson type, content, media URL, resource URL, duration and linked CBT. The Add Resource flow must be assessed against the prompt's exact video, live-class, document, CBT, pool-topic, assignment/theory and flashcard workflows.
+- Gap: no approved flashcard-set resource workflow was found in the inspected schema/source.
+
+### Phase 4 — Cloudinary storage
+- Gap: no Cloudinary integration was found in the inspected app/API source. Existing Supabase storage and URL-based resources must remain backward compatible during any future integration.
+- Dependency: secure server-side upload service, server-only Cloudinary credentials, metadata persistence, private delivery, file validation, and migration/rollback status.
+
+### Phase 5 — Personalised Study Planner
+- Gap: no complete exam/subject/topic syllabus manager, student timetable generator, study-session timer, active-time tracker, or missed-session rescheduler was found in the inspected application source/schema.
+- Dependency: establish approved syllabus structures and student-specific plan/session records before building UI.
+
+### Phase 6 — Preparation Centre
+- Gap: a dedicated Preparation Centre feature hub with the requested Mistake Book, approved flashcards, AI Tutor, Revision Materials and Examination Readiness was not found.
+- Partial: the current app has Question Pool study/practice functionality and an AI study helper in limited learning flows. That does not yet establish the requested general, context-aware AI Tutor.
+- Gap/verify: Study Groups and subject-based Academic Challenges require a feature-level audit; group tables exist but contain no observed memberships in this database snapshot.
+
+### Phase 7 — Automated AI Daily Challenge
+- Existing but distinct: the current `daily_challenges` implementation is an administrator-authored constructed-response/theory-question system. It supports typed or photographed answers, official-answer release, AI grading and manual score review. It must be preserved.
+- Gap: the prompt's automated multiple-choice challenge system for every enabled examination-subject-date combination was not found. The current table has no explicit examination/date identity or question-set relation for that model, and no 7:00 AM Africa/Lagos scheduled generation runner was found.
+- Required architecture: a separate automation/configuration/run-history/question-set model using the existing curated `questions` bank first, with AI fallback only for shortages, deterministic challenge identity, uniqueness, validation, publication embargo, safe retries and historical retention. Do not repurpose or break the manual theory-question workflow.
+
+### Phase 8 — Three distinct leaderboards
+- Existing: per-CBT leaderboard support is present; Brainz Biltz has its own challenge leaderboard.
+- Gap/verify: the required all-time/filtered Central Student Leaderboard and a Daily Challenge leaderboard for each exam-subject-date were not identified as complete. The current manual theory-question Daily Challenge is not the requested automated MCQ challenge.
+- Requirement: preserve three independent scoring rules, privacy filters and history.
+
+### Phase 9 — Corrections, AI Review and submission reliability
+- Existing: CBT result handling, submission state, retry logic and a View Corrections action exist.
+- Partial: corrections are currently presented through an overlay/modal, not yet demonstrated to meet the dedicated CBT-like review environment, full question navigator, GREEN/RED/WHITE states, full original-media preservation and mobile acceptance criteria.
+- Mismatch: the current `attempt-ai-review` API generates a lesson-style personalised revision with explanations, formulas, worked examples and practice. The prompt explicitly requires AI Review to report missed topics and counts only. This needs a deliberate, tested simplification, while the separate AI Tutor remains a teaching feature.
+- Partial: result submission already enters a submitting state, disables repeat submits and has retry logic. Server-confirmed persistence and lost-response reconciliation still require staging acceptance tests.
+
+### Phase 10 — Global GUI and mobile refinement
+- Mismatch: current source forces a light appearance and still contains emoji/Unicode interface icons. The specified dark design and vector icon system have not been completed.
+- Verify: mobile CBT navigation, Previous/Next/Mark for Review safe-area placement, responsive corrections, form/table/modal overflow and full screen-size matrix.
+
+### Phase 11 — Security, regression and deployment
+- Existing: server-side API and role checks, Supabase service-role access, private media handling in the current theory challenge flow, and a local regression suite.
+- Verify: complete route-by-route authorisation matrix, all new data ownership checks, upload privacy, scheduler idempotency, private Academy resources and the full acceptance checklist on staging.
+- Not yet verified: deployed EdgeOne build, real Groq calls, real Cloudinary upload/delivery, web-push delivery, the full scheduled-job behaviour, and browser E2E across target devices.
+
+## 5. Implementation order, dependencies and acceptance gates
+
+The implementation will follow the prompt's phases and use small, independently testable changes:
+
+1. Complete route/component/schema/API tracing; record existing contracts and create baseline regression tests. Establish dark design tokens, shared vector icons and responsive primitives without removing current features.
+2. Extend Academy dashboards and progress only after mapping courses/modules/lessons to subjects/topics and defining idempotent progress events.
+3. Refactor resource management by resource type; preserve existing assessment, Question Pool, Question Bank, theory and assignment attachment routes.
+4. Add Cloudinary through a single server-side upload service. Keep old URLs and Supabase Storage objects readable until each replacement is verified.
+5. Implement syllabus structures and student study-plan/session records; retain completed history on regeneration.
+6. Build Preparation Centre sub-features over existing attempts, Question Pool and lesson data; keep AI Tutor and AI Review strictly separate.
+7. Build automated 7:00 AM WAT Daily Challenge as a separate MCQ challenge model and scheduled server-side process. Reuse the curated question bank and manual challenge coexistence; add validation, idempotency and per-subject failure isolation.
+8. Implement the three independent leaderboard views and calculation rules.
+9. Deliver dedicated CBT corrections, missed-topic-only AI Review and reliable result submission recovery.
+10. Complete remaining visual/accessibility/mobile refinements.
+11. Run local test suite, database/security review, staging browser/API acceptance, migration rollback checks and deployment verification.
+
+Each phase is blocked until its tests pass. Schema work must use additive, data-preserving migrations with explicit rollback notes. Production deployment follows staging acceptance only.
+
+## 6. High-risk safeguards
+
+- Never modify or delete existing attempts, attempt answers, quiz questions, question pools, student accounts, Academy programme/resource records or history as part of feature creation.
+- Do not reuse the current theory `daily_challenges` table for the new automated MCQ model.
+- Do not alter established CBT scoring, attempt eligibility, result release, retake or leaderboard rules except where the prompt specifically requires it and the current rule has been traced.
+- Do not grant browser roles unrestricted table access or add broad RLS policies simply to clear linter notices.
+- Keep Supabase service-role and Cloudinary secrets server-side.
+- Never expose correct answers or unpublished challenge content before the configured release time.
+- Treat all AI-generated questions as untrusted until answer keys, calculations, distractors, explanations and syllabus scope pass validation.
+- Do not publish a partial daily challenge or fabricate percentages, completion records, readiness predictions or attendance.
+- Preserve old asset URLs and private access controls through any Cloudinary migration.
+
+## 7. Immediate next engineering tasks
+
+1. Finish the route-by-route audit of Academy resource CRUD, student progress, authentication, AI, leaderboards, corrections, upload and service-worker paths.
+2. Add a baseline acceptance test inventory for the observed behaviour before code changes.
+3. Implement the first complete feature slice on this branch, beginning with the global design foundation and Academy model mapping; no change is to be deployed to `main` or production before the relevant gates pass.

@@ -34,7 +34,7 @@
   });
 
   function workspaceHeader(){
-    var workspacePages=['dashboard','dashboard-error','assessments','libraries','pools','my-academy','programme','subject','topic','resource','results','services','profile','course'];
+    var workspacePages=['dashboard','dashboard-error','assessments','libraries','pools','my-academy','programme','subject','topic','resource','results','preparation','services','profile','course'];
     var preview=Boolean(!studentAuth.token&&state.studentProgrammePreview&&state.studentPortalPage==='programme');
     var active=Boolean((studentAuth.token||preview)&&workspacePages.indexOf(state.studentPortalPage)>=0);
     if(!active){

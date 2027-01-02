@@ -1190,8 +1190,8 @@ function topicWeakAreas(questions,answers,sectionRows=[]){
   const byAnswer=new Map((answers||[]).map(a=>[String(a.question_id||a.questionId),a]));
   const grouped=new Map();
   for(const q of questions){
-    const subject=String(bySection.get(String(q.section_id||''))||q.subject||'General').trim()||'General';
-    const topic=String(q.topic||'General revision').trim()||'General revision';
+    const subject=String(bySection.get(String(q.section_id||''))||q.subject||'Unclassified').trim()||'Unclassified';
+    const topic=String(q.topic||'').trim()||'Unclassified';
     const key=subject.toLowerCase()+'|'+topic.toLowerCase();
     if(!grouped.has(key))grouped.set(key,{subject,topic,total:0,correct:0,wrong:0});
     const item=grouped.get(key);item.total++;
@@ -1199,7 +1199,6 @@ function topicWeakAreas(questions,answers,sectionRows=[]){
   }
   return [...grouped.values()].filter(x=>x.wrong>0).map(x=>({...x,accuracy:Math.round(100*x.correct/x.total)})).sort((a,b)=>b.wrong-a.wrong||a.accuracy-b.accuracy||b.total-a.total).slice(0,12);
 }
-
 function cbtSchedulePhase(settings,now=Date.now()){
   if(settings?.endAt&&Date.parse(settings.endAt)<=now)return 'closed';
   if(settings?.startAt&&Date.parse(settings.startAt)>now)return 'upcoming';
@@ -2386,7 +2385,7 @@ async function handler(context) {
       const biltz=await sb(context,'brainz_biltz_attempts',{query:`select=id&attempt_id=eq.${enc(attempt.id)}&limit=1`});
       if(biltz?.length)return bad('This report must be accessed through the challenge result centre.',403);
 
-      const cachePrefix='GB_TOPICS_ONLY_V1\\n';
+      const cachePrefix='GB_TOPICS_ONLY_V1:';
       const cached=String(attempt.ai_review||'');
       if(cached.startsWith(cachePrefix))return json({ok:true,review:cached.slice(cachePrefix.length),cached:true});
 
@@ -2419,7 +2418,7 @@ async function handler(context) {
         }
         const rows=[...grouped.values()].sort((a,b)=>b.missed-a.missed||a.subject.localeCompare(b.subject)||a.topic.localeCompare(b.topic)).slice(0,20);
         const report=rows.length
-          ?'Missed topics\\n'+rows.map(row=>row.subject+' — '+row.topic+': '+row.missed+' question'+(row.missed===1?'':'s')+' missed.').join('\\n')
+          ?'Missed topics: '+rows.map(row=>row.subject+' — '+row.topic+': '+row.missed+' question'+(row.missed===1?'':'s')+' missed.').join(' · ')
           :'No missed topics were recorded for this assessment.';
         await sb(context,'attempts',{
           method:'PATCH',

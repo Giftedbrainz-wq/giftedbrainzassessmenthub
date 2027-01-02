@@ -12,6 +12,8 @@ const route = api.slice(start, end);
 assert.match(route, /GB_TOPICS_ONLY_V1:/);
 assert.match(route, /topic\|.*missed|Missed topics:/i);
 assert.match(route, /Unclassified/);
+assert.match(route, /questionsForStoredChoice\([\s\S]*attempt\.student_data[\s\S]*allowLegacySubmitted:true/,
+  'AI Review must exclude unselected optional subjects from missed-topic counts.');
 assert.doesNotMatch(route, /GROQ_API_KEY|api\.groq\.com|worked mini-examples|Quick practice/,
   'AI Review must not generate lessons, worked examples or recommendations.');
 

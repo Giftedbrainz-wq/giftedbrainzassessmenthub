@@ -400,7 +400,7 @@ function shell(content){
     <div class="sidebar-footer">No cramming, just understanding.<br>Gifted Brainz • Assessment Hub</div>
   </aside>
   <button id="hubMenuScrim" class="hub-menu-scrim" type="button" aria-label="Close navigation" onclick="closeAdminNavigation()"></button>
-  <main class="main"><header class="topbar"><div class="top-left"><button type="button" class="mobile-menu" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar" onclick="toggleAdminNavigation(this)"><span class="hub-hamburger" aria-hidden="true">☰</span><span>Menu</span></button><span class="crumb">${esc(pageName())}</span></div>
+  <main class="main"><header class="topbar"><div class="top-left"><button type="button" class="mobile-menu" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar" onclick="toggleAdminNavigation(this)"><span class="hub-hamburger" aria-hidden="true">${window.gb62Icon?window.gb62Icon("menu",18):'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'}</span><span>Menu</span></button><span class="crumb">${esc(pageName())}</span></div>
     <div class="user-chip"><span class="admin-label">Administrator</span><button class="mini hub-signout" onclick="logoutAdmin()" title="Sign out">Sign out</button></div></header>
   <section class="content">${state.bootstrapWarnings?.length?`<div class="system-warning" role="status"><div><strong>Some dashboard data is temporarily unavailable.</strong><div>${state.bootstrapWarnings.slice(0,3).map(w=>`<span>${esc(w)}</span>`).join('')}</div></div><button class="mini" onclick="retryAdminLoad()">🔄 Retry</button></div>`:''}${content}</section></main></div>`;
 }

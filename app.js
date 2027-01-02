@@ -1490,6 +1490,7 @@ async function academySaveModal(){
           const uploaded=await apiUpload('admin-academy-media-upload',{form:uploadForm});
           mediaAsset={id:uploaded.assetId,original_filename:uploaded.fileName,mime_type:uploaded.mimeType,file_size_bytes:uploaded.size,status:uploaded.status};
           i.academyMediaAsset=mediaAsset;
+          const fileInput=$('#gbAcFile');if(fileInput)fileInput.value='';
           resourceUrl='';
         }
         if(mediaAsset?.id)body.mediaAssetId=mediaAsset.id;

@@ -18,6 +18,53 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 const bad = (message, status = 400) => json({ error: message }, status);
 const env = (context, name) => context?.env?.[name] ?? context?.env?.get?.(name) ?? '';
 const cleanText = value => String(value ?? '').trim();
+async function cloudinarySha1Hex(value) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(String(value))));
+  return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+async function cloudinaryUploadSignature(params, secret) {
+  const canonical = Object.keys(params).filter(key => params[key] !== undefined && params[key] !== null && params[key] !== '')
+    .sort().map(key => key + '=' + String(params[key])).join('&');
+  return cloudinarySha1Hex(canonical + secret);
+}
+async function cloudinaryDeliverySignature(pathAfterSignature, secret) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(String(pathAfterSignature) + secret)));
+  let binary = '';
+  for (const byte of digest) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '').slice(0, 8);
+}
+async function cloudinaryDeleteUploadedAsset(context, asset) {
+  const cloud = String(env(context, 'CLOUDINARY_CLOUD_NAME') || '');
+  const apiKey = String(env(context, 'CLOUDINARY_API_KEY') || '');
+  const secret = String(env(context, 'CLOUDINARY_API_SECRET') || '');
+  if (!cloud || !apiKey || !secret || !asset?.public_id || !asset?.resource_type) return false;
+  const timestamp = Math.floor(Date.now() / 1000);
+  const params = { public_id: asset.public_id, timestamp, invalidate: true };
+  const signature = await cloudinaryUploadSignature(params, secret);
+  const form = new FormData();
+  form.append('public_id', params.public_id);
+  form.append('timestamp', String(timestamp));
+  form.append('invalidate', 'true');
+  form.append('api_key', apiKey);
+  form.append('signature', signature);
+  try {
+    const response = await fetch('https://api.cloudinary.com/v1_1/' + encodeURIComponent(cloud) + '/' + asset.resource_type + '/destroy', { method: 'POST', body: form });
+    const result = await response.json().catch(() => ({}));
+    return Boolean(response.ok && result.result === 'ok');
+  } catch { return false; }
+}
+function cloudinaryAuthenticatedDeliveryUrl(context, asset) {
+  const cloud = String(env(context, 'CLOUDINARY_CLOUD_NAME') || '');
+  const secret = String(env(context, 'CLOUDINARY_API_SECRET') || '');
+  if (!cloud || !secret || !asset?.cloudinary_public_id || !asset?.cloudinary_resource_type || !asset?.cloudinary_version) return '';
+  const publicId = String(asset.cloudinary_public_id);
+  const format = String(asset.cloudinary_format || '').replace(/[^a-z0-9]/gi, '');
+  const suffix = asset.cloudinary_resource_type === 'raw' ? publicId : (publicId + (format ? '.' + format : ''));
+  const path = 'v' + Number(asset.cloudinary_version) + '/' + suffix;
+  return cloudinaryDeliverySignature(path, secret).then(signature =>
+    'https://res.cloudinary.com/' + encodeURIComponent(cloud) + '/' + asset.cloudinary_resource_type + '/authenticated/s--' + signature + '--/' + path
+  );
+}
 function defaultPortalConfig(){return {
   brand:{name:'GIFTED BRAINZ',subtitle:'ASSESSMENT, EXAMINATION & ACADEMY',tagline:'No cramming, just understanding.'},
   exams:[
@@ -2170,7 +2217,7 @@ async function handler(context) {
   const url = new URL(request.url);
   const action = url.searchParams.get('action') || '';
   let body = {};
-  if (['POST', 'PUT', 'PATCH'].includes(request.method) && action !== 'challenge-media-upload') {
+  if (['POST', 'PUT', 'PATCH'].includes(request.method) && !['challenge-media-upload','admin-academy-media-upload'].includes(action)) {
     try { body = await request.json(); } catch { return bad('Invalid JSON body.'); }
   }
 
@@ -3643,6 +3690,96 @@ async function handler(context) {
     // Administrator-only Academy course, curriculum, enrolment and marking management.
     if (action.startsWith('admin-academy')) {
       if (!(await isAdmin(context, request))) return bad('Administrator authentication required.', 401);
+      if (action === 'admin-academy-media-upload' && request.method === 'POST') {
+        const form = await request.formData();
+        const file = form.get('file');
+        const moduleId = cleanText(form.get('moduleId'));
+        if (!isUuid(moduleId)) return bad('Choose a valid Academy topic.');
+        if (!file || typeof file.arrayBuffer !== 'function') return bad('Choose a document or image to upload.');
+        const moduleRows = await sb(context, 'gb_academy_modules', { query: 'select=id&id=eq.' + enc(moduleId) + '&limit=1' });
+        if (!moduleRows?.length) return bad('Academy topic not found.', 404);
+        const mime = String(file.type || '').toLowerCase();
+        const allowed = {
+          'application/pdf': ['pdf','raw'],
+          'application/msword': ['doc','raw'],
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['docx','raw'],
+          'application/vnd.ms-excel': ['xls','raw'],
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['xlsx','raw'],
+          'application/vnd.ms-powerpoint': ['ppt','raw'],
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['pptx','raw'],
+          'text/plain': ['txt','raw'],
+          'image/jpeg': ['jpg','image'],
+          'image/png': ['png','image'],
+          'image/webp': ['webp','image'],
+          'image/gif': ['gif','image']
+        };
+        const accepted = allowed[mime];
+        if (!accepted) return bad('Use PDF, Word, Excel, PowerPoint, TXT, JPG, PNG, WebP or GIF files.');
+        const [extension, resourceType] = accepted;
+        const limit = resourceType === 'image' ? 8 * 1024 * 1024 : 20 * 1024 * 1024;
+        if (Number(file.size) < 1 || Number(file.size) > limit) return bad('File must be smaller than ' + Math.round(limit / 1024 / 1024) + ' MB.');
+        const cloud = String(env(context, 'CLOUDINARY_CLOUD_NAME') || '').trim();
+        const apiKey = String(env(context, 'CLOUDINARY_API_KEY') || '').trim();
+        const secret = String(env(context, 'CLOUDINARY_API_SECRET') || '').trim();
+        if (!cloud || !apiKey || !secret) return bad('Cloudinary is not configured. Add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET to EdgeOne.', 503);
+        if (!/^[a-zA-Z0-9_-]{1,80}$/.test(cloud)) return bad('Cloudinary cloud name is not configured correctly.', 503);
+        const safeOriginalName = String(file.name || ('academy-resource.' + extension)).replace(/[\\/]+/g, '_').replace(/[^a-zA-Z0-9._ ()-]/g, '_').slice(0, 160);
+        const fileToken = crypto.randomUUID();
+        const folder = 'giftedbrainz/academy/' + moduleId;
+        const publicId = resourceType === 'raw' ? fileToken + '.' + extension : fileToken;
+        const timestamp = Math.floor(Date.now() / 1000);
+        const signedParams = { folder, public_id: publicId, timestamp, type: 'authenticated' };
+        const signature = await cloudinaryUploadSignature(signedParams, secret);
+        const cloudForm = new FormData();
+        cloudForm.append('file', file, safeOriginalName);
+        cloudForm.append('api_key', apiKey);
+        cloudForm.append('timestamp', String(timestamp));
+        cloudForm.append('folder', folder);
+        cloudForm.append('public_id', publicId);
+        cloudForm.append('type', 'authenticated');
+        cloudForm.append('signature', signature);
+        let cloudResponse, cloudResult;
+        try {
+          cloudResponse = await fetch('https://api.cloudinary.com/v1_1/' + encodeURIComponent(cloud) + '/' + resourceType + '/upload', { method: 'POST', body: cloudForm });
+          cloudResult = await cloudResponse.json().catch(() => ({}));
+        } catch {
+          return bad('Cloudinary could not be reached. Check the connection and retry the upload.', 502);
+        }
+        if (!cloudResponse.ok || !cloudResult?.asset_id || !cloudResult?.public_id || !cloudResult?.secure_url || !Number(cloudResult?.version)) {
+          const cloudMessage = String(cloudResult?.error?.message || '').slice(0, 220);
+          return bad('Cloudinary rejected the upload' + (cloudMessage ? ': ' + cloudMessage : '.') , 502);
+        }
+        const assetValues = {
+          module_id: moduleId,
+          provider: 'cloudinary',
+          cloudinary_asset_id: String(cloudResult.asset_id),
+          cloudinary_public_id: String(cloudResult.public_id),
+          cloudinary_resource_type: resourceType,
+          cloudinary_delivery_type: 'authenticated',
+          cloudinary_format: String(cloudResult.format || extension).slice(0, 20),
+          cloudinary_version: Number(cloudResult.version),
+          secure_url: String(cloudResult.secure_url),
+          original_filename: safeOriginalName,
+          mime_type: mime,
+          file_size_bytes: Number(file.size),
+          width: Number(cloudResult.width) || null,
+          height: Number(cloudResult.height) || null,
+          status: 'pending',
+          created_by: 'admin',
+          updated_at: new Date().toISOString()
+        };
+        try {
+          const saved = await sb(context, 'gb_academy_media_assets', {
+            method: 'POST', query: 'select=id,module_id,secure_url,original_filename,mime_type,file_size_bytes,status',
+            body: assetValues, headers: { prefer: 'return=representation' }
+          });
+          if (!saved?.[0]?.id) throw new Error('Media metadata could not be stored.');
+          return json({ ok: true, assetId: saved[0].id, fileName: saved[0].original_filename, mimeType: saved[0].mime_type, size: saved[0].file_size_bytes, status: saved[0].status });
+        } catch (error) {
+          await cloudinaryDeleteUploadedAsset(context, cloudResult);
+          return bad('The file reached Cloudinary but its metadata could not be saved. The temporary Cloudinary upload was removed where possible. ' + String(error?.message || '').slice(0, 180), 500);
+        }
+      }
       if (action === 'admin-academy' && request.method === 'GET') {
         const [courses, modules, lessons, assignments, enrollments, submissions, students, groups, memberships, quizzes, programmes, programmeResources, pools, allSubscriptions, allPayments, libraries, libraryItems, theoryQuestions] = await Promise.all([
           sbAll(context, 'gb_academy_courses', 'select=*&order=created_at.desc', 100, 10000),

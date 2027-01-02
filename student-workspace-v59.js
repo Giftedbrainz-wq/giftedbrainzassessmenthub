@@ -1121,8 +1121,13 @@
         '<div class="gb-preparation-mistake-list">'+cards+'</div>';
       if(data.capped)content+='<p class="gb-preparation-limit-note">This view analyses your 20 most recent submitted assessments with released corrections. Older assessments may not be included yet.</p>';
     }else{
-      content='<div class="gb-preparation-empty"><span class="gb-preparation-empty-icon">'+(window.gb62Icon?window.gb62Icon('book-open',25):'')+'</span><h3>Your Mistake Book is ready</h3><p>When you complete an assessment and its results and corrections are released, topics containing incorrect or unanswered questions will appear here.</p><button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountNavigate(\'results\')">View assessment results</button></div>';
-      if(Number(data.attemptsAnalysed||0)===0&&Number(data.capped||0))content+='<p class="gb-preparation-limit-note">Only released assessments with correction review enabled are included.</p>';
+      var hasAnalysedAttempts=Number(data.attemptsAnalysed||0)>0;
+      var emptyTitle=hasAnalysedAttempts?'No missed topics to revisit':'Your Mistake Book is ready';
+      var emptyCopy=hasAnalysedAttempts
+        ?'Great work. No incorrect or unanswered questions were found in the released assessments analysed.'
+        :'When you complete an assessment and its results and corrections are released, topics containing incorrect or unanswered questions will appear here.';
+      content='<div class="gb-preparation-empty"><span class="gb-preparation-empty-icon">'+(window.gb62Icon?window.gb62Icon('book-open',25):'')+'</span><h3>'+emptyTitle+'</h3><p>'+emptyCopy+'</p><button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountNavigate(\\'results\\')">View assessment results</button></div>';
+      if(!hasAnalysedAttempts)content+='<p class="gb-preparation-limit-note">Only released assessments with correction review enabled are included.</p>';
     }
     return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('YOUR LEARNING PLAN','Preparation Centre','Use your assessment feedback to identify topics that need more attention. The Mistake Book includes incorrect and unanswered questions from released assessments.')+
       '<div class="gb-preparation-section-heading"><div><span class="gb-portal-kicker">MISTAKE BOOK</span><h2>Topics to revisit</h2><p>Open the original correction report for the full question, answer options, explanations, passages and diagrams.</p></div><button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentMistakeBook(true)">Refresh</button></div>'+content+'</section>');

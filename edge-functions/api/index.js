@@ -2371,7 +2371,7 @@ async function handler(context) {
     if(action==='attempt-ai-review' && request.method==='POST'){
       const token=cleanText(body.resultToken),deviceId=deviceIdForRequest(request,body);
       if(token.length<24||token.length>120||!deviceId)return bad('Open the result on the browser that completed this CBT.',401);
-      const found=await sb(context,'attempts',{query:`select=id,quiz_id,device_id,status,result_token,ai_review,ai_review_started_at&result_token=eq.${enc(token)}&status=eq.submitted&limit=1`});
+      const found=await sb(context,'attempts',{query:`select=id,quiz_id,device_id,status,result_token,ai_review,ai_review_started_at,student_data&result_token=eq.${enc(token)}&status=eq.submitted&limit=1`});
       const attempt=found?.[0];
       if(!attempt||String(attempt.device_id)!==String(deviceId))return bad('This personal missed-topic report is not available on this device.',403);
       const quizzes=await sb(context,'quizzes',{query:`select=id,title,settings,result_released,access_mode,status&id=eq.${enc(attempt.quiz_id)}&limit=1`});
@@ -2404,10 +2404,16 @@ async function handler(context) {
           sbAll(context,'questions',`select=id,section_id,subject,topic&quiz_id=eq.${enc(quiz.id)}`,100,20000),
           sbAll(context,'quiz_sections',`select=id,title&quiz_id=eq.${enc(quiz.id)}`,100,5000)
         ]);
+        const selectedQuestions=questionsForStoredChoice(
+          questions||[],
+          settings,
+          attempt.student_data,
+          {allowLegacySubmitted:true}
+        );
         const answerByQuestion=new Map((answers||[]).map(row=>[String(row.question_id),row]));
         const subjectBySection=new Map((sections||[]).map(row=>[String(row.id),String(row.title||'').trim()]));
         const grouped=new Map();
-        for(const question of questions||[]){
+        for(const question of selectedQuestions){
           const answer=answerByQuestion.get(String(question.id));
           if(answer?.is_correct===true)continue;
           const subject=String(subjectBySection.get(String(question.section_id||''))||question.subject||'Unclassified').trim()||'Unclassified';

@@ -839,7 +839,7 @@
     }else{
       (topic.lessons||[]).forEach(function(item){
         var flashcards=studentAcademyFlashcardsFromContent(item.content);
-        var icon=flashcards?'layers':item.lesson_type==='video'||item.lesson_type==='live'?'video':item.lesson_type==='resource'?'file':'file-text';
+        var icon=flashcards?'book-open':item.lesson_type==='video'||item.lesson_type==='live'?'video':item.lesson_type==='resource'?'file':'file-text';
         var description=flashcards?'Interactive flashcard set':item.description||String(item.lesson_type||'lesson').replace(/_/g,' ');
         var complete=item.progress&&item.progress.status==='completed';
         resources+='<button type="button" class="gb-academy-resource-row" onclick="studentAccountOpenAcademyResource(&quot;lesson&quot;,&quot;'+escAttr(item.id)+'&quot;)"><span class="gb-academy-resource-icon">'+academyOutlineIcon(icon,19)+'</span><span><strong>'+esc(item.title)+'</strong><small>'+esc(description)+(item.duration_minutes?' · '+Number(item.duration_minutes)+' min':'')+'</small></span><span class="gb-academy-resource-status">'+(complete?academyOutlineIcon('check',15):academyOutlineIcon('arrow-right',16))+'</span></button>';

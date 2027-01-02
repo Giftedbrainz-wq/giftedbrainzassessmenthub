@@ -1436,7 +1436,7 @@ async function academySaveModal(){
         if(cards.some(card=>card.front.length>450||card.back.length>450))throw new Error('Each flashcard side must be 450 characters or fewer.');
         lessonContent=GB_ACADEMY_FLASHCARD_PREFIX+JSON.stringify({version:1,cards});
         if(lessonContent.length>30000)throw new Error('This flashcard set is too large. Shorten the card text and try again.');
-        lessonType='article';title=String($('#gbAcTitle')?.value||i.title||'').trim();description='';linkedQuizId='';
+        title=String($('#gbAcTitle')?.value||i.title||'').trim();description='';linkedQuizId='';
       }else if(lessonType==='video'){
         mediaUrl=$('#gbAcMedia')?.value||'';
         durationMinutes=Number($('#gbAcDuration')?.value||0);

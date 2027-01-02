@@ -3056,7 +3056,7 @@ async function handler(context) {
       const validEventByLessonType={
         article_opened:lesson.lesson_type==='article'&&Boolean(String(lesson.content||'').trim()),
         video_opened:lesson.lesson_type==='video'&&Boolean(String(lesson.media_url||'').trim()),
-        document_opened:lesson.lesson_type==='resource'&&Boolean(String(lesson.resource_url||'').trim()),
+        document_opened:lesson.lesson_type!=='live'&&Boolean(String(lesson.resource_url||'').trim()),
         live_opened:lesson.lesson_type==='live'&&Boolean(String(lesson.media_url||lesson.resource_url||'').trim())
       };
       if(eventType==='assessment_submitted'){

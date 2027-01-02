@@ -1164,10 +1164,11 @@ function academyOpenModal(type,id='',moduleId='',resourceKind=''){
   if(type==='course')item=id?d.courses.find(x=>String(x.id)===String(id))||{}:{title:'',icon_emoji:'📘',description:'',cover_image_url:'',portal_programme_id:programme?.id||'',enrollment_mode:'assigned_only',status:'draft'};
   if(type==='module')item=id?d.modules.find(x=>String(x.id)===String(id))||{}:{course_id:course?.id||'',title:'',description:'',sort_order:(d.modules||[]).filter(m=>String(m.course_id)===String(course?.id)).length+1,status:'published'};
   if(type==='lesson'){
-    const existing=id?d.lessons.find(x=>String(x.id)===String(id))||{}:{module_id:moduleId||d.modules.find(m=>String(m.course_id)===String(course?.id))?.id||'',title:'',description:'',lesson_type:['video','live','resource'].includes(resourceKind)?resourceKind:'article',content:'',media_url:'',resource_url:'',duration_minutes:0,linked_quiz_id:'',sort_order:1,status:'published'};
+    const existing=id?{...(d.lessons.find(x=>String(x.id)===String(id))||{})}:{module_id:moduleId||d.modules.find(m=>String(m.course_id)===String(course?.id))?.id||'',title:'',description:'',lesson_type:['video','live','resource'].includes(resourceKind)?resourceKind:'article',content:'',media_url:'',resource_url:'',duration_minutes:0,linked_quiz_id:'',sort_order:1,status:'published'};
     const savedCards=academyFlashcardsFromContent(existing.content);
     const flashcardMode=Boolean(savedCards||resourceKind==='flashcards');
     const academyMediaAsset=(d.mediaAssets||[]).find(asset=>String(asset.lesson_id||'')===String(existing.id||''))||null;
+    if(academyMediaAsset)existing.resource_url='';
     item={...existing,academyFlashcardMode:flashcardMode,academyMediaAsset};
     state.academyFlashcardsDraft=flashcardMode?(savedCards||[{front:'',back:''},{front:'',back:''}]):null;
   }

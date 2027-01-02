@@ -1156,6 +1156,7 @@
     var subject=String(document.getElementById('gbPersonalFlashcardSubject')?.value||'General').trim();
     var topic=String(document.getElementById('gbPersonalFlashcardTopic')?.value||'').trim();
     if(!front||!back){toast('Enter both sides of the flashcard.');return;}
+    state.studentPersonalFlashcardDraft={id:draft.id||'',subject,topic,front,back};
     state.studentPersonalFlashcardsSaving=true;
     state.studentPersonalFlashcardsError='';
     render();

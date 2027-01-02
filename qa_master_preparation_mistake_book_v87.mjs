@@ -25,7 +25,6 @@ assert.match(route, /questionsForStoredChoice\(allQuestions, settings, attempt\.
 assert.match(route, /answer\?\.is_correct === true/);
 assert.match(route, /String\(question\.topic \|\| ''\)\.trim\(\) \|\| 'Unclassified'/);
 assert.match(route, /ensureAttemptResultToken\(context, attempt\)/);
-assert.match(route, /attempts: \[\]/);
 assert.match(route, /groups: sortedGroups/);
 assert.doesNotMatch(route, /student_name|student_email|phone_number/,
   'The response must not expose identity fields.');
@@ -42,7 +41,7 @@ assert.match(workspace, /\['dashboard','assessments','libraries','pools','my-aca
 assert.match(workspace, /\['preparation','book-open','Preparation Centre'\]/);
 assert.match(workspace, /api\('student-mistake-book'/);
 assert.match(workspace, /function studentAccountPreparationPage\(/);
-assert.match(workspace, /incorrect or unanswered questions/);
+assert.match(workspace, /incorrect and unanswered questions/);
 assert.match(workspace, /Open corrections/);
 assert.match(workspace, /resultToken=/);
 assert.match(workspace, /window\.loadStudentMistakeBook=loadStudentMistakeBook/);

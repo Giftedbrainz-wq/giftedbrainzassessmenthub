@@ -178,12 +178,13 @@ The following changes have been committed only to `master-spec-implementation-20
 - Missing topic metadata is classified as `Unclassified`.
 - Simplified the student result interface to show topic/count information only and removed the result-page AI Focus On / lesson-generation path.
 - Added an automated regression test for the missed-topic-only response.
-- Remaining: end-to-end tests for assessments with subject selections, unanswered items, private access codes, historical result tokens and legacy results; confirm the separate AI Tutor remains available and unaffected.
+- Subject-selection filtering now uses the stored selected-section identity, so AI Review excludes questions from subjects the student did not sit. Legacy submitted attempts retain the historical full-assessment fallback.
+- Remaining: full end-to-end tests for private access codes, historical result tokens and legacy results; confirm the separate AI Tutor remains available and unaffected.
 
 ### Verification state
-- The repository's GitHub Actions suite has repeatedly exposed stale tests that asserted the previous light/navigation/Academy wording or an earlier package version. Those assertions have been updated where they conflict with the new specification or the current implementation.
-- The latest workflow for the most recent branch revision was still running/being checked at the time of this document update. A green full regression run has **not yet been confirmed**.
-- App and student-workspace syntax checks, API syntax check through the repository's Node workflow, full tests, and browser/staging acceptance still need to pass before merge.
+- The full GitHub Actions `npm run check` workflow passed on code revision `608a291c35df8f19b1508e794696ac3d90593cc6` (run #53291354751, 2027-01-02).
+- The passing suite included the existing regression tests plus the new dark-system, missed-topic-only AI Review and Academy progress tests. Static syntax checks and smoke/API-route checks passed in that run.
+- Browser visual acceptance, real student-account flows, production-like staging API checks, and migration rehearsal/rollback have **not** been performed. The green automated suite is not a substitute for these gates.
 - No production data rows were changed. No production migration was applied. No EdgeOne deployment was initiated.
 
 ### Remaining master-prompt phases

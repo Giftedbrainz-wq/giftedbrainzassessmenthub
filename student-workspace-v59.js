@@ -1616,6 +1616,13 @@
   window.loadStudentLearningCatalogue=loadStudentLearningCatalogue;
   window.loadStudentResultsPage=loadStudentResultsPage;
   window.loadStudentMistakeBook=loadStudentMistakeBook;
+  window.loadStudentStudyPlan=loadStudentStudyPlan;
+  window.studentStudyPlanSave=studentStudyPlanSave;
+  window.studentStudyPlanGenerate=studentStudyPlanGenerate;
+  window.studentStudyPlanUpdateItem=studentStudyPlanUpdateItem;
+  window.studentStudyPlanReschedule=studentStudyPlanReschedule;
+  window.studentStudyPlanStartTimer=studentStudyPlanStartTimer;
+  window.studentStudyPlanStopTimer=studentStudyPlanStopTimer;
   window.studentAccountTutorSend=studentAccountTutorSend;
   window.studentAccountTutorClear=studentAccountTutorClear;
   window.loadStudentPersonalFlashcards=loadStudentPersonalFlashcards;
@@ -1653,5 +1660,6 @@
   if(state.studentPortalPage==='preparation'){
     if(!state.studentMistakeBook&&!state.studentMistakeBookLoading)loadStudentMistakeBook(false);
     if(!state.studentPersonalFlashcardsLoaded&&!state.studentPersonalFlashcardsLoading)loadStudentPersonalFlashcards(false);
+    if(!state.studentStudyPlanLoaded&&!state.studentStudyPlanLoading)loadStudentStudyPlan(false);
   }
 })();

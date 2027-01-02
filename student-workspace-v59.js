@@ -1468,4 +1468,8 @@
   // Keep the account view usable when the overlay is opened after a previous
   // script has already rendered the public landing page.
   if(state.studentPortalPage&&state.studentPortalPage!=='login')renderStudentAccountPage();
+  if(state.studentPortalPage==='preparation'){
+    if(!state.studentMistakeBook&&!state.studentMistakeBookLoading)loadStudentMistakeBook(false);
+    if(!state.studentPersonalFlashcardsLoaded&&!state.studentPersonalFlashcardsLoading)loadStudentPersonalFlashcards(false);
+  }
 })();

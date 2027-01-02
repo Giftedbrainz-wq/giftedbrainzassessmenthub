@@ -30,7 +30,7 @@
       '<main class="gb60-public-home">'+
         '<header class="gb60-home-nav">'+
           '<a class="gb60-brand" href="'+location.pathname+'"><img src="assets/logo-full.png" alt="Gifted Brainz"><span><strong>GIFTED BRAINZ</strong><small>ASSESSMENT HUB · EXAMINATION &amp; ACADEMY</small></span></a>'+
-          '<button type="button" class="gb60-home-menu-toggle" aria-label="Open homepage menu" aria-expanded="false" aria-controls="gb60HomeActions" onclick="gb60ToggleHomeMenu(this)"><span class="gb60-menu-glyph" aria-hidden="true">☰</span></button>'+
+          '<button type="button" class="gb60-home-menu-toggle" aria-label="Open homepage menu" aria-expanded="false" aria-controls="gb60HomeActions" onclick="gb60ToggleHomeMenu(this)"><span class="gb60-menu-glyph" aria-hidden="true">${window.gb62Icon?window.gb62Icon('menu',18):'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'}</span></button>'+
           '<div class="gb60-home-actions" id="gb60HomeActions">'+
             '<a class="gb60-nav-admin" href="'+location.pathname+'?admin=1">Administrator Login</a>'+
             '<a class="gb60-nav-student" href="'+location.pathname+'?student=1">Student Login</a>'+

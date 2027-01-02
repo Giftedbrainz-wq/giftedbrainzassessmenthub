@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS public.gb_student_study_plan_items (
   notes text NOT NULL DEFAULT '',
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (plan_id, scheduled_date, syllabus_topic_id)
+  UNIQUE (plan_id, scheduled_date, scheduled_start_time, syllabus_topic_id)
 );
 
 CREATE INDEX IF NOT EXISTS gb_student_study_plan_items_student_date_idx

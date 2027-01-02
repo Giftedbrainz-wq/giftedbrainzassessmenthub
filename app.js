@@ -3293,7 +3293,7 @@ function gbRenderStudentCorrectionReview(){
       ?'<div class="question-image-loading review-image-loading" role="status" data-review-image-id="'+escAttr(String(row.questionId||''))+'"><span class="gb63-small-loading" aria-hidden="true"></span><span>Loading question image…</span></div>'
       :'';
   const passage=row.passage?.content?studentQuestionPassage(row):'';
-  const explanation='<div class="gb-result-explanation"><b>Explanation:</b> '+richHtml(row.explanation||'No explanation provided.','smart')+'</div>';
+  const explanation='<div class="gb-result-explanation"><b>💡 Explanation:</b> '+richHtml(row.explanation||'No explanation provided.','smart')+'</div>';
   const previousDisabled=currentIndex===0?'disabled':'';
   const nextDisabled=currentIndex===rows.length-1?'disabled':'';
   const html='<div class="modal-backdrop gb-correction-backdrop" onclick="if(event.target===this)closeStudentOverlay()">'+

@@ -662,9 +662,12 @@
     var cards=subjects.map(function(course){
       var topicCount=Number(course.totalTopics)||0;
       var resourceCount=Number(course.totalLessons)||0;
+      var current=course.currentTopic&&course.currentTopic.title||'Not started';
+      var next=course.upNextTopic&&course.upNextTopic.title||'—';
+      var progress=Math.max(0,Math.min(100,Number(course.progressPercent)||0));
       return '<button type="button" class="gb-academy-learning-card gb-academy-subject-card" onclick="studentAccountOpenSubject(&quot;'+escAttr(course.id)+'&quot;)">'+
-        '<span class="gb-academy-learning-card-icon"><span class="gb-academy-emoji-icon" aria-hidden="true">'+esc(course.icon_emoji||'📘')+'</span></span>'+
-        '<span class="gb-academy-learning-card-copy"><strong>'+esc(course.title)+'</strong><small>'+esc(course.description||'Explore this subject and its learning topics.')+'</small><em>'+topicCount+' topics · '+resourceCount+' resources</em></span>'+
+        '<span class="gb-academy-learning-card-icon">'+academyOutlineIcon('book-open',20)+'</span>'+
+        '<span class="gb-academy-learning-card-copy"><strong>'+esc(course.title)+'</strong><small>'+esc(course.description||'Explore this subject and its learning topics.')+'</small><em>'+topicCount+' topics · '+resourceCount+' resources · '+progress+'% complete</em><small>Current: '+esc(current)+' · Up next: '+esc(next)+'</small></span>'+
         '<span class="gb-academy-learning-card-arrow">'+academyOutlineIcon('arrow-right',17)+'</span></button>';
     }).join('');
     var paymentPanel=paymentRequired

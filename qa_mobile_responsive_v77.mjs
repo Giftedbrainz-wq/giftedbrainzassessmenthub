@@ -18,6 +18,7 @@ assert.match(admin, /window\.gb62Icon\?window\.gb62Icon\("menu",18\)/, 'Admin mo
 assert.doesNotMatch(admin, /class="hub-hamburger" aria-hidden="true">☰<\/span>/, 'Admin navigation must not retain a Unicode menu icon.');
 assert.match(admin, /function closeAdminNavigation\(\)/, 'Admin navigation must expose a reliable close action.');
 assert.match(home, /window\.gb62Icon\?window\.gb62Icon\('menu',18\)/, 'Homepage navigation must use the shared SVG menu icon.');
+assert.doesNotMatch(home, /\$\{window\.gb62Icon/, 'Homepage icon markup must be evaluated, not rendered as literal template text.');
 assert.doesNotMatch(home, /class="gb60-menu-glyph" aria-hidden="true">☰<\/span>/, 'Homepage navigation must not retain a Unicode menu icon.');
 assert.match(home, /gb60ToggleHomeMenu/, 'Homepage header menu must be operable.');
 assert.match(home, /<b class="gb60-entry-arrow" aria-hidden="true">→<\/b>/, 'Homepage action cards must use a preserved plain Unicode arrow.');

@@ -61,7 +61,7 @@ assert.ok(feedback.includes('var iconPaths={'), 'The monochrome SVG icon map mus
 assert.ok(styles.includes('.gb63-compact-indicator.is-visible'));
 assert.ok(styles.includes('inset:auto auto auto 50%'));
 assert.ok(html.includes('academy-refinement-v66.css?v=65.9.2'));
-assert.ok(html.includes('student-workspace-v59.js?v=65.9.11'));
+assert.ok(html.includes('student-workspace-v59.js?v=65.9.16'));
 const appCacheVersion = ((html.split('app.js?v=')[1] || '').split('"')[0]).split('&')[0];
 assert.ok(/^[0-9]+[.][0-9]+[.][0-9]+$/.test(appCacheVersion), 'The application cache key must contain a semantic version.');
 
@@ -70,7 +70,7 @@ assert.ok(topicMigration.includes('ADD COLUMN IF NOT EXISTS module_id uuid'));
 assert.ok(topicMigration.includes('REFERENCES public.gb_academy_modules(id)'));
 assert.ok(topicMigration.includes('COALESCE(module_id'));
 assert.ok(api.includes('select=programme_id,subject_course_id,module_id,resource_type,resource_id'));
-assert.ok(api.includes('libraries:academyLibraries, libraryItems, theoryQuestions, programmeSubscriptions'));
+assert.ok(api.includes('libraries:academyLibraries, libraryItems, theoryQuestions, flashcardSets:academyFlashcardSets, flashcards, programmeSubscriptions'));
 assert.ok(app.includes('gbAcResourceLibraryFilter'));
 assert.ok(app.includes('gbAcAssessmentSearch'));
 assert.ok(app.includes('gbAcAssignmentSearch'));
@@ -98,11 +98,17 @@ assert.ok(topicPageStart > subjectPageStart && resourcePageStart > topicPageStar
 const programmePage = workspace.slice(programmePageStart, subjectPageStart);
 const subjectPage = workspace.slice(subjectPageStart, topicPageStart);
 const topicPage = workspace.slice(topicPageStart, resourcePageStart);
-assert.match(programmePage, /PROGRAMME DETAILS/);
-assert.match(programmePage, /Available subjects/);
-assert.doesNotMatch(programmePage, /topics\.length|completed.*topic/i,
-  'Programme page should not mix topic lists or topic progress into subject selection.');
+assert.match(programmePage, /PROGRAMME DASHBOARD/);
+assert.match(programmePage, /Programme subjects/);
+assert.match(programmePage, /completedTopics/);
+assert.match(programmePage, /CURRENT STUDYING/);
+assert.match(programmePage, /UP NEXT/);
+assert.match(programmePage, /studentAccountContinueLearning/);
+assert.doesNotMatch(programmePage, /studentAccountOpenTopic/,
+  'Programme dashboard must not render the detailed topic list; that stays on the subject page.');
 assert.match(subjectPage, /gb-academy-learning-subject-intro/);
+assert.match(subjectPage, /YOUR PROGRESS/);
+assert.match(subjectPage, /TOPIC SEQUENCE/);
 assert.match(subjectPage, /studentAccountOpenTopic/);
 assert.doesNotMatch(subjectPage, /course\.description|topic\.description|resource\(s\)|topic\(s\)/i,
   'Subject page should focus on topic selection rather than descriptions and resource counts.');

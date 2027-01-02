@@ -44,7 +44,7 @@ assert.match(api, /programme access is now active/);
 assert.match(api, /renewalScheduled/);
 assert.match(api, /current access remains active until then/);
 assert.match(html, /academy-lms-v54\.css\?v=65\.6\.0/);
-assert.match(html, /student-workspace-v59\.js\?v=65\.9\.11/);
+assert.match(html, /student-workspace-v59\.js\?v=65\.9\.16/);
 assert.doesNotMatch(adminApp, /Import CBT Library assessments|programme-library-migrate|admin-academy-library-migrate/,
   'Whole-library CBT imports must be removed from the Academy topic workflow.');
 assert.doesNotMatch(api, /admin-academy-library-migrate/,
@@ -62,7 +62,7 @@ assert.match(adminApp, /gbAcResourceLibraryFilter/);
 assert.match(adminApp, /data-programme-resource="assessment"/);
 assert.match(adminApp, /data-programme-resource="assignment"/);
 assert.match(adminApp, /Only the items you select will be added to this topic/);
-assert.match(html, /app\.js\?v=65\.9\.18/);
+assert.ok(html.includes('app.js?v=65.9.22'));
 const adminBootstrapStart = api.indexOf("if (action === 'admin-academy' && request.method === 'GET')");
 const adminBootstrapEnd = api.indexOf("if (action === 'admin-academy-programme-delete'", adminBootstrapStart);
 assert.ok(adminBootstrapStart >= 0 && adminBootstrapEnd > adminBootstrapStart);

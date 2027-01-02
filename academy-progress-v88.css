@@ -1,0 +1,274 @@
+/*
+ * Gifted Brainz Academy — per-student progress and learning sequence (v88)
+ * Adds presentation for programme/subject dashboards without changing layout logic.
+ */
+
+.gb-academy-programme-progress,
+.gb-academy-topic-progress {
+  padding: 18px;
+  margin: 18px 0;
+  color: var(--text-body, #d9e1ec);
+  background: var(--surface, #101a29);
+  border: 1px solid var(--line, #29374b);
+  border-radius: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.gb-academy-progress-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.gb-academy-progress-heading h2 {
+  margin: 5px 0 0;
+  color: var(--text-strong, #f3f6fb);
+  font-size: clamp(20px, 3vw, 26px);
+  line-height: 1.2;
+}
+
+.gb-academy-progress-heading > strong {
+  color: var(--gold, #d9aa4b);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.gb-academy-programme-progress-track,
+.gb-academy-subject-progress {
+  display: block;
+  height: 9px;
+  overflow: hidden;
+  background: #263449;
+  border-radius: 999px;
+}
+
+.gb-academy-programme-progress-track > span,
+.gb-academy-subject-progress > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #d9aa4b, #edc66e);
+  border-radius: inherit;
+  transition: width .25s ease;
+}
+
+.gb-academy-progress-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 12px;
+  color: var(--text-muted, #a4b0c2);
+  font-size: 13px;
+}
+
+.gb-academy-progress-note {
+  margin: 12px 0 0;
+  color: #e7c77e;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.gb-academy-study-sequence {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.gb-academy-sequence-card,
+.gb-academy-subject-sequence {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 18px;
+  color: var(--text-body, #d9e1ec);
+  background: var(--surface, #101a29);
+  border: 1px solid var(--line, #29374b);
+  border-radius: 16px;
+}
+
+.gb-academy-sequence-card.current {
+  border-color: rgba(217, 170, 75, .62);
+  background: linear-gradient(145deg, rgba(217, 170, 75, .12), var(--surface, #101a29) 70%);
+}
+
+.gb-academy-sequence-card.next {
+  background: var(--surface-alt, #172436);
+}
+
+.gb-academy-sequence-card.complete {
+  grid-column: 1 / -1;
+}
+
+.gb-academy-sequence-card strong,
+.gb-academy-subject-sequence strong {
+  color: var(--text-strong, #f3f6fb);
+  font-size: 17px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.gb-academy-sequence-card small {
+  color: var(--text-muted, #a4b0c2);
+  line-height: 1.45;
+}
+
+.gb-academy-sequence-card .gb-btn {
+  margin-top: 5px;
+}
+
+.gb-academy-programme-subject-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.gb-academy-programme-subject-grid .gb-academy-subject-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 18px;
+  color: var(--text-body, #d9e1ec);
+  text-align: left;
+  background: var(--surface, #101a29);
+  border: 1px solid var(--line, #29374b);
+  border-radius: 16px;
+}
+
+.gb-academy-subject-card .gb-academy-learning-card-icon {
+  grid-row: 1 / span 2;
+}
+
+.gb-academy-subject-card .gb-academy-learning-card-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.gb-academy-subject-card .gb-academy-learning-card-copy strong {
+  color: var(--text-strong, #f3f6fb);
+  font-size: 16px;
+}
+
+.gb-academy-subject-card .gb-academy-learning-card-copy small,
+.gb-academy-subject-card .gb-academy-learning-card-copy em {
+  color: var(--text-muted, #a4b0c2);
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1.45;
+}
+
+.gb-academy-subject-card .gb-academy-subject-progress {
+  width: 100%;
+  height: 6px;
+}
+
+.gb-academy-subject-continue {
+  grid-column: 2;
+  justify-self: start;
+  margin-top: 2px;
+}
+
+.gb-academy-subject-sequence {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0;
+  padding: 16px;
+}
+
+.gb-academy-subject-sequence > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gb-academy-subject-sequence > .gb-btn {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.gb-academy-subject-sequence.complete {
+  grid-template-columns: 1fr;
+}
+
+.gb-academy-topic-progress {
+  margin: 14px 0 18px;
+}
+
+.gb-academy-topic-progress .gb-academy-progress-heading h2 {
+  font-size: 17px;
+}
+
+.gb-academy-learning-card-copy .gb-academy-subject-progress {
+  width: 100%;
+  margin-top: 6px;
+  height: 5px;
+}
+
+.gb-academy-resource-completion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.gb-academy-resource-completion small {
+  flex-basis: 100%;
+  color: var(--text-muted, #a4b0c2);
+}
+
+.gb-academy-resource-completion .gb-academy-learning-access {
+  color: var(--success, #45bd8e);
+}
+
+@media (max-width: 760px) {
+  .gb-academy-study-sequence,
+  .gb-academy-programme-subject-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gb-academy-sequence-card.complete {
+    grid-column: auto;
+  }
+
+  .gb-academy-subject-sequence {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gb-academy-subject-sequence > .gb-btn {
+    grid-column: auto;
+  }
+
+  .gb-academy-programme-progress,
+  .gb-academy-topic-progress {
+    padding: 15px;
+  }
+
+  .gb-academy-progress-heading {
+    align-items: flex-start;
+  }
+
+  .gb-academy-subject-continue {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 390px) {
+  .gb-academy-progress-heading {
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .gb-academy-progress-heading > strong {
+    white-space: normal;
+  }
+}

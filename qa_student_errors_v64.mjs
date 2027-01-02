@@ -40,7 +40,7 @@ const googleMountEnd = auth.indexOf('async function handleGoogleCredential', goo
 const googleMount = auth.slice(googleMountStart, googleMountEnd);
 assert.match(googleMount, /if \(!state\.googleAuthConfigLoaded\)[\s\S]*?gb59PrepareGoogleSignIn\(\);[\s\S]*?return;/);
 assert.match(html, /auth-gateway-v59\.js\?v=65\.9\.14/);
-assert.match(html, /app\.js\?v=65\.9\.18/);
+assert.ok(html.includes('app.js?v=65.9.22'));
 
 assert.ok(app.includes('state.studentAcademyError=gbStudentSafeError(error).message'));
 assert.ok((app.match(/esc\(gbStudentSafeError\(e\)\.message\)/g)||[]).length>=3);
@@ -134,8 +134,8 @@ assert.match(app, /function quizAnalyticsPanel\(\)\{const r=state\.analyticsDeta
 
 
 assert.match(html, /student-workspace-v61\.css\?v=65\.0\.0/);
-assert.match(html, /student-workspace-v59\.js\?v=65\.9\.11/);
-assert.equal(packageJson.version, '65.9.18');
+assert.match(html, /student-workspace-v59\.js\?v=65\.9\.16/);
+assert.equal(packageJson.version, '65.9.19');
 const compactMarkup = feedback.slice(feedback.indexOf('function makeCompactIndicator'), feedback.indexOf('function setCompactMessage'));
 assert.match(compactMarkup, /gb63-compact-label.*Loading\.\.\./);
 const overlayMarkup = feedback.slice(feedback.indexOf('function makeOverlay(action)'), feedback.indexOf('function makeCompactIndicator'));
@@ -156,8 +156,9 @@ assert.match(studentHydration, /api\('portal-public',\{feedback:'none'\}\)/);
 assert.match(studentHydration, /api\('academy-public',\{feedback:'none'\}\)/);
 assert.match(studentHydration, /state\.academyProgrammes=academyCatalogueResult\.status==='fulfilled'/);
 assert.match(studentHydration, /state\.studentPendingProgrammeId/);
-assert.match(studentWorkspace, /Your programmes, subjects, administrator-confirmed topic completion/);
-assert.match(app, /Completed by administrator/);
+assert.match(studentWorkspace, /Your programmes, subjects, recorded topic progress/);
+assert.doesNotMatch(studentWorkspace, /administrator-confirmed topic completion/);
+assert.doesNotMatch(app, /Completed by administrator/);
 assert.match(studentWorkspace, /Awaiting payment verification/);
 assert.match(app, /function openAcademyProgrammeSignIn\(programmeId\)/);
 assert.match(app, /student-programme-subscription-request/);
@@ -272,7 +273,7 @@ assert.match(academyModalSource,/Price \(NGN, optional\)/);
 assert.match(academyModalSource,/Price is independent of visibility/);
 assert.match(academyModalSource,/Private programme password \(optional\)/);
 assert.match(academyModalSource,/Remove the existing programme password/);
-assert.match(academyModalSource,/Subscription duration \(days, only when a price is set\)/);
+assert.match(academyModalSource,/Activation period \(days\)/);
 assert.match(academyModalSource,/Gifted Brainz student code/);
 assert.match(subjectModalSource,/Subject name/);
 assert.doesNotMatch(subjectModalSource,/duration/i);
@@ -284,11 +285,11 @@ assert.doesNotMatch(app,/data-programme-resource="question_bank"/);
 assert.match(app,/academyOpenTopicResourceMenu/);
 const topicAdminSource = app.slice(app.indexOf('async function academyToggleTopicCompletion'),app.indexOf('function academyOpenModal'));
 assert.match(topicAdminSource,/admin-academy-topic-complete/);
-assert.match(app,/Completed by administrator/);
+assert.doesNotMatch(app,/Completed by administrator/,
+  'The student-facing Academy workspace must use the learner\'s own recorded progress.');
 assert.match(app,/const orderedModules=\[\.\.\.\(course\.modules\|\|\[\]\)\]/);
 assert.match(app,/const nextModuleId=orderedModules\.find\(module=>!module\.is_completed\)/);
-assert.match(app,/topicStatus==='next'\?'Up next'/);
-assert.match(app,/\?'Up next':'Upcoming'/);
+assert.match(app,/topicStatus==='next'\?'Current topic':'Upcoming'/);
 assert.doesNotMatch(studentWorkspace,/Mark topic as completed|Complete this topic/i);
 
 console.log('Gifted Brainz Academy and programme-access regression checks passed.');

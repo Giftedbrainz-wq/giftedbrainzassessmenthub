@@ -1,0 +1,160 @@
+/*
+ * Gifted Brainz Academy — flashcard sets and focused lesson forms (v89).
+ * Uses the shared dark foundation tokens introduced in v87.
+ */
+.gb-academy-modal .field[hidden] { display: none !important; }
+
+.gb-academy-flashcard-picker-list {
+  display: grid;
+  gap: 9px;
+  margin: 12px 0;
+}
+.gb-academy-flashcard-picker-list > label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.gb-academy-flashcard-picker-list > label > input {
+  flex: 0 0 auto;
+  accent-color: var(--gold);
+}
+.gb-academy-flashcard-picker-list > label > span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ink);
+}
+.gb-academy-flashcard-picker-list small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.gb-academy-create-flashcard-set {
+  margin-top: 8px;
+}
+
+.gb-academy-flashcard-editor {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.gb-academy-flashcard-editor-head,
+.gb-academy-flashcard-edit-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gb-academy-flashcard-editor-head > div {
+  display: grid;
+  gap: 4px;
+}
+.gb-academy-flashcard-editor-head strong {
+  color: var(--ink);
+}
+.gb-academy-flashcard-editor-head small,
+.gb-academy-flashcard-editor-head > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.gb-academy-flashcard-edit-row {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface-2);
+}
+.gb-academy-flashcard-edit-heading strong {
+  color: var(--gold);
+  font-size: 13px;
+}
+.gb-academy-flashcard-edit-row textarea {
+  width: 100%;
+  resize: vertical;
+}
+.gb-academy-flashcard-resource {
+  align-items: start;
+}
+.gb-academy-flashcard-resource-copy {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+.gb-flashcard-study-panel {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  margin-top: 8px;
+}
+.gb-flashcard-study-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+.gb-flashcard-face {
+  display: grid;
+  align-content: center;
+  width: 100%;
+  min-height: 150px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: clamp(16px, 2vw, 20px);
+  font-weight: 650;
+  line-height: 1.55;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.gb-flashcard-face:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+.gb-flashcard-explanation {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 450;
+  text-align: left;
+}
+.gb-flashcard-study-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gb-flashcard-study-actions button {
+  min-width: 92px;
+}
+.gb-flashcard-study-actions button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+@media (max-width: 520px) {
+  .gb-academy-flashcard-editor { padding: 12px; }
+  .gb-academy-flashcard-edit-row { padding: 11px; }
+  .gb-flashcard-face { min-height: 130px; padding: 16px; }
+  .gb-flashcard-study-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .gb-flashcard-study-actions button:nth-child(2) { grid-column: 1 / -1; grid-row: 1; }
+}

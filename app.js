@@ -1255,7 +1255,7 @@ function academyProgrammeResourcePickerHtml(item,data,programme){
       '<div class="gb-academy-pool-topic-groups">'+(poolTopicGroups||'<small>No Question Pools are available.</small>')+'</div></div>'+
       '<div class="field gb-academy-span"><label>Theory Questions</label><small class="sub">Select individual theory questions to make available as learning practice.</small>'+
       searchHeader('gbAcTheorySearch','Search Theory Questions…','theory_question')+selectButtons('theory_question')+
-'<label data-programme-resource-item="theory_question"><input type="checkbox" data-programme-resource="theory_question" data-resource-id="'+escAttr(row.id)+'" '+(selected('theory_question',row.id)?'checked':'')+'><span>'+esc(row.title)+'<small>'+esc([row.subject,row.topic].filter(Boolean).join(' · '))+'</small></span></label>').join('')||'<small>No published Theory Questions are available.</small>')+'</div></div>';
+      '<div class="gb-academy-check-grid">'+(questions.map(row=>'<label data-programme-resource-item="theory_question"><input type="checkbox" data-programme-resource="theory_question" data-resource-id="'+escAttr(row.id)+'" '+(selected('theory_question',row.id)?'checked':'')+'><span>'+esc(row.title)+'<small>'+esc([row.subject,row.topic].filter(Boolean).join(' · '))+'</small></span></label>').join('')||'<small>No published Theory Questions are available.</small>')+'</div></div>';
   }
   return '<div class="gb-academy-resource-picker-context"><span>TOPIC</span><strong>'+esc(topic?.title||'Selected topic')+'</strong></div>'+section+
     '<p class="gb-academy-modal-help">Only the items you select will be added to this topic. The original CBT Library, Question Pools and Theory Questions remain in their respective libraries.</p>';

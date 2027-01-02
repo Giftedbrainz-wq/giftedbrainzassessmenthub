@@ -1492,6 +1492,8 @@ async function academySaveModal(){
           i.academyMediaAsset=mediaAsset;
           const fileInput=$('#gbAcFile');if(fileInput)fileInput.value='';
           resourceUrl='';
+        }else if(resourceUrl.trim()){
+          mediaAsset=null;
         }
         if(mediaAsset?.id)body.mediaAssetId=mediaAsset.id;
         else if(!resourceUrl)throw new Error('Upload a document or enter an external HTTPS link.');

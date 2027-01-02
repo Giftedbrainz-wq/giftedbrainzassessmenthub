@@ -197,6 +197,7 @@
     if(page==='services'&&!state.studentEngagementData&&!state.studentEngagementLoading)loadStudentEngagementData(true);
     if(page==='results')loadStudentResultsPage(0,true);
     if(page==='preparation'&&!state.studentMistakeBook&&!state.studentMistakeBookLoading)loadStudentMistakeBook(true);
+    if(page==='preparation'&&!state.studentStudyPlanLoaded&&!state.studentStudyPlanLoading)loadStudentStudyPlan(false);
     if(page==='preparation'&&!state.studentPersonalFlashcardsLoaded&&!state.studentPersonalFlashcardsLoading)loadStudentPersonalFlashcards(true);
   }
 
@@ -1306,6 +1307,187 @@
       '<p class="gb-preparation-tutor-privacy">This conversation is held in the current page session and is not saved as a permanent chat history.</p></section>';
   }
 
+  function studentStudyPlanLocalDate(daysAhead, timezone){
+    var target=new Date(Date.now()+Number(daysAhead||0)*86400000);
+    var parts=new Intl.DateTimeFormat('en-CA',{timeZone:timezone||'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(target);
+    var get=function(key){return parts.find(function(part){return part.type===key;})?.value||'';};
+    return get('year')+'-'+get('month')+'-'+get('day');
+  }
+  function studentStudyPlanTimerText(startedAt){
+    var start=Date.parse(startedAt||'');
+    var seconds=Number.isFinite(start)?Math.max(0,Math.floor((Date.now()-start)/1000)):0;
+    var hours=String(Math.floor(seconds/3600)).padStart(2,'0');
+    var minutes=String(Math.floor(seconds%3600/60)).padStart(2,'0');
+    var secs=String(seconds%60).padStart(2,'0');
+    return hours+':'+minutes+':'+secs;
+  }
+  function studentStudyPlanTicker(activeSession){
+    if(activeSession){
+      if(window.gbStudentStudyPlanTicker)return;
+      window.gbStudentStudyPlanTicker=setInterval(function(){
+        var el=document.querySelector('[data-study-plan-timer]');
+        if(el)el.textContent=studentStudyPlanTimerText(activeSession.started_at);
+      },1000);
+    }else if(window.gbStudentStudyPlanTicker){
+      clearInterval(window.gbStudentStudyPlanTicker);
+      window.gbStudentStudyPlanTicker=null;
+    }
+  }
+  async function loadStudentStudyPlan(showLoading){
+    if(state.studentStudyPlanLoading)return;
+    state.studentStudyPlanLoading=true;
+    state.studentStudyPlanError='';
+    if(showLoading)render();
+    try{
+      state.studentStudyPlanData=await api('student-study-plan');
+      state.studentStudyPlanLoaded=true;
+    }catch(error){
+      if(handleStudentSessionError(error))return;
+      state.studentStudyPlanError=error.message||'Your study planner could not be loaded.';
+    }finally{
+      state.studentStudyPlanLoading=false;
+      if(state.studentPortalPage==='preparation')render();
+    }
+  }
+  async function studentStudyPlanSave(){
+    var data=state.studentStudyPlanData||{},plan=data.plan||{};
+    var examType=document.getElementById('gbStudyPlanExam')?.value||'';
+    var targetDate=document.getElementById('gbStudyPlanTargetDate')?.value||'';
+    var minutesPerDay=Number(document.getElementById('gbStudyPlanMinutes')?.value||60);
+    var preferredStartTime=document.getElementById('gbStudyPlanStartTime')?.value||'18:00';
+    var preferredDays=Array.from(document.querySelectorAll('[data-study-plan-day]:checked')).map(function(el){return Number(el.value);});
+    var selectedSubjects=Array.from(document.querySelectorAll('[data-study-plan-subject]:checked')).map(function(el){return el.value;});
+    if(!examType||!targetDate||preferredDays.length===0){toast('Choose your examination, target date and at least one study day.');return;}
+    var button=document.querySelector('[data-study-plan-save]');
+    if(button){button.disabled=true;button.textContent='Saving…';}
+    try{
+      await api('student-study-plan-save',{method:'POST',body:{
+        examType:examType,targetDate:targetDate,minutesPerDay:minutesPerDay,
+        preferredStartTime:preferredStartTime,preferredDays:preferredDays,
+        selectedSubjects:selectedSubjects,timezone:'Africa/Lagos'
+      }});
+      toast('Your study-plan preferences have been saved.');
+      await loadStudentStudyPlan(false);
+    }catch(error){
+      if(!handleStudentSessionError(error))toast(error.message||'Your study plan could not be saved.');
+    }finally{
+      if(button){button.disabled=false;button.textContent='Save preferences';}
+    }
+  }
+  async function studentStudyPlanGenerate(){
+    var result;
+    try{
+      result=await api('student-study-plan-generate',{method:'POST',body:{}});
+      if(result?.needsConfirmation){
+        if(!await appConfirm('Replace future planned tasks?',result.message||'Completed and in-progress tasks will be preserved.','Replace future tasks'))return;
+        result=await api('student-study-plan-generate',{method:'POST',body:{confirmReplace:true}});
+      }
+      toast(Number(result.created||0)+' study task(s) placed on your timetable.');
+      await loadStudentStudyPlan(false);
+    }catch(error){
+      if(!handleStudentSessionError(error))toast(error.message||'The timetable could not be generated.');
+    }
+  }
+  async function studentStudyPlanUpdateItem(itemId,status){
+    try{
+      await api('student-study-plan-item-update',{method:'POST',body:{itemId:itemId,status:status}});
+      toast(status==='completed'?'Study task marked as completed.':status==='skipped'?'Study task skipped.':'Study task updated.');
+      await loadStudentStudyPlan(false);
+    }catch(error){
+      if(!handleStudentSessionError(error))toast(error.message||'The study task could not be updated.');
+    }
+  }
+  async function studentStudyPlanReschedule(itemId){
+    var input=document.getElementById('gbStudyPlanReschedule_'+itemId);
+    var scheduledDate=input?.value||'';
+    if(!scheduledDate){toast('Choose a new date for this study task.');return;}
+    try{
+      await api('student-study-plan-item-update',{method:'POST',body:{itemId:itemId,status:'planned',scheduledDate:scheduledDate}});
+      toast('Study task rescheduled.');
+      await loadStudentStudyPlan(false);
+    }catch(error){
+      if(!handleStudentSessionError(error))toast(error.message||'The study task could not be rescheduled.');
+    }
+  }
+  async function studentStudyPlanStartTimer(itemId){
+    try{
+      await api('student-study-session-start',{method:'POST',body:{itemId:itemId}});
+      toast('Study timer started.');
+      await loadStudentStudyPlan(false);
+    }catch(error){
+      if(!handleStudentSessionError(error))toast(error.message||'The study timer could not be started.');
+    }
+  }
+  async function studentStudyPlanStopTimer(){
+    try{
+      var result=await api('student-study-session-stop',{method:'POST',body:{}});
+      toast('Study session saved: '+Math.round(Number(result.session?.duration_seconds||0)/60)+' minute(s).');
+      await loadStudentStudyPlan(false);
+    }catch(error){
+      if(!handleStudentSessionError(error))toast(error.message||'The study timer could not be stopped.');
+    }
+  }
+  function studentAccountStudyPlannerPanel(){
+    var data=state.studentStudyPlanData||{},plan=data.plan||null,items=Array.isArray(data.items)?data.items:[];
+    var sessions=Array.isArray(data.sessions)?data.sessions:[];
+    var subjects=Array.isArray(data.approvedSubjects)?data.approvedSubjects:[];
+    var activeSession=sessions.find(function(session){return !session.ended_at;})||null;
+    studentStudyPlanTicker(activeSession);
+    if(state.studentStudyPlanLoading&&!state.studentStudyPlanLoaded){
+      return '<section class="gb-study-planner-panel"><div class="gb-page-loading" role="status" aria-live="polite"><span class="gb63-small-loading"></span><span>Loading your personalised study planner…</span></div></section>';
+    }
+    if(state.studentStudyPlanError){
+      return '<section class="gb-study-planner-panel"><div class="gb-preparation-section-heading"><div><span class="gb-portal-kicker">PERSONALISED STUDY PLANNER</span><h2>Study planner</h2></div><button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentStudyPlan(true)">Retry</button></div><p class="gb-study-planner-error">'+esc(state.studentStudyPlanError)+'</p></section>';
+    }
+    var defaultTarget=plan?.target_date||studentStudyPlanLocalDate(60,'Africa/Lagos');
+    var defaultDays=Array.isArray(plan?.preferred_study_days)?plan.preferred_study_days:[1,2,3,4,5,6];
+    var days=[['Mon',1],['Tue',2],['Wed',3],['Thu',4],['Fri',5],['Sat',6],['Sun',7]];
+    var dayInputs=days.map(function(day){
+      return '<label class="gb-study-day-option"><input type="checkbox" data-study-plan-day value="'+day[1]+'" '+(defaultDays.indexOf(day[1])>=0?'checked':'')+'><span>'+day[0]+'</span></label>';
+    }).join('');
+    var subjectInputs=subjects.map(function(subject){
+      var chosen=!Array.isArray(plan?.selected_subjects)||!plan.selected_subjects.length||plan.selected_subjects.indexOf(subject)>=0;
+      return '<label class="gb-study-subject-option"><input type="checkbox" data-study-plan-subject value="'+escAttr(subject)+'" '+(chosen?'checked':'')+'><span>'+esc(subject)+'</span></label>';
+    }).join('');
+    var settings='<details class="gb-study-plan-settings" '+(!plan?'open':'')+'><summary>'+(plan?'Edit study preferences':'Set up your study plan')+'</summary>'+
+      '<div class="gb-study-plan-form-grid"><label>Examination<select id="gbStudyPlanExam">'+[['UTME','UTME'],['WAEC','WAEC'],['NECO','NECO'],['Post-UTME','Post-UTME'],['General','General examination preparation']].map(function(option){return '<option value="'+option[0]+'" '+((plan?.exam_type||'UTME')===option[0]?'selected':'')+'>'+option[1]+'</option>';}).join('')+'</select></label>'+
+      '<label>Target examination date<input id="gbStudyPlanTargetDate" type="date" min="'+studentStudyPlanLocalDate(0,'Africa/Lagos')+'" value="'+escAttr(defaultTarget)+'"></label>'+
+      '<label>Study target per day<select id="gbStudyPlanMinutes">'+[30,45,60,90,120,150,180,240,300,360].map(function(value){return '<option value="'+value+'" '+(Number(plan?.minutes_per_day||60)===value?'selected':'')+'>'+value+' minutes</option>';}).join('')+'</select></label>'+
+      '<label>Preferred start time<input id="gbStudyPlanStartTime" type="time" value="'+escAttr(String(plan?.preferred_start_time||'18:00').slice(0,5))+'"></label></div>'+
+      '<div class="gb-study-plan-days"><strong>Preferred study days</strong><div>'+dayInputs+'</div></div>'+
+      (subjects.length?'<div class="gb-study-plan-subjects"><strong>Subjects to include</strong><small>Leave all selected to use every approved subject in this syllabus.</small><div>'+subjectInputs+'</div></div>':'<p class="gb-study-plan-note">'+(plan?'No administrator-approved subjects are available for this examination yet.':'Save the examination choice first. Your available approved syllabus subjects will appear here afterwards.')+'</p>')+
+      '<button type="button" class="gb-btn gb-btn-navy" data-study-plan-save onclick="studentStudyPlanSave()">Save preferences</button></details>';
+    if(!plan){
+      return '<section class="gb-study-planner-panel"><div class="gb-study-planner-heading"><div><span class="gb-portal-kicker">PERSONALISED STUDY PLANNER</span><h2>Build a study timetable</h2><p>Set your examination date and weekly study routine. Your planner uses syllabus topics approved by Gifted Brainz.</p></div><span class="gb-study-planner-icon">▦</span></div>'+settings+'</section>';
+    }
+    var completed=items.filter(function(item){return item.status==='completed';}).length;
+    var open=items.filter(function(item){return item.status!=='completed'&&item.status!=='skipped';}).length;
+    var totalSeconds=sessions.reduce(function(sum,session){return sum+Number(session.duration_seconds||0);},0);
+    if(activeSession){
+      var elapsedStart=Date.parse(activeSession.started_at);
+      if(Number.isFinite(elapsedStart))totalSeconds+=Math.max(0,Math.floor((Date.now()-elapsedStart)/1000));
+    }
+    var hours=Math.floor(totalSeconds/3600),minutes=Math.floor(totalSeconds%3600/60);
+    var timerCard=activeSession
+      ?'<div class="gb-study-active-timer"><div><small>STUDY TIMER RUNNING</small><strong data-study-plan-timer>'+studentStudyPlanTimerText(activeSession.started_at)+'</strong><span>'+esc(items.find(function(item){return String(item.id)===String(activeSession.plan_item_id);})?.topic||'Study session')+'</span></div><button type="button" class="gb-btn gb-btn-navy" onclick="studentStudyPlanStopTimer()">Stop timer</button></div>'
+      :'<div class="gb-study-active-timer idle"><div><small>NO ACTIVE TIMER</small><strong>'+hours+'h '+minutes+'m</strong><span>Total recorded study time</span></div><span class="gb-study-timer-idle-label">Start a task to track your next study session.</span></div>';
+    var sorted=items.slice().sort(function(left,right){return String(left.scheduled_date).localeCompare(String(right.scheduled_date))||String(left.subject).localeCompare(String(right.subject));});
+    var taskCards=sorted.map(function(item){
+      var status=item.status||'planned',dateLabel='';
+      try{dateLabel=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Africa/Lagos'}).format(new Date(item.scheduled_date+'T12:00:00Z'));}catch{dateLabel=item.scheduled_date;}
+      var reschedule='<div class="gb-study-task-reschedule"><input type="date" id="gbStudyPlanReschedule_'+escAttr(item.id)+'" min="'+studentStudyPlanLocalDate(0,'Africa/Lagos')+'" value="'+escAttr(item.scheduled_date)+'"><button type="button" class="gb-btn gb-btn-outline" onclick="studentStudyPlanReschedule(&quot;'+escAttr(item.id)+'&quot;)">Reschedule</button></div>';
+      var controls=status==='completed'?'<span class="gb-study-task-completed">Completed</span>':status==='skipped'?'<span class="gb-study-task-skipped">Skipped</span>':
+        '<div class="gb-study-task-actions"><button type="button" class="gb-btn gb-btn-outline" onclick="studentStudyPlanStartTimer(&quot;'+escAttr(item.id)+'&quot;)" '+(activeSession?'disabled':'')+'>Start timer</button><button type="button" class="gb-btn gb-btn-outline" onclick="studentStudyPlanUpdateItem(&quot;'+escAttr(item.id)+'&quot;,&#39;completed&#39;)">Mark complete</button><button type="button" class="gb-btn gb-btn-text" onclick="studentStudyPlanUpdateItem(&quot;'+escAttr(item.id)+'&quot;,&#39;skipped&#39;)">Skip</button></div>'+reschedule;
+      return '<article class="gb-study-task-card '+escAttr(status)+'"><div class="gb-study-task-date">'+esc(dateLabel)+'</div><div class="gb-study-task-content"><span>'+esc(item.subject)+'</span><h3>'+esc(item.topic)+'</h3>'+(item.subtopic?'<small>'+esc(item.subtopic)+'</small>':'')+'<p>'+Number(item.planned_minutes||30)+' planned minutes · '+esc(plan.preferred_start_time?.slice(0,5)||'18:00')+'</p></div><div class="gb-study-task-state">'+controls+'</div></article>';
+    }).join('');
+    return '<section class="gb-study-planner-panel"><div class="gb-study-planner-heading"><div><span class="gb-portal-kicker">YOUR EXAMINATION PREPARATION</span><h2>Personalised study planner</h2><p>'+esc(plan.exam_type)+' · Target date '+esc(defaultTarget)+' · '+Number(plan.minutes_per_day||60)+' minutes per day</p></div><span class="gb-study-planner-icon">▦</span></div>'+
+      '<div class="gb-study-plan-stats"><article><small>TOPICS COMPLETED</small><strong>'+completed+'</strong></article><article><small>UPCOMING TASKS</small><strong>'+open+'</strong></article><article><small>RECORDED STUDY TIME</small><strong>'+hours+'h '+minutes+'m</strong></article></div>'+timerCard+
+      '<div class="gb-study-plan-toolbar"><button type="button" class="gb-btn gb-btn-navy" onclick="studentStudyPlanGenerate()" '+(!subjects.length?'disabled':'')+'>Generate timetable</button><button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentStudyPlan(true)">Refresh</button></div>'+
+      (!subjects.length?'<p class="gb-study-plan-note">The administrator has not approved syllabus topics for this examination yet. Your plan is saved; the timetable will become available after topics are approved.</p>':'')+
+      (taskCards?'<div class="gb-study-plan-task-list">'+taskCards+'</div>':'<div class="gb-study-plan-empty"><strong>No timetable tasks yet</strong><p>Generate a timetable from your approved examination syllabus.</p></div>')+
+      settings+'</section>';
+  }
+
   function studentAccountPreparationPage(){
     var data=state.studentMistakeBook||{};
     var groups=Array.isArray(data.groups)?data.groups:[];
@@ -1336,8 +1518,8 @@
       content='<div class="gb-preparation-empty"><span class="gb-preparation-empty-icon">'+(window.gb62Icon?window.gb62Icon('book-open',25):'')+'</span><h3>'+emptyTitle+'</h3><p>'+emptyCopy+'</p><button type="button" class="gb-btn gb-btn-navy" onclick="studentAccountNavigate(\'results\')">View assessment results</button></div>';
       if(!hasAnalysedAttempts)content+='<p class="gb-preparation-limit-note">Only released assessments with correction review enabled are included.</p>';
     }
-    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('YOUR LEARNING PLAN','Preparation Centre','Use your assessment feedback to identify topics that need more attention. The Mistake Book includes incorrect and unanswered questions from released assessments.')+
-      '<div class="gb-preparation-section-heading"><div><span class="gb-portal-kicker">MISTAKE BOOK</span><h2>Topics to revisit</h2><p>Open the original correction report for the full question, answer options, explanations, passages and diagrams.</p></div><button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentMistakeBook(true)">Refresh</button></div>'+content+studentAccountTutorPanel()+studentAccountPersonalFlashcardsPanel()+'</section>');
+    return portalShell('<section class="gb-student-workspace-page">'+workspaceHeading('YOUR LEARNING PLAN','Preparation Centre','Plan your study sessions, monitor your study time and review topics that need more attention.')+
+      studentAccountStudyPlannerPanel()+'<div class="gb-preparation-section-heading"><div><span class="gb-portal-kicker">MISTAKE BOOK</span><h2>Topics to revisit</h2><p>Open the original correction report for the full question, answer options, explanations, passages and diagrams.</p></div><button type="button" class="gb-btn gb-btn-outline" onclick="loadStudentMistakeBook(true)">Refresh</button></div>'+content+studentAccountTutorPanel()+studentAccountPersonalFlashcardsPanel()+'</section>');
   }
 
   function studentAccountServicesPage(){

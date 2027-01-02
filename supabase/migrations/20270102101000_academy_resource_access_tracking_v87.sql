@@ -21,7 +21,8 @@ BEGIN
           'video_opened',
           'document_opened',
           'live_opened',
-          'assessment_submitted'
+          'assessment_submitted',
+          'flashcards_reviewed'
         )
       );
   END IF;
@@ -31,4 +32,4 @@ $academy_progress$;
 COMMENT ON COLUMN public.gb_academy_lesson_progress.last_accessed_at IS
   'Server timestamp of the latest verified Academy lesson/resource access action.';
 COMMENT ON COLUMN public.gb_academy_lesson_progress.last_access_type IS
-  'Latest verified access event. live_opened records a link click only and is not attendance.';
+  'Latest verified access event. live_opened records a link click only and is not attendance; flashcards_reviewed records completion of the learner-facing card review.';

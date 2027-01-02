@@ -4056,6 +4056,19 @@ async function handler(context) {
             headers: { prefer: 'return=representation' }
           });
           if (!attached?.length) return bad('The learning resource was saved, but its Cloudinary media link could not be finalised. Edit the resource and retry.', 500);
+          await sb(context, 'gb_academy_media_assets', {
+            method: 'PATCH',
+            query: `lesson_id=eq.${enc(rows[0].id)}&status=eq.attached&id=neq.${enc(mediaAssetId)}`,
+            body: { lesson_id: null, status: 'orphaned', updated_at: new Date().toISOString() },
+            headers: { prefer: 'return=minimal' }
+          });
+        } else if (id) {
+          await sb(context, 'gb_academy_media_assets', {
+            method: 'PATCH',
+            query: `lesson_id=eq.${enc(rows[0].id)}&status=eq.attached`,
+            body: { lesson_id: null, status: 'orphaned', updated_at: new Date().toISOString() },
+            headers: { prefer: 'return=minimal' }
+          });
         }
         return json({ lesson: rows[0] });
       }

@@ -2981,6 +2981,8 @@ async function handler(context) {
       if (!Number.isInteger(minutesPerDay) || minutesPerDay<15 || minutesPerDay>360) return bad('Set your daily study target between 15 and 360 minutes.');
       if (!days.length) return bad('Choose at least one preferred study day.');
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)) return bad('Choose a valid preferred start time.');
+      const startParts = startTime.split(':').map(Number);
+      if (startParts[0]*60 + startParts[1] + minutesPerDay > 1440) return bad('Your preferred start time and daily study target extend past midnight. Choose an earlier start time or a shorter daily target.');
       if (!timezoneValid) return bad('Choose a valid time zone.');
       if (subjects.length) {
         const approvedRows = await sbAll(context,'gb_exam_syllabus_topics',
@@ -3036,6 +3038,8 @@ async function handler(context) {
       }
       const slotsPerDay=Math.max(1,Math.min(4,Math.floor(Number(plan.minutes_per_day||60)/30)));
       const duration=Math.max(15,Math.min(90,Math.floor(Number(plan.minutes_per_day||60)/slotsPerDay)));
+      const startTimeParts=String(plan.preferred_start_time||'18:00').slice(0,5).split(':').map(Number);
+      const preferredStartMinutes=(startTimeParts[0]||0)*60+(startTimeParts[1]||0);
       const generated=[];
       let dateCursor=new Date(today+'T12:00:00.000Z');
       const endDate=new Date(String(plan.target_date)+'T12:00:00.000Z');
@@ -3049,6 +3053,7 @@ async function handler(context) {
               plan_id:plan.id,student_id:student.id,syllabus_topic_id:topic.id,
               exam_type:plan.exam_type,subject:topic.subject,topic:topic.topic,
               subtopic:topic.subtopic||'',scheduled_date:dateCursor.toISOString().slice(0,10),
+              scheduled_start_time:String(Math.floor((preferredStartMinutes+slot*duration)/60)).padStart(2,'0')+':'+String((preferredStartMinutes+slot*duration)%60).padStart(2,'0')+':00',
               planned_minutes:duration,status:'planned',created_at:new Date().toISOString(),updated_at:new Date().toISOString()
             });
             topicCursor++;

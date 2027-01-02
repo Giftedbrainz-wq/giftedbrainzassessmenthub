@@ -780,7 +780,7 @@
       var body='<header class="gb-academy-learning-intro"><span class="gb-portal-kicker">'+esc(String(lesson.lesson_type||'lesson').replace(/_/g,' ').toUpperCase())+'</span><h1>'+esc(lesson.title)+'</h1><p>'+esc(lesson.description||topic&&topic.title||course.title)+'</p></header>';
       if(lesson.content)body+='<article class="gb-academy-resource-content">'+esc(lesson.content).replace(/\n/g,'<br>')+'</article>';
       if(lesson.media_url){
-        var mediaEvent=lesson.lesson_type==='live'?'live_opened':lesson.lesson_type==='video'?'video_opened':'article_opened';
+        var mediaEvent=lesson.lesson_type==='live'?'live_opened':lesson.lesson_type==='video'?'video_opened':'';
         body+='<button type="button" class="gb-academy-resource-row gb-academy-resource-link" onclick="studentLaunchAcademyLessonLink(&quot;'+escAttr(lesson.id)+'&quot;,&quot;'+escAttr(lesson.media_url)+'&quot;,&quot;'+mediaEvent+'&quot;)"><span class="gb-academy-resource-icon">'+academyOutlineIcon(lesson.lesson_type==='live'?'video':'play-circle',19)+'</span><span><strong>'+(lesson.lesson_type==='live'?'Open live-class link':lesson.lesson_type==='video'?'Open video lesson':'Open media resource')+'</strong><small>Opens in a new tab and records link access.</small></span>'+academyOutlineIcon('arrow-up-right',16)+'</button>';
       }
       if(lesson.resource_url){

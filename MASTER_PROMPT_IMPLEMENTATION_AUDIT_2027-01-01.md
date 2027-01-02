@@ -159,3 +159,30 @@ The full GitHub Actions verification suite passed on current branch head `769ff6
 4. Implement Study Planner and the wider Preparation Centre (Mistake Book, flashcards, AI Tutor and readiness indicators).
 5. Implement the separate exam-and-subject multiple-choice Daily Challenge generator and the three distinct leaderboard calculations. Preserve the existing written-response Daily Challenge.
 6. Continue the remaining quality/security/mobile acceptance work, then prepare a reviewed deployment plan.
+
+
+### Phase 3 — Academy resource authoring and flashcard sets (v89)
+
+The existing Academy resource flow has been extended rather than replaced.
+
+- The Add Resource menu now includes Flashcard Sets.
+- Administrators can create, edit, approve and archive sets. Each set carries examination, subject and topic metadata; cards hold a front, back, optional explanation and display order.
+- The database save function commits the set and its card changes together. Existing card identifiers are retained when cards are edited; card rows removed from the submitted set are deleted only from that set.
+- A flashcard set can be linked only when it is approved and its subject and topic match the selected Academy subject and topic. This validation is performed in the database function, not only in the browser.
+- Students see only approved sets delivered through the authenticated Academy route. They can study the cards in the topic view, flip the question/answer, move through the set and read an optional explanation.
+- Flashcards are counted among the topic's untracked resources until the dedicated student review/progress phase adds student-linked card activity.
+- Existing CBT, Assignment, Question Pool and Theory Question selections remain in the Add Resource flow.
+- Lesson editing is now type-dependent: video lessons expose a URL and duration; live classes expose a URL and platform; documents expose an HTTPS resource URL; reading resources expose their content and optional CBT knowledge check. Irrelevant fields are hidden and the API clears irrelevant values when saving.
+- Live-class platform is stored on the Academy lesson and shown in the student lesson list.
+
+This phase deliberately does not claim file uploads from the device. Document lessons still accept HTTPS links. The next Cloudinary phase must add secure server-side upload, metadata, replacement/cleanup and authenticated short-lived delivery while preserving old external and Supabase Storage URLs.
+
+### Phase 3 validation and safety
+
+- Added academy-flashcards-v89.css and refreshed the app bundle cache key.
+- Added qa_academy_flashcards_v89.mjs to the full npm run check workflow.
+- Added RELEASE_NOTES_v89.0.0_ACADEMY_FLASHCARD_RESOURCES.md.
+- The migration is staged in the feature branch only. The connected production database has not been changed.
+- The v89 migration still requires isolated database-branch validation before any production application. It creates two flashcard tables, enables RLS, revokes browser-role privileges, grants the server role the necessary access, and extends the programme-resource RPC. The new server endpoints perform administrator/student session checks.
+- The feature branch remains a draft PR to main; it is not deployed.
+
